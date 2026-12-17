@@ -1,0 +1,103 @@
+.register-role-select-wrap {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.register-role-label {
+  color: #1f3331;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.register-role-select,
+.auth-field select {
+  width: 100%;
+  height: 46px;
+  border: 1px solid #d5e3e1;
+  background: #ffffff;
+  border-radius: 10px;
+  padding: 0 14px;
+  line-height: 44px;
+  color: #102a29;
+  font: 600 14px/44px 'DM Sans', sans-serif;
+  outline: none;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.register-role-select:focus,
+.auth-field select:focus {
+  border-color: #0d9488;
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.14);
+}
+
+.register-role-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #e6f7f5;
+  color: #0f766e;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.register-form-panel {
+  animation: registerPanelIn 0.22s ease-out;
+}
+
+@keyframes registerPanelIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.auth-checkbox-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #465755;
+  cursor: pointer;
+}
+
+.auth-checkbox-row input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  accent-color: #0d9488;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.register-notice {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f0fdfa;
+  border: 1px solid #bfe8e2;
+  color: #0f766e;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.auth-grid-two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 640px) {
+  .auth-grid-two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -1,0 +1,228 @@
+.bw-reviews-section {
+  margin-top: 28px;
+  padding: 22px;
+  border: 1px solid var(--bw-border, #e3ece9);
+  border-radius: 16px;
+  background: var(--bw-surface, #ffffff);
+}
+
+.bw-reviews-section--compact {
+  margin-top: 18px;
+  padding: 16px;
+  border-radius: 12px;
+}
+
+.bw-reviews-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.bw-reviews-header h2,
+.bw-reviews-header h3 {
+  margin: 0;
+  color: var(--bw-ink, #172b2a);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.bw-reviews-section--compact .bw-reviews-header h3 {
+  font-size: 15px;
+}
+
+.bw-reviews-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: var(--bw-primary-soft, #e6f5f3);
+  color: var(--bw-primary-hover, #075e59);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.bw-reviews-list {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.bw-review-card {
+  padding: 13px 15px;
+  border: 1px solid var(--bw-border, #e3ece9);
+  border-radius: 12px;
+  background: var(--bw-canvas, #f7faf9);
+}
+
+.bw-review-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.bw-review-card-top strong {
+  color: var(--bw-ink, #172b2a);
+  font-size: 13px;
+}
+
+.bw-review-stars-display {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: #f59e0b;
+}
+
+.bw-review-comment {
+  margin: 0;
+  color: var(--bw-ink, #172b2a);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.bw-review-reply {
+  display: block;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-left: 3px solid var(--bw-primary, #0d9488);
+  border-radius: 6px;
+  background: #ffffff;
+  color: var(--bw-muted, #647572);
+  font-size: 12px;
+}
+
+.bw-review-empty {
+  margin: 0 0 16px;
+  color: var(--bw-muted, #647572);
+  font-size: 13px;
+}
+
+.bw-review-form {
+  display: grid;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--bw-border, #e3ece9);
+}
+
+.bw-review-form-title {
+  margin: 0;
+  color: var(--bw-ink, #172b2a);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.bw-review-star-picker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.bw-review-star-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--bw-border, #e3ece9);
+  border-radius: 10px;
+  background: #ffffff;
+  color: #cbd5e1;
+  cursor: pointer;
+  transition: border-color .15s, color .15s, transform .1s, background .15s;
+}
+
+.bw-review-star-btn.active,
+.bw-review-star-btn:hover {
+  border-color: #f59e0b;
+  background: #fffbeb;
+  color: #f59e0b;
+  transform: translateY(-1px);
+}
+
+.bw-review-star-label {
+  margin-left: 4px;
+  color: var(--bw-muted, #647572);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.bw-review-textarea {
+  width: 100%;
+  min-height: 84px;
+  padding: 11px 13px;
+  border: 1px solid var(--bw-border, #e3ece9);
+  border-radius: 12px;
+  background: var(--bw-canvas, #f7faf9);
+  color: var(--bw-ink, #172b2a);
+  font: inherit;
+  font-size: 13px;
+  resize: vertical;
+  outline: none;
+}
+
+.bw-review-textarea:focus {
+  border-color: var(--bw-primary, #0d9488);
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgb(13 148 136 / 14%);
+}
+
+.bw-review-form-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.bw-review-submit {
+  min-height: 40px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--bw-primary, #0d9488);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.bw-review-submit:hover:not(:disabled) {
+  background: var(--bw-primary-hover, #075e59);
+}
+
+.bw-review-submit:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.bw-review-auth-note {
+  margin: 0;
+  color: var(--bw-muted, #647572);
+  font-size: 13px;
+}
+
+.bw-review-auth-note a {
+  color: var(--bw-primary-hover, #075e59);
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.bw-review-feedback {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.bw-review-feedback.error {
+  color: #b91c1c;
+}
+
+.bw-review-feedback.success {
+  color: var(--bw-primary-hover, #075e59);
+}

@@ -1,0 +1,114 @@
+.financial-sheet-panel {
+  overflow: hidden;
+  border: 1px solid #e8ebf0;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(20, 33, 61, 0.05);
+}
+
+.financial-sheet-tabs {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 14px 16px;
+  border-bottom: 1px solid #e8ebf0;
+}
+
+.financial-sheet-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  border: 1px solid #dfe4ec;
+  border-radius: 9px;
+  background: #fff;
+  color: #38445a;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  padding: 9px 12px;
+}
+
+.financial-sheet-tabs button.active {
+  border-color: #eb6d35;
+  background: #fff5ef;
+  color: #b94a1e;
+}
+
+.financial-sheet-tabs button span {
+  border-radius: 999px;
+  background: #eef1f5;
+  color: #536075;
+  font-size: 12px;
+  min-width: 22px;
+  padding: 2px 6px;
+  text-align: center;
+}
+
+.financial-sheet-table-wrap {
+  max-height: min(68vh, 760px);
+  overflow: auto;
+}
+
+.financial-sheet-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  min-width: 100%;
+  white-space: nowrap;
+}
+
+.financial-sheet-table th,
+.financial-sheet-table td {
+  border-bottom: 1px solid #edf0f4;
+  border-right: 1px solid #edf0f4;
+  max-width: 340px;
+  overflow: hidden;
+  padding: 10px 12px;
+  text-align: left;
+  text-overflow: ellipsis;
+  vertical-align: top;
+}
+
+.financial-sheet-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #f7f8fa;
+  color: #3c4658;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.financial-sheet-table td {
+  color: #4a5568;
+  font-size: 12px;
+}
+
+.financial-sheet-table tbody tr:hover {
+  background: #fffaf7;
+}
+
+.financial-sheet-message {
+  color: #687386;
+  padding: 28px 18px;
+  text-align: center;
+}
+
+.financial-sheet-footnote {
+  border-top: 1px solid #e8ebf0;
+  color: #737d8e;
+  font-size: 12px;
+  margin: 0;
+  padding: 12px 16px;
+}
+
+@media (max-width: 760px) {
+  .financial-sheet-table-wrap {
+    max-height: 65vh;
+  }
+
+  .financial-sheet-table th,
+  .financial-sheet-table td {
+    max-width: 220px;
+  }
+}

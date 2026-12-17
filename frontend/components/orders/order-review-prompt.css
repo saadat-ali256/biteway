@@ -1,0 +1,129 @@
+.order-review-prompt-panel {
+  display: grid;
+  gap: 10px;
+  padding: 18px;
+  border: 1px solid var(--customer-border, #e9e1d9);
+  border-radius: 14px;
+  background: var(--customer-surface, #fff);
+  color: var(--customer-ink, #241e1f);
+}
+
+.order-review-prompt-panel h2 {
+  margin: 0;
+  color: inherit;
+  font: 700 16px Manrope, sans-serif;
+}
+
+.order-review-prompt-panel p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.order-review-prompt-panel .commerce-action {
+  justify-self: start;
+}
+
+.order-review-prompt-overlay {
+  position: fixed;
+  z-index: 1100;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgb(0 0 0 / 68%);
+  backdrop-filter: blur(5px);
+}
+
+.order-review-prompt-dialog {
+  width: min(100%, 460px);
+  max-height: calc(100dvh - 36px);
+  overflow: auto;
+  padding: 22px;
+  border: 1px solid var(--customer-border, #e9e1d9);
+  border-radius: 16px;
+  background: var(--customer-surface, #fff);
+  color: var(--customer-ink, #241e1f);
+  box-shadow: 0 24px 80px rgb(0 0 0 / 28%);
+}
+
+.order-review-prompt-dialog > header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.order-review-prompt-dialog > header h2 {
+  margin: 7px 0 0;
+  font: 800 22px/1.2 Manrope, sans-serif;
+}
+
+.order-review-prompt-dialog > header > button {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border: 1px solid var(--customer-border, #e9e1d9);
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font-size: 24px;
+  cursor: pointer;
+}
+
+.order-review-prompt-dialog > p {
+  margin: 14px 0;
+  color: var(--customer-muted, #716969);
+  font-size: 12px;
+}
+
+.order-review-prompt-dialog form {
+  display: grid;
+  gap: 8px;
+}
+
+.order-review-prompt-dialog form > label {
+  margin-top: 6px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.order-review-prompt-dialog select,
+.order-review-prompt-dialog textarea {
+  width: 100%;
+  border: 1px solid var(--customer-border, #e9e1d9);
+  border-radius: 8px;
+  background: var(--customer-surface, #fff);
+  color: var(--customer-ink, #241e1f);
+  padding: 10px;
+  font: 500 13px "DM Sans", sans-serif;
+}
+
+.order-review-prompt-dialog textarea {
+  min-height: 84px;
+  resize: vertical;
+}
+
+.order-review-prompt-dialog form > footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+
+.order-review-prompt-dialog button:disabled,
+.order-review-prompt-dialog select:disabled,
+.order-review-prompt-dialog textarea:disabled {
+  cursor: not-allowed;
+  opacity: .6;
+}
+
+.order-review-error {
+  color: #b42318;
+  font-size: 12px;
+}
+
+@media (max-width: 520px) {
+  .order-review-prompt-dialog {
+    padding: 18px;
+  }
+}

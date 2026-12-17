@@ -1,0 +1,470 @@
+"use client";
+
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useEffect, useState } from "react";
+import { ArrowDownWideNarrow, Bike, Clock3, Eye, Heart, MapPin, Search, Star, UtensilsCrossed } from "lucide-react";
+import { useAuth } from "@/components/auth/AuthProvider";
+import { Header } from "@/components/layout/Header";
+import { CustomerPageLoading } from "@/components/loading/CustomerPageLoading";
+import { RestaurantMenuItemDialog } from "@/components/restaurant/RestaurantMenuItemDialog";
+import { calculateMenuPriceBreakdown } from "@/utils/discount";
+import { ReviewSection } from "@/components/restaurant/ReviewSection";
+import { getRestaurantMenu } from "@/services/restaurantService";
+import { apiAssetUrl } from "@/services/apiClient";
+import type { RestaurantMenu, RestaurantMenuItem } from "@/types/api";
+import { getOrderReview, getRestaurantReviews, submitOrderReview, type CustomerReview, type RestaurantReviewsResult } from "@/services/marketplaceService";
+import { listCustomerOrders } from "@/services/orderService";
+import { getCustomerPreferencesDashboard, recordRecentlyViewed, toggleFavoriteMenuItem, toggleFavoriteRestaurant } from "@/services/customerDashboardService";
+
+type MenuSort = "popular" | "name" | "price-low" | "price-high";
+
+function price(cents: number, isLahorePreview = false) {
+  if (isLahorePreview) {
+    return `PKR ${new Intl.NumberFormat("en-PK", { maximumFractionDigits: 2 }).format(cents / 100)}`;
+  }
+  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
+}
+
+export default function RestaurantMenuPage() {
+  const { user } = useAuth();
+  const params = useParams<{ restaurantId: string }>();
+  const restaurantId = Array.isArray(params.restaurantId) ? params.restaurantId[0] : params.restaurantId;
+  const [menu, setMenu] = useState<RestaurantMenu | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [failedCoverSrc, setFailedCoverSrc] = useState<string | null>(null);
+  const [failedLogoSrc, setFailedLogoSrc] = useState<string | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const [viewingItem, setViewingItem] = useState<RestaurantMenuItem | null>(null);
+  const [failedItemImages, setFailedItemImages] = useState<Set<string>>(() => new Set());
+  const [search, setSearch] = useState("");
+  const [sort, setSort] = useState<MenuSort>("popular");
+  const [reviewsData, setReviewsData] = useState<RestaurantReviewsResult | null>(null);
+  const [reviewsError, setReviewsError] = useState("");
+  const [eligibleReviewOrderId, setEligibleReviewOrderId] = useState<string | null>(null);
+  const [reviewEligibilityLoading, setReviewEligibilityLoading] = useState(true);
+  const [reviewEligibilityReason, setReviewEligibilityReason] = useState("Please sign in and complete an order from this restaurant before writing a review.");
+  const [favoriteRestaurantIds, setFavoriteRestaurantIds] = useState<string[]>([]);
+  const [favoriteMenuItemIds, setFavoriteMenuItemIds] = useState<string[]>([]);
+  const [favoriteBusy, setFavoriteBusy] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setMenu(null);
+    setSelectedCategory(null);
+    setSearch("");
+    setSort("popular");
+    setLoading(true);
+    setError("");
+    setFailedCoverSrc(null);
+    setFailedLogoSrc(null);
+    setFailedItemImages(new Set());
+    setReviewsData(null);
+    setReviewsError("");
+    getRestaurantMenu(restaurantId, controller.signal)
+      .then(setMenu)
+      .catch((requestError) => {
+        if (!(requestError instanceof Error && requestError.name === "AbortError")) {
+          setError(requestError instanceof Error ? requestError.message : "Unable to load this menu.");
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    getRestaurantReviews(restaurantId, controller.signal)
+      .then(setReviewsData)
+      .catch((requestError) => {
+        if (!(requestError instanceof Error && requestError.name === "AbortError")) {
+          setReviewsError(requestError instanceof Error ? requestError.message : "Unable to load restaurant reviews.");
+        }
+      });
+    return () => controller.abort();
+  }, [restaurantId]);
+
+  useEffect(() => {
+    if (!user || user.role !== "CUSTOMER" || !restaurantId) return;
+    getCustomerPreferencesDashboard()
+      .then((dashboard) => {
+        setFavoriteRestaurantIds(dashboard.favoriteRestaurantIds);
+        setFavoriteMenuItemIds(dashboard.favoriteMenuItemIds);
+      })
+      .catch(() => undefined);
+    void recordRecentlyViewed("RESTAURANT", restaurantId).catch(() => undefined);
+  }, [restaurantId, user]);
+
+  const handleToggleFavoriteRestaurant = async () => {
+    if (!user || user.role !== "CUSTOMER" || !restaurantId || favoriteBusy) return;
+    setFavoriteBusy(true);
+    try {
+      const result = await toggleFavoriteRestaurant(restaurantId);
+      setFavoriteRestaurantIds(result.favoriteRestaurantIds);
+    } catch {
+      // ignore transient error
+    } finally {
+      setFavoriteBusy(false);
+    }
+  };
+
+  const handleToggleFavoriteDish = async (menuItemId: string) => {
+    if (!user || user.role !== "CUSTOMER" || favoriteBusy) return;
+    setFavoriteBusy(true);
+    try {
+      const result = await toggleFavoriteMenuItem(menuItemId);
+      setFavoriteMenuItemIds(result.favoriteMenuItemIds);
+    } catch {
+      // ignore transient error
+    } finally {
+      setFavoriteBusy(false);
+    }
+  };
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setEligibleReviewOrderId(null);
+    setReviewEligibilityLoading(true);
+    setReviewEligibilityReason("Please complete an order from this restaurant before writing a review.");
+
+    if (!user) {
+      setReviewEligibilityLoading(false);
+      setReviewEligibilityReason("Please sign in and complete an order from this restaurant before writing a review.");
+      return () => controller.abort();
+    }
+    if (user.role !== "CUSTOMER") {
+      setReviewEligibilityLoading(false);
+      setReviewEligibilityReason("Only customers can review restaurants.");
+      return () => controller.abort();
+    }
+
+    void listCustomerOrders({ limit: 100 }, controller.signal)
+      .then(async (history) => {
+        if (controller.signal.aborted) return;
+        const eligibleOrders = history.orders.filter((order) =>
+          order.restaurantId === restaurantId &&
+          ["DELIVERED", "COMPLETED"].includes(order.status)
+        );
+        if (eligibleOrders.length === 0) {
+          setReviewEligibilityReason("You can review this restaurant only after a delivered or completed order.");
+          return;
+        }
+        for (const eligibleOrder of eligibleOrders) {
+          const existing = await getOrderReview(eligibleOrder.id, controller.signal);
+          if (controller.signal.aborted) return;
+          if (!existing) {
+            setEligibleReviewOrderId(eligibleOrder.id);
+            return;
+          }
+        }
+        setReviewEligibilityReason("You have already reviewed this restaurant for your completed orders.");
+      })
+      .catch((requestError: unknown) => {
+        if (!(requestError instanceof Error && requestError.name === "AbortError")) {
+          setReviewEligibilityReason(requestError instanceof Error ? requestError.message : "Unable to check your order eligibility.");
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setReviewEligibilityLoading(false);
+      });
+    return () => controller.abort();
+  }, [restaurantId, user?.id, user?.role]);
+
+  if (loading) {
+    return (
+      <CustomerPageLoading
+        title="Loading restaurant"
+        description="Getting the restaurant menu and availability."
+        backHref="/restaurants"
+        backLabel="Back to restaurants"
+      />
+    );
+  }
+  if (!menu) return <main className="commerce-page restaurant-menu-page"><Header /><section className="commerce-shell restaurant-menu-shell"><p className="commerce-error" role="alert">{error || "Restaurant unavailable."}</p><Link className="commerce-back" href="/restaurants">Browse restaurants</Link></section></main>;
+  const categories = Array.from(new Set(menu.items.map((item) => item.category?.trim() || "Menu")));
+  const normalizedSearch = search.trim().toLocaleLowerCase();
+  const visibleItems = menu.items
+    .filter((item) => selectedCategory === null || (item.category?.trim() || "Menu") === selectedCategory)
+    .filter((item) => !normalizedSearch || `${item.name} ${item.description ?? ""}`.toLocaleLowerCase().includes(normalizedSearch))
+    .sort((first, second) => {
+      if (sort === "name") return first.name.localeCompare(second.name);
+      if (sort === "price-low") return first.price - second.price;
+      if (sort === "price-high") return second.price - first.price;
+      return 0;
+    });
+  const visibleCategories = selectedCategory === null
+    ? sort === "popular" ? categories : ["All dishes"]
+    : [selectedCategory];
+  const coverSrc = menu.restaurant.coverImageUrl ? apiAssetUrl(menu.restaurant.coverImageUrl) : null;
+  const previewImageSrc = menu.restaurant.catalogPreview && menu.restaurant.previewImageUrl
+    ? apiAssetUrl(menu.restaurant.previewImageUrl)
+    : null;
+  const heroImageSrc = coverSrc || previewImageSrc;
+  const logoSrc = menu.restaurant.logoUrl ? apiAssetUrl(menu.restaurant.logoUrl) : null;
+  const showCover = Boolean(heroImageSrc && failedCoverSrc !== heroImageSrc);
+  const showLogo = Boolean(logoSrc && failedLogoSrc !== logoSrc);
+  const operatingHours = menu.restaurant.operatingHours?.trim() || (menu.restaurant.operatingSchedule
+    ? Object.entries(menu.restaurant.operatingSchedule)
+      .map(([day, hours]) => `${day[0].toUpperCase()}${day.slice(1)}: ${hours.closed ? "Closed" : [hours.open, hours.close].filter(Boolean).join("–") || "Not set"}`)
+      .join(" · ")
+    : "Hours not provided");
+  const reviewLabel = reviewsData
+    ? reviewsData.averageRating === null
+      ? "No reviews yet"
+      : `${reviewsData.averageRating.toFixed(1)} · ${reviewsData.reviewCount} ${reviewsData.reviewCount === 1 ? "review" : "reviews"}`
+    : "Rating unavailable";
+
+  return <main className="commerce-page restaurant-menu-page"><Header /><section className="commerce-shell restaurant-menu-shell">
+    {menu.restaurant.catalogPreview && (
+      <section role="status" style={{ background:"#fff7df", border:"1px solid #d9bd72", borderRadius:12, padding:"12px 16px", marginBottom:16, color:"#5d4700" }}>
+        <strong>Preview only — orders are not being accepted</strong>
+        <div>Restaurant participation is unconfirmed. Suggested menu items and estimated PKR prices are not confirmed by this restaurant.</div>
+      </section>
+    )}
+    <section className="restaurant-profile-hero" aria-label={`${menu.restaurant.name} restaurant profile`}>
+      {showCover
+        ? <img className="restaurant-profile-cover" src={heroImageSrc ?? undefined} alt={previewImageSrc ? "Licensed stock photo, not this restaurant branch" : `${menu.restaurant.name} cover`} onError={() => setFailedCoverSrc(heroImageSrc)} />
+        : <div className="restaurant-profile-cover-fallback" aria-hidden="true" />}
+      <div className="restaurant-profile-cover-shade" />
+      {previewImageSrc && menu.restaurant.previewImageSourceUrl && (
+        <a
+          className="restaurant-profile-stock-image-label"
+          href={menu.restaurant.previewImageSourceUrl}
+          target="_blank"
+          rel="noreferrer"
+        >Licensed stock photo — not this branch · Pexels</a>
+      )}
+      <div className="restaurant-profile-hero-actions">
+        <Link className="restaurant-profile-icon-link" href="/restaurants" aria-label="Back to restaurants">←</Link>
+        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          {user?.role === "CUSTOMER" && !menu.restaurant.catalogPreview && (
+            <button
+              type="button"
+              className="restaurant-profile-cart-link"
+              disabled={favoriteBusy}
+              onClick={() => void handleToggleFavoriteRestaurant()}
+              aria-pressed={favoriteRestaurantIds.includes(restaurantId)}
+            >
+              <Heart
+                size={15}
+                fill={favoriteRestaurantIds.includes(restaurantId) ? "currentColor" : "none"}
+                aria-hidden="true"
+                style={{ marginRight: 5, verticalAlign: "text-bottom" }}
+              />
+              {favoriteRestaurantIds.includes(restaurantId) ? "Saved" : "Save"}
+            </button>
+          )}
+          <Link className="restaurant-profile-cart-link" href="/cart">View cart</Link>
+        </div>
+      </div>
+      <div className="restaurant-profile-identity">
+        <div className="restaurant-profile-avatar">
+          {showLogo
+            ? <img src={logoSrc ?? undefined} alt={`${menu.restaurant.name} logo`} onError={() => setFailedLogoSrc(logoSrc)} />
+            : <span aria-hidden="true">{menu.restaurant.name.slice(0, 1).toUpperCase()}</span>}
+        </div>
+        <div className="restaurant-profile-title">
+          <span className="commerce-eyebrow">{menu.restaurant.cuisineCategory || "Restaurant"}</span>
+          <h1>{menu.restaurant.name}</h1>
+          <div className="restaurant-profile-highlights">
+            {reviewsData?.averageRating !== null && reviewsData?.averageRating !== undefined && <span><Star size={15} fill="currentColor" aria-hidden="true" />{reviewsData.averageRating.toFixed(1)} ({reviewsData.reviewCount})</span>}
+            <span><Bike size={16} aria-hidden="true" />{menu.restaurant.catalogPreview ? "Catalog preview — ordering disabled" : "Delivery or pickup at checkout"}</span>
+          </div>
+        </div>
+        <span className={`restaurant-profile-availability${menu.restaurant.catalogPreview ? " preview" : menu.restaurant.isAvailable ? " available" : ""}`} role="status">
+          {menu.restaurant.catalogPreview ? "Preview only — orders not accepted" : menu.restaurant.isAvailable ? "Accepting orders" : "Currently unavailable"}
+        </span>
+      </div>
+    </section>
+    <section className="restaurant-profile-summary" aria-label="Restaurant information">
+      <div className="restaurant-profile-description">
+        <span className="restaurant-section-kicker">About the restaurant</span>
+        <p>{menu.restaurant.description || "Browse the menu and choose your favourite dishes."}</p>
+      </div>
+      <div className="restaurant-profile-facts">
+        <div className="restaurant-profile-fact"><MapPin size={18} aria-hidden="true" /><span><strong>Address</strong>{menu.restaurant.address}</span></div>
+        <div className="restaurant-profile-fact"><Clock3 size={18} aria-hidden="true" /><span><strong>Opening hours</strong>{operatingHours}</span></div>
+        <div className="restaurant-profile-fact"><Star size={18} aria-hidden="true" /><span><strong>Rating &amp; reviews</strong>{reviewLabel}</span></div>
+        <div className="restaurant-profile-fact"><Bike size={18} aria-hidden="true" /><span><strong>Delivery</strong>{menu.restaurant.catalogPreview ? `Suggested only, not verified: up to ${menu.restaurant.deliveryCoverageKm} km${menu.restaurant.deliveryArea ? ` (${menu.restaurant.deliveryArea})` : ""} · Est. prep ~${menu.restaurant.defaultPrepMinutes} mins` : menu.restaurant.deliveryCoverageKm ? `Up to ${menu.restaurant.deliveryCoverageKm} km${menu.restaurant.deliveryArea ? ` (${menu.restaurant.deliveryArea})` : ""}` : "Delivery or pickup at checkout"}{!menu.restaurant.catalogPreview && menu.restaurant.defaultPrepMinutes ? ` · Est. prep ~${menu.restaurant.defaultPrepMinutes} mins` : ""}</span></div>
+      </div>
+    </section>
+    {(menu.restaurant.galleryImages ?? []).length > 0 && (
+      <section className="commerce-category restaurant-menu-category" aria-label="Restaurant gallery" style={{ marginBottom: 20 }}>
+        <h3 style={{ color: "#1b2429", marginBottom: 10 }}>Gallery</h3>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))", gap: 10 }}>
+          {(menu.restaurant.galleryImages ?? []).map((img) => (
+            <img
+              key={img.documentId}
+              src={apiAssetUrl(img.url)}
+              alt={img.originalName || `${menu.restaurant.name} gallery photo`}
+              style={{ width: "100%", height: 110, objectFit: "cover", borderRadius: 12, border: "1px solid #d9e3e1" }}
+            />
+          ))}
+        </div>
+      </section>
+    )}
+    {error && <p className="commerce-error" role="alert">{error}</p>}
+    {reviewsError && <p className="restaurant-reviews-error" role="status">{reviewsError}</p>}
+    {menu.items.length === 0 ? <section className="restaurant-menu-empty" aria-label="Menu unavailable">
+      <div className="restaurant-menu-empty-icon"><UtensilsCrossed size={26} aria-hidden="true" /></div>
+      <span className="restaurant-section-kicker">The menu is on its way</span>
+      <h2>No dishes published yet</h2>
+      <p>This restaurant hasn’t added any menu items. Please check back soon.</p>
+      <Link href="/restaurants" className="bw-button bw-button-secondary">Explore other restaurants</Link>
+    </section> : <>
+      <section className="restaurant-menu-section" aria-label="Restaurant menu">
+        <div className="restaurant-menu-heading">
+          <div>
+            <span className="restaurant-section-kicker">Made fresh for you</span>
+            <h2>Explore the menu</h2>
+          </div>
+          <span className="restaurant-menu-count">{menu.items.length} {menu.items.length === 1 ? "dish" : "dishes"}</span>
+        </div>
+        <nav className="restaurant-menu-categories" aria-label="Menu categories">
+          <button type="button" className={selectedCategory === null ? "active" : ""} aria-pressed={selectedCategory === null} onClick={() => setSelectedCategory(null)}>All dishes</button>
+          {categories.map((category) => <button key={category} type="button" className={selectedCategory === category ? "active" : ""} aria-pressed={selectedCategory === category} onClick={() => setSelectedCategory(category)}>{category}</button>)}
+        </nav>
+        <div className="commerce-menu-toolbar restaurant-menu-toolbar">
+          <label className="restaurant-menu-search">
+            <Search size={17} aria-hidden="true" />
+            <span className="visually-hidden">Search menu</span>
+            <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search dishes" />
+          </label>
+          <label className="restaurant-menu-sort">
+            <ArrowDownWideNarrow size={16} aria-hidden="true" />
+            <span className="visually-hidden">Sort menu</span>
+            <select value={sort} onChange={(event) => setSort(event.target.value as MenuSort)}>
+              <option value="popular">Recommended</option>
+              <option value="name">Name</option>
+              <option value="price-low">Price: low to high</option>
+              <option value="price-high">Price: high to low</option>
+            </select>
+          </label>
+        </div>
+        {visibleItems.length === 0 ? <div className="restaurant-menu-no-results" role="status">
+          <Search size={23} aria-hidden="true" />
+          <h3>No matching dishes</h3>
+          <p>Try a different search or category.</p>
+          <button type="button" className="commerce-action secondary" onClick={() => { setSearch(""); setSelectedCategory(null); }}>Clear filters</button>
+        </div> : visibleCategories.map((category) => {
+          const categoryItems = category === "All dishes"
+            ? visibleItems
+            : visibleItems.filter((item) => (item.category?.trim() || "Menu") === category);
+          if (categoryItems.length === 0) return null;
+          return <section key={category} className="commerce-category restaurant-menu-category">
+            <h3>{category}</h3><div className="commerce-grid">
+              {categoryItems.map((item) => {
+                const canOrder = !menu.restaurant.catalogPreview && !item.isSuggested && menu.restaurant.isAvailable && item.isAvailable;
+                const imageSrc = item.imageUrl ? apiAssetUrl(item.imageUrl) : null;
+                const priceBreakdown = calculateMenuPriceBreakdown(item.price, item.discountPercent, item.activeDeal);
+                return <article key={item.id} className={`commerce-menu-card ${!canOrder ? "unavailable" : ""}`}>
+                  <div className="commerce-menu-image">
+                    {imageSrc && !failedItemImages.has(item.id)
+                      ? <>
+                        <img src={imageSrc} alt={item.isSuggested ? item.imageAltText || `Licensed stock photo illustrating ${item.name}; not confirmed by the restaurant` : item.name} loading="lazy" onError={() => setFailedItemImages((current) => new Set(current).add(item.id))} />
+                        {item.isSuggested && item.imageSourceType === "LICENSED" && (
+                          <a
+                            className="commerce-menu-image-credit"
+                            href={item.imageSourceUrl ?? undefined}
+                            target="_blank"
+                            rel="noreferrer"
+                          >Licensed stock photo · Not restaurant-confirmed</a>
+                        )}
+                      </>
+                      : <div className="commerce-menu-image-placeholder">
+                        <UtensilsCrossed size={30} aria-hidden="true" />
+                        {item.isSuggested && <small>Authentic product photo unavailable</small>}
+                      </div>}
+                  </div>
+                  <div className="commerce-menu-details"><div className="commerce-item-heading"><h3>{item.name}{(item.discountPercent ?? 0) > 0 ? ` · ${item.discountPercent}% OFF` : ""}</h3><strong>
+                    {item.activeDeal?.discountType === "BUY_ONE_GET_ONE"
+                      ? `2 for ${price(priceBreakdown.itemDiscountedPriceCents, menu.restaurant.catalogPreview)}`
+                      : priceBreakdown.finalPriceCents < item.price
+                        ? <><del>{price(item.price, menu.restaurant.catalogPreview)}</del> {price(priceBreakdown.finalPriceCents, menu.restaurant.catalogPreview)}</>
+                        : item.isEstimated ? `Estimated Price: ${price(item.price, menu.restaurant.catalogPreview)}` : price(item.price, menu.restaurant.catalogPreview)}
+                  </strong></div>
+                    <p>{item.description || "No description provided."}</p>
+                    {priceBreakdown.itemDiscountCents > 0 && <small style={{ display: "block", color: "#0f766e", fontWeight: 700, marginTop: 4 }}>Save {price(priceBreakdown.itemDiscountCents, menu.restaurant.catalogPreview)} per item · {item.discountPercent}% off</small>}
+                    {priceBreakdown.dealDiscountCents > 0 && <small style={{ display: "block", color: "#0f766e", fontWeight: 700, marginTop: 4 }}>Additional offer saves {price(priceBreakdown.dealDiscountCents, menu.restaurant.catalogPreview)} per item</small>}
+                    {item.previewLabel && <small style={{ display:"block", color:"#8a5a00", fontWeight:700, marginTop:4 }}>{item.previewLabel}</small>}
+                    {((item.dietaryTags?.length ?? 0) > 0 || (item.allergens?.length ?? 0) > 0 || (item.spiceLevel && item.spiceLevel !== "NONE") || (item.addons?.length ?? 0) > 0) && (
+                      <small style={{ display: "block", color: "#53646c", fontSize: 12, marginTop: 4 }}>
+                        {[
+                          ...(item.dietaryTags ?? []),
+                          ...(item.spiceLevel && item.spiceLevel !== "NONE" ? [`Spice: ${item.spiceLevel}`] : []),
+                          ...(item.allergens?.length ? [`Allergens: ${item.allergens.join(", ")}`] : []),
+                          ...(item.addons?.length ? [`+${item.addons.length} add-on${item.addons.length === 1 ? "" : "s"}`] : [])
+                        ].join(" · ")}
+                      </small>
+                    )}
+                    <div className="commerce-menu-bottom">
+                      <small className={canOrder ? "available" : "unavailable"}>{menu.restaurant.catalogPreview ? "Ordering disabled for preview" : !menu.restaurant.isAvailable ? "Restaurant closed" : item.isAvailable ? "Available" : "Unavailable"}</small>
+                      <div className="commerce-menu-actions">
+                        {user?.role === "CUSTOMER" && !menu.restaurant.catalogPreview && !item.isSuggested && (
+                          <button
+                            type="button"
+                            className="commerce-action secondary"
+                            aria-label={favoriteMenuItemIds.includes(item.id) ? `Remove ${item.name} from favorites` : `Save ${item.name} to favorites`}
+                            aria-pressed={favoriteMenuItemIds.includes(item.id)}
+                            disabled={favoriteBusy}
+                            onClick={() => void handleToggleFavoriteDish(item.id)}
+                          >
+                            <Heart
+                              size={14}
+                              fill={favoriteMenuItemIds.includes(item.id) ? "currentColor" : "none"}
+                              aria-hidden="true"
+                            />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="commerce-action secondary"
+                          aria-label={`View details for ${item.name}`}
+                          aria-haspopup="dialog"
+                          onClick={() => setViewingItem(item)}
+                        ><Eye size={14} aria-hidden="true" />View</button>
+                        <button
+                          type="button"
+                          className="commerce-action"
+                          aria-label={`Add ${item.name} to cart`}
+                          aria-haspopup="dialog"
+                          disabled={!canOrder}
+                          onClick={() => setViewingItem(item)}
+                        >Add</button>
+                      </div>
+                    </div>
+                  </div>
+                </article>;
+              })}
+            </div>
+          </section>;
+        })}
+      </section>
+    </>}
+    <ReviewSection
+      title="Restaurant reviews"
+      placeholder={`Share your experience with ${menu.restaurant.name}…`}
+      reviewsData={reviewsData}
+      loadError={reviewsError}
+      eligibilityLoading={reviewEligibilityLoading}
+      canSubmit={Boolean(eligibleReviewOrderId)}
+      canSubmitReason={reviewEligibilityReason}
+      onSubmitReview={(rating, comment) => {
+        if (!eligibleReviewOrderId) {
+          return Promise.reject(new Error(reviewEligibilityReason));
+        }
+        return submitOrderReview(eligibleReviewOrderId, rating, comment);
+      }}
+      onReviewAdded={(created: CustomerReview) => {
+        setReviewsData((current) => {
+          const nextReviews = [created, ...(current?.reviews ?? [])];
+          const count = nextReviews.length;
+          const averageRating = count > 0
+            ? Math.round((nextReviews.reduce((sum, r) => sum + r.rating, 0) / count) * 10) / 10
+            : null;
+          return { averageRating, reviewCount: count, reviews: nextReviews };
+        });
+      }}
+    />
+  </section>
+  {viewingItem && <RestaurantMenuItemDialog menu={menu} item={viewingItem} onClose={() => setViewingItem(null)} />}
+  </main>;
+}

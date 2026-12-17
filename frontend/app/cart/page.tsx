@@ -1,0 +1,364 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { Header } from "@/components/layout/Header";
+import { CustomerPageLoading } from "@/components/loading/CustomerPageLoading";
+import { MenuItemCard } from "@/components/restaurant/MenuItemCard";
+import { useAuth } from "@/components/auth/AuthProvider";
+import { clearCart, CUSTOMER_CART_UPDATED_EVENT, getCart, removeCartItem, updateCartItem } from "@/services/cartService";
+import { getRestaurantMenuCatalog } from "@/services/menuCatalogService";
+import { getRestaurantPage, getRestaurantMenu } from "@/services/restaurantService";
+import { apiAssetUrl } from "@/services/apiClient";
+import { getPlatformConfig, type PlatformConfig } from "@/services/marketplaceService";
+import type { CustomerCart, RestaurantMenu, RestaurantMenuItem } from "@/types/api";
+import { formatConfiguredDiscountPercent, formatPercentOff } from "@/utils/discount";
+import styles from "./CartPage.module.css";
+
+interface RecommendedDish {
+  menu: RestaurantMenu;
+  item: RestaurantMenuItem;
+}
+
+function price(cents: number) {
+  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
+}
+
+export default function CartPage() {
+  const router = useRouter();
+  const { user, loading: sessionLoading } = useAuth();
+  const [cart, setCart] = useState<CustomerCart | null>(null);
+  const [platformConfig, setPlatformConfig] = useState<PlatformConfig | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [platformConfigLoading, setPlatformConfigLoading] = useState(true);
+  const [platformConfigError, setPlatformConfigError] = useState("");
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const [recommendations, setRecommendations] = useState<RecommendedDish[]>([]);
+  const [recommendationsLoading, setRecommendationsLoading] = useState(false);
+  const [recommendationsError, setRecommendationsError] = useState("");
+  const [recommendationsRetry, setRecommendationsRetry] = useState(0);
+
+  useEffect(() => {
+    if (sessionLoading) return;
+    if (!user) {
+      router.replace("/login");
+      return;
+    }
+
+    const controller = new AbortController();
+    setLoading(true);
+    setPlatformConfigLoading(true);
+    setPlatformConfig(null);
+    setPlatformConfigError("");
+    setError("");
+    getCart(controller.signal)
+      .then(setCart)
+      .catch((requestError: unknown) => {
+        if (!(requestError instanceof Error && requestError.name === "AbortError")) {
+          setError(requestError instanceof Error ? requestError.message : "Unable to load your cart.");
+        }
+      })
+      .finally(() => setLoading(false));
+    getPlatformConfig(controller.signal)
+      .then(setPlatformConfig)
+      .catch((requestError: unknown) => {
+        if (!(requestError instanceof Error && requestError.name === "AbortError")) {
+          setPlatformConfigError(requestError instanceof Error
+            ? requestError.message
+            : "Unable to load the delivery fee. Please refresh and try again.");
+        }
+      })
+      .finally(() => setPlatformConfigLoading(false));
+    return () => controller.abort();
+  }, [router, sessionLoading, user]);
+
+  useEffect(() => {
+    function onCartUpdated(event: Event) {
+      const updatedCart = (event as CustomEvent<CustomerCart>).detail;
+      if (updatedCart && Array.isArray(updatedCart.items)) setCart(updatedCart);
+    }
+
+    window.addEventListener(CUSTOMER_CART_UPDATED_EVENT, onCartUpdated);
+    return () => window.removeEventListener(CUSTOMER_CART_UPDATED_EVENT, onCartUpdated);
+  }, []);
+
+  const hasCart = cart !== null;
+  const cartRestaurantId = cart?.restaurant?.id ?? null;
+  const cartItemIds = cart?.items.map((item) => item.menuItemId).sort().join(",") ?? "";
+  const deliveryFeeCents = platformConfig?.deliveryFeeCents ?? null;
+  const platformFeeCents = platformConfig
+    ? Math.round((cart?.subtotal ?? 0) * platformConfig.platformFeePercent / 100)
+    : null;
+  const orderTotalCents = cart && deliveryFeeCents !== null && platformFeeCents !== null
+    ? Math.max(0, cart.subtotal + deliveryFeeCents + platformFeeCents - (cart.discountCents ?? 0))
+    : null;
+  const itemSavingsCents = cart?.items.reduce((sum, item) => sum + (item.itemDiscountCents ?? 0), 0) ?? 0;
+  const totalSavingsCents = itemSavingsCents + (cart?.discountCents ?? 0);
+
+  useEffect(() => {
+    if (!hasCart) return;
+
+    const controller = new AbortController();
+    const selectedItemIds = new Set(cartItemIds.split(",").filter(Boolean));
+    setRecommendationsLoading(true);
+    setRecommendationsError("");
+
+    const loadRecommendations = async () => {
+      if (cartRestaurantId) {
+        const menu = await getRestaurantMenu(cartRestaurantId, controller.signal);
+        return menu.items
+          .filter((item) => item.isAvailable && !selectedItemIds.has(item.id))
+          .map((item) => ({ menu, item }))
+          .slice(0, 4);
+      }
+
+      const { restaurants } = await getRestaurantPage(
+        { limit: 8, sortBy: "createdAt", sortOrder: "desc" },
+        controller.signal
+      );
+      const catalog = await getRestaurantMenuCatalog(restaurants, controller.signal);
+      if (catalog.failedRestaurantNames.length > 0) {
+        setRecommendationsError(`Some menus could not be loaded: ${catalog.failedRestaurantNames.join(", ")}.`);
+      }
+      return catalog.menus
+        .flatMap((menu) => menu.items
+          .filter((item) => menu.restaurant.isAvailable && item.isAvailable && !selectedItemIds.has(item.id))
+          .map((item) => ({ menu, item })))
+        .slice(0, 4);
+    };
+
+    loadRecommendations()
+      .then((items) => {
+        if (!controller.signal.aborted) setRecommendations(items);
+      })
+      .catch((requestError: unknown) => {
+        if (!(requestError instanceof Error && requestError.name === "AbortError")) {
+          setRecommendationsError(requestError instanceof Error ? requestError.message : "Recommended dishes could not be loaded.");
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setRecommendationsLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [cartItemIds, cartRestaurantId, hasCart, recommendationsRetry]);
+
+  async function changeItem(id: string, operation: () => Promise<CustomerCart>) {
+    setBusy(id);
+    setError("");
+    try {
+      setCart(await operation());
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Unable to update your cart.");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  if (sessionLoading || loading) {
+    return (
+      <CustomerPageLoading
+        title="Loading your cart"
+        description="Checking the latest items and prices in your cart."
+        backHref="/restaurants"
+        backLabel="Continue browsing"
+      />
+    );
+  }
+
+  return <main className={`commerce-page ${styles.cartPage}`}>
+    <Header showSearch />
+    <div className={styles.shell}>
+      <nav className={styles.breadcrumbs} aria-label="Breadcrumb">
+        <Link href="/">Home</Link><span aria-hidden="true">/</span><span aria-current="page">Cart</span>
+      </nav>
+
+      <section className={styles.hero} aria-labelledby="cart-title">
+        <div className={styles.heroCopy}>
+          <span className={styles.eyebrow}>MADE FOR YOUR CRAVINGS</span>
+          <h1 id="cart-title">YOUR CART</h1>
+          <p>Your favourite food is just one step away!</p>
+          <Link className={styles.browseLink} href="/menu">Continue browsing <span aria-hidden="true">→</span></Link>
+        </div>
+        <div className={styles.heroArtwork} aria-hidden="true">
+          <img src="/images/biteway-carousel-burger.svg" alt="" />
+          <span className={styles.heroBadge}>Fresh picks<br /><strong>just for you</strong></span>
+        </div>
+      </section>
+
+      {error && <p className={styles.error} role="alert">{error}</p>}
+      {!cart
+        ? <section className={styles.loadError}>
+          <h2>We couldn’t load your cart</h2>
+          <p>Please try again. Your saved cart has not been changed.</p>
+          <button type="button" className={styles.secondaryButton} onClick={() => window.location.reload()}>Try again</button>
+        </section>
+        : <>
+          {cart.restaurant?.isAvailable === false && <p className={styles.error} role="status">This restaurant is not accepting new orders right now.</p>}
+          {platformConfigError && <p className={styles.error} role="alert">Delivery fee couldn’t be loaded: {platformConfigError} Refresh the cart before checkout.</p>}
+
+          {!cart.items.length
+            ? <section className={styles.emptyCart}>
+              <img src="/images/biteway-carousel-burger.svg" alt="" />
+              <span className={styles.eyebrow}>A LITTLE ROOM FOR SOMETHING DELICIOUS</span>
+              <h2>Your cart is feeling lonely!</h2>
+              <p>Discover delicious meals and add your favourites.</p>
+              <Link className={styles.primaryButton} href="/menu">EXPLORE MENU <span aria-hidden="true">→</span></Link>
+            </section>
+            : <>
+              {deliveryFeeCents === 0 && <div className={styles.deliveryBanner}>
+                <span aria-hidden="true">✦</span>
+                <p><strong>Good news!</strong> No delivery fee has been added to this order.</p>
+              </div>}
+              {deliveryFeeCents !== null && deliveryFeeCents > 0 && <div className={styles.deliveryBanner}>
+                <span aria-hidden="true">✦</span>
+                <p><strong>Delivery fee:</strong> {price(deliveryFeeCents)} is included in your estimated total.</p>
+              </div>}
+
+              <div className={styles.cartLayout}>
+                <section className={styles.itemsSection} aria-labelledby="cart-items-title">
+                  <div className={styles.sectionHeading}>
+                    <div>
+                      <span className={styles.eyebrow}>{cart.restaurant?.name || "YOUR ORDER"}</span>
+                      <h2 id="cart-items-title">Your items <span>({cart.items.length})</span></h2>
+                    </div>
+                    <Link href="/menu">Add more <span aria-hidden="true">+</span></Link>
+                  </div>
+
+                  <div className={styles.itemList} aria-busy={!!busy}>
+                    {cart.items.map((item) => <article
+                      className={`${styles.cartItem} ${!item.isAvailable ? styles.unavailable : ""}`}
+                      key={item.menuItemId}
+                    >
+                      <div className={styles.itemImage}>
+                        {item.imageUrl
+                          ? <img src={apiAssetUrl(item.imageUrl)} alt="" />
+                          : <span aria-hidden="true">🍽️</span>}
+                      </div>
+                      <div className={styles.itemInfo}>
+                        <span className={styles.itemCategory}>{item.category || "BITEWAY FAVOURITE"}</span>
+                        <h3>{item.name}</h3>
+                        <p>{item.description || (item.isAvailable ? "Made fresh for your order." : "This item is no longer available.")}</p>
+                        {item.unitPrice === null
+                          ? <strong className={styles.itemPrice}>Price unavailable</strong>
+                          : <div>
+                            <strong className={styles.itemPrice}>
+                              {(item.itemDiscountCents ?? 0) > 0 || (item.discountCents ?? 0) > 0
+                                ? <><s>{price(item.originalUnitPrice ?? item.unitPrice)}</s> {price(item.discountedUnitPrice ?? item.unitPrice)}</>
+                                : price(item.unitPrice)}
+                            </strong>
+                            {(item.itemDiscountCents ?? 0) > 0 && (
+                              <small>{`−${price(item.itemDiscountCents ?? 0)} saved · ${formatConfiguredDiscountPercent(item.discountPercent)}`}</small>
+                            )}
+                            {(item.discountCents ?? 0) > 0 && (
+                              <small>{`−${price(item.discountCents ?? 0)} offer · ${formatPercentOff(item.discountCents ?? 0, (item.unitPrice ?? 0) * item.quantity)}`}</small>
+                            )}
+                          </div>}
+                        {!item.isAvailable && <small className={styles.error}>Unavailable — remove this item to continue.</small>}
+                      </div>
+                      <div className={styles.itemControls}>
+                        <div className={styles.quantity} aria-label={`Quantity for ${item.name}`}>
+                          <button
+                            type="button"
+                            aria-label={`Decrease ${item.name} quantity`}
+                            disabled={!!busy || !item.isAvailable || item.quantity <= 1}
+                            onClick={() => void changeItem(item.menuItemId, () => updateCartItem(item.menuItemId, item.quantity - 1))}
+                          >−</button>
+                          <output aria-live="polite">{item.quantity}</output>
+                          <button
+                            type="button"
+                            aria-label={`Increase ${item.name} quantity`}
+                            disabled={!!busy || !item.isAvailable || item.quantity >= 100}
+                            onClick={() => void changeItem(item.menuItemId, () => updateCartItem(item.menuItemId, item.quantity + 1))}
+                          >+</button>
+                        </div>
+                        <strong className={styles.lineTotal}>{item.lineTotal === null ? "—" : price(item.lineTotal)}</strong>
+                        <button
+                          type="button"
+                          className={styles.removeButton}
+                          disabled={!!busy}
+                          onClick={() => void changeItem(item.menuItemId, () => removeCartItem(item.menuItemId))}
+                        >Remove</button>
+                      </div>
+                    </article>)}
+                  </div>
+                  <button
+                    type="button"
+                    className={styles.clearButton}
+                    disabled={!!busy}
+                    onClick={() => void changeItem("clear", clearCart)}
+                  >Clear cart</button>
+                </section>
+
+                <aside className={styles.summary} aria-labelledby="order-summary-title">
+                  <span className={styles.eyebrow}>ALMOST THERE</span>
+                  <h2 id="order-summary-title">Order summary</h2>
+                  <div className={styles.summaryLine}><span>Subtotal after item discounts</span><strong>{price(cart.subtotal)}</strong></div>
+                  {itemSavingsCents > 0 && <div className={styles.summaryLine}>
+                    <span>Product savings</span>
+                    <strong>−{price(itemSavingsCents)}</strong>
+                  </div>}
+                  <div className={styles.summaryLine}>
+                    <span>Delivery fee</span>
+                    <strong>{deliveryFeeCents === null
+                      ? platformConfigLoading ? "Loading…" : "Unavailable"
+                      : deliveryFeeCents === 0 ? "Free" : price(deliveryFeeCents)}</strong>
+                  </div>
+                  {platformConfig && platformConfig.platformFeePercent > 0 && <div className={styles.summaryLine}>
+                    <span>Platform fee ({platformConfig.platformFeePercent}%)</span>
+                    <strong>{price(platformFeeCents ?? 0)}</strong>
+                  </div>}
+                  {(cart.discountCents ?? 0) > 0 && <div className={styles.summaryLine}>
+                    <span>{cart.appliedOffer?.title || "Offer"} savings</span>
+                    <strong>−{price(cart.discountCents ?? 0)} · {formatPercentOff(cart.discountCents ?? 0, cart.appliedOffer?.originalSubtotalCents ?? cart.subtotal)}</strong>
+                  </div>}
+                  {totalSavingsCents > 0 && <div className={styles.summaryLine}>
+                    <span>Total saved</span>
+                    <strong>−{price(totalSavingsCents)}</strong>
+                  </div>}
+                  <div className={styles.summaryTotal}><span>Total</span><strong>{orderTotalCents === null ? "—" : price(orderTotalCents)}</strong></div>
+                  {!cart.isValid && <p className={styles.error}>
+                    {cart.restaurant?.isAvailable === false
+                      ? "Checkout is unavailable while this restaurant is closed."
+                      : "Remove unavailable items before checkout."}
+                  </p>}
+                  <Link
+                    className={`${styles.checkoutButton} ${!cart.isValid || !platformConfig ? styles.disabled : ""}`}
+                    aria-disabled={!cart.isValid || !platformConfig}
+                    href={cart.isValid && platformConfig ? "/checkout" : "#"}
+                    onClick={(event) => {
+                      if (!cart.isValid || !platformConfig) event.preventDefault();
+                    }}
+                  >PROCEED TO CHECKOUT <span aria-hidden="true">→</span></Link>
+                  <p className={styles.secureNote}><span aria-hidden="true">✓</span> Secure checkout · Your order total is calculated by BiteWay.</p>
+                </aside>
+              </div>
+            </>}
+        </>}
+
+      <section className={styles.recommendations} aria-labelledby="recommendations-title">
+        <div className={styles.sectionHeading}>
+          <div>
+            <span className={styles.eyebrow}>A FEW MORE GOOD THINGS</span>
+            <h2 id="recommendations-title">You May Also Like</h2>
+          </div>
+          <Link href="/menu">Explore menu <span aria-hidden="true">→</span></Link>
+        </div>
+        {recommendationsLoading && <p className={styles.recommendationStatus} role="status">Finding something delicious…</p>}
+        {recommendationsError && <p className={styles.recommendationError} role="status">{recommendationsError}</p>}
+        {!recommendationsLoading && recommendations.length > 0 && <div className={styles.recommendationGrid}>
+          {recommendations.map(({ menu, item }) => <MenuItemCard key={`${menu.restaurant.id}-${item.id}`} menu={menu} item={item} />)}
+        </div>}
+        {!recommendationsLoading && !recommendationsError && recommendations.length === 0 && <p className={styles.recommendationStatus}>No recommendations are available right now.</p>}
+        {recommendationsError && recommendations.length === 0 && <button
+          type="button"
+          className={styles.secondaryButton}
+          onClick={() => setRecommendationsRetry((retry) => retry + 1)}
+        >Try recommendations again</button>}
+      </section>
+
+    </div>
+  </main>;
+}

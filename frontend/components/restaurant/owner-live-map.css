@@ -1,0 +1,355 @@
+.owner-live-map-card {
+  background: #ffffff;
+  border: 1px solid #e1ecea;
+  border-radius: 18px;
+  padding: 20px 22px;
+  margin-bottom: 18px;
+  display: grid;
+  gap: 14px;
+  box-shadow: 0 4px 18px rgba(15, 41, 39, 0.04);
+}
+
+.owner-live-map-card .owner-section-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.owner-live-map-card .owner-eyebrow {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #0d9488;
+}
+
+.owner-live-map-card h2 {
+  margin: 4px 0 4px;
+  font-size: 20px;
+  color: #0f2927;
+}
+
+.owner-live-map-card .owner-section-head p {
+  margin: 0;
+  font-size: 13px;
+  color: #556e6b;
+}
+
+.owner-live-map-card .owner-muted-note {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f7fbfa;
+  border: 1px solid #e5efed;
+  font-size: 12px;
+  color: #46605d;
+  line-height: 1.5;
+}
+
+.owner-live-map-card .owner-error-text {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+  font-size: 13px;
+}
+
+.owner-live-map-card .owner-primary-btn,
+.owner-live-map-card .owner-secondary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.owner-live-map-card .owner-primary-btn {
+  border: 1px solid #0d9488;
+  background: #0d9488;
+  color: #ffffff;
+}
+
+.owner-live-map-card .owner-primary-btn:hover:not(:disabled) {
+  background: #0f766e;
+}
+
+.owner-live-map-card .owner-secondary-btn {
+  border: 1px solid #cfe0dd;
+  background: #ffffff;
+  color: #0f2927;
+}
+
+.owner-live-map-card .owner-secondary-btn:hover:not(:disabled) {
+  background: #f0fdfa;
+  border-color: #0d9488;
+}
+
+.owner-live-map-card .owner-primary-btn:disabled,
+.owner-live-map-card .owner-secondary-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.owner-live-map-status-line {
+  margin: 0;
+  font-size: 13px;
+  color: #274441;
+  line-height: 1.5;
+}
+
+/* Fleet Live Operations Card (Admin + Restaurant Owner Dashboards) */
+.owner-resubmit.owner-live-map {
+  background: #ffffff;
+  border: 1px solid #d5e4e1;
+  border-radius: 20px;
+  padding: 20px 22px;
+  margin-top: 0;
+  margin-bottom: 20px;
+  display: grid;
+  gap: 16px;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.05);
+}
+
+.owner-live-map-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.owner-live-map-head h2 {
+  margin: 0 0 4px;
+  font-size: 19px;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.015em;
+}
+
+.owner-live-map-head p {
+  margin: 0;
+  font-size: 13px;
+  color: #52656a;
+  line-height: 1.45;
+}
+
+.owner-live-map-head .restaurant-action-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 15px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
+}
+
+.owner-live-map-head .restaurant-action-secondary:hover {
+  background: #f0fdfa;
+  border-color: #0d9488;
+  color: #0f766e;
+  transform: translateY(-1px);
+}
+
+.owner-live-map .owner-error {
+  margin: 0;
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.owner-live-map-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr);
+  gap: 16px;
+  align-items: stretch;
+}
+
+.owner-live-orders-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 412px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.owner-live-orders-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.owner-live-orders-list::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 999px;
+}
+
+.owner-live-orders-list article {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 14px;
+  border-radius: 14px;
+  border: 1px solid #dbe7e4;
+  background: #f8fbfa;
+  transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.owner-live-orders-list article:hover {
+  border-color: #99f6e4;
+  background: #f0fdfa;
+}
+
+.owner-live-orders-list article.is-selected {
+  border-color: #0d9488;
+  background: #ecfdf5;
+  box-shadow: 0 6px 16px rgba(13, 148, 136, 0.12);
+}
+
+.owner-live-orders-list article > div {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  flex: 1;
+}
+
+.owner-live-orders-list article strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.owner-live-orders-list article span {
+  display: inline-flex;
+  width: fit-content;
+  max-width: 100%;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #334155;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.owner-live-orders-list article.is-selected span {
+  background: #ccfbf1;
+  color: #0f766e;
+}
+
+.owner-live-orders-list article small {
+  display: block;
+  font-size: 12px;
+  color: #475569;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.owner-resubmit.owner-live-map .owner-live-orders-list article button,
+.owner-dashboard .owner-resubmit.owner-live-map .owner-live-orders-list article button {
+  flex-shrink: 0;
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.owner-resubmit.owner-live-map .owner-live-orders-list article button:hover,
+.owner-dashboard .owner-resubmit.owner-live-map .owner-live-orders-list article button:hover {
+  border-color: #0d9488;
+  color: #0f766e;
+  background: #f0fdfa;
+}
+
+.owner-resubmit.owner-live-map .owner-live-orders-list article.is-selected button,
+.owner-dashboard .owner-resubmit.owner-live-map .owner-live-orders-list article.is-selected button {
+  border-color: #0d9488;
+  background: #0d9488;
+  color: #ffffff;
+}
+
+.owner-live-empty {
+  margin: 0;
+  padding: 26px 16px;
+  border-radius: 14px;
+  border: 1px dashed #cbd5e1;
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 13px;
+  text-align: center;
+}
+
+.owner-action-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: #0f766e;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.15s ease;
+}
+
+.owner-action-pill:hover {
+  background: #0d9488;
+}
+
+@media (max-width: 1040px) {
+  .owner-live-map-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .owner-live-orders-list {
+    max-height: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .owner-resubmit.owner-live-map {
+    padding: 15px 14px;
+    border-radius: 16px;
+  }
+  .owner-live-orders-list article {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .owner-resubmit.owner-live-map .owner-live-orders-list article button {
+    width: 100%;
+  }
+}

@@ -1,0 +1,225 @@
+.payout-panel {
+  background: #ffffff;
+  border: 1px solid #e1ecea;
+  border-radius: 16px;
+  padding: 20px;
+  display: grid;
+  gap: 16px;
+}
+
+.payout-panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.payout-eyebrow {
+  display: block;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #0d9488;
+}
+
+.payout-panel-head h3 {
+  margin: 4px 0 4px;
+  font-size: 18px;
+  color: #0f2927;
+}
+
+.payout-panel-head p {
+  margin: 0;
+  font-size: 13px;
+  color: #556e6b;
+}
+
+.payout-wallet-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 12px;
+}
+
+.payout-wallet-card {
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid #e5efed;
+  background: #fbfdfd;
+  display: grid;
+  gap: 4px;
+}
+
+.payout-wallet-card span {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #5c7572;
+}
+
+.payout-wallet-card strong {
+  font-size: 22px;
+  color: #0f2927;
+}
+
+.payout-wallet-card small {
+  font-size: 12px;
+  color: #556e6b;
+}
+
+.payout-accounts-list {
+  display: grid;
+  gap: 10px;
+}
+
+.payout-account-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid #e1ecea;
+  background: #fbfdfd;
+}
+
+.payout-account-row.default {
+  border-color: #0d9488;
+  background: #f0fdfa;
+}
+
+.payout-account-meta {
+  display: grid;
+  gap: 3px;
+}
+
+.payout-account-meta strong {
+  font-size: 14px;
+  color: #0f2927;
+}
+
+.payout-account-meta small {
+  font-size: 12px;
+  color: #556e6b;
+}
+
+.payout-account-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.payout-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.payout-form-grid label {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #274441;
+}
+
+.payout-form-grid input,
+.payout-form-grid select {
+  height: 42px;
+  border: 1px solid #cfe0dd;
+  border-radius: 10px;
+  padding: 0 12px;
+  background: #ffffff;
+  color: #0f2927;
+  font: inherit;
+}
+
+.payout-btn-primary {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 10px;
+  background: #0d9488;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.payout-btn-primary:hover:not(:disabled) {
+  background: #0f766e;
+}
+
+.payout-btn-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.payout-btn-secondary {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid #cfe0dd;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #0f2927;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.payout-btn-danger {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  background: #fef2f2;
+  color: #991b1b;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.payout-status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.payout-status-badge.pending { background: #fef3c7; color: #92400e; }
+.payout-status-badge.approved { background: #dbeafe; color: #1e40af; }
+.payout-status-badge.processing { background: #e0e7ff; color: #3730a3; }
+.payout-status-badge.paid { background: #d1fae5; color: #065f46; }
+.payout-status-badge.rejected,
+.payout-status-badge.failed { background: #fee2e2; color: #991b1b; }
+
+.payout-msg-error {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+  font-size: 13px;
+}
+
+.payout-msg-success {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #065f46;
+  font-size: 13px;
+}
+
+@media (max-width: 720px) {
+  .payout-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

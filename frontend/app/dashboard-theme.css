@@ -1,0 +1,910 @@
+/* Unified Enterprise SaaS Teal & White Dashboard Theme
+ * Palette: #087F78 (Deep Teal), #0D9488 (Primary Teal), #075E59 (Dark Teal),
+ * #F7FAF9 (Canvas), #FFFFFF (Cards), #172B2A (Text), #647572 (Muted), #E3ECE9 (Borders)
+ */
+
+.admin-shell,
+.owner-dashboard,
+.admin-gate {
+  background: var(--bw-canvas);
+  color: var(--bw-ink);
+}
+
+.admin-sidebar,
+.owner-sidebar {
+  background: var(--bw-surface);
+  border-right: 1px solid var(--bw-border);
+}
+
+.admin-brand,
+.owner-brand {
+  color: var(--bw-ink);
+}
+
+.admin-brand-mark,
+.owner-brand > span {
+  background: var(--bw-primary);
+  color: #ffffff;
+}
+
+.admin-brand-mark span {
+  color: #e6f5f3;
+}
+
+.admin-brand small,
+.owner-brand small {
+  color: var(--bw-teal-deep, #087f78);
+}
+
+.admin-nav-label {
+  color: var(--bw-muted);
+}
+
+.admin-nav-item,
+.owner-sidebar nav a,
+.owner-sidebar nav button {
+  color: var(--bw-muted);
+}
+
+.admin-nav-item:hover,
+.owner-sidebar nav a:hover,
+.owner-sidebar nav button:hover:not(:disabled) {
+  background: var(--bw-canvas);
+  color: var(--bw-ink);
+}
+
+.admin-nav-item.active,
+.owner-sidebar nav a.active {
+  background: var(--bw-primary-soft);
+  color: var(--bw-primary-hover);
+  font-weight: 700;
+}
+
+.admin-nav-item.active:before {
+  background: var(--bw-primary);
+}
+
+.admin-nav-icon {
+  color: var(--bw-primary);
+}
+
+.admin-sidebar-bottom {
+  border-top-color: var(--bw-border);
+}
+
+.admin-avatar {
+  border-color: var(--bw-primary-border);
+  background: var(--bw-primary-soft);
+  color: var(--bw-primary-hover);
+}
+
+.admin-user-copy strong,
+.admin-header-profile strong,
+.owner-header strong {
+  color: var(--bw-ink);
+}
+
+.admin-user-copy small,
+.admin-header-profile span:not(.admin-avatar),
+.owner-header > span,
+.owner-header small,
+.admin-breadcrumb span {
+  color: var(--bw-muted);
+}
+
+.admin-breadcrumb strong {
+  color: var(--bw-ink);
+}
+
+.admin-header,
+.owner-header {
+  background: var(--bw-surface);
+  border-bottom: 1px solid var(--bw-border);
+}
+
+.admin-content,
+.owner-content,
+.admin-restaurant-content,
+.admin-rider-content,
+.admin-customer-content {
+  width: min(96%, 1720px);
+  max-width: none;
+}
+
+.admin-eyebrow,
+.owner-heading > div > span,
+.rider-availability-eyebrow,
+.rider-assignment-heading > div > span,
+.owner-profile-grid article > span {
+  color: var(--bw-teal-deep, #087f78);
+}
+
+.admin-page-heading h1,
+.owner-heading h1,
+.admin-section-heading h2,
+.restaurant-toolbar h2,
+.rider-toolbar h2,
+.owner-status-card h2,
+.owner-welcome h2,
+.owner-profile-grid h2,
+.rider-availability-copy h2,
+.rider-assignment-heading h2,
+.admin-gate h1 {
+  color: var(--bw-ink);
+}
+
+.admin-page-heading p,
+.restaurant-toolbar p,
+.rider-toolbar p,
+.owner-status-card p,
+.owner-welcome p,
+.owner-profile-grid p,
+.rider-availability-copy p,
+.rider-assignment-empty,
+.admin-gate p,
+.admin-content-footer {
+  color: var(--bw-muted);
+}
+
+.admin-stat-card,
+.admin-activity,
+.admin-empty-state,
+.restaurant-summary-card,
+.admin-restaurant-panel,
+.rider-summary-card,
+.admin-rider-panel,
+.rider-assignment-card,
+.rider-availability-card,
+.rider-cod-card,
+.owner-status-card,
+.owner-welcome,
+.owner-profile-grid article,
+.rider-assignment-grid article {
+  background: var(--bw-surface);
+  border: 1px solid var(--bw-border);
+  color: var(--bw-ink);
+  box-shadow: var(--bw-shadow-sm);
+}
+
+.admin-stat-top,
+.admin-stat-card small,
+.restaurant-summary-label,
+.rider-summary-card span,
+.rider-assignment-grid article span,
+.rider-cod-card > div span {
+  color: var(--bw-muted);
+}
+
+.admin-stat-value,
+.restaurant-summary-card strong,
+.rider-summary-card strong,
+.rider-assignment-grid article strong,
+.rider-cod-card > div strong,
+.owner-profile-grid strong {
+  color: var(--bw-ink);
+}
+
+.admin-stat-icon {
+  background: var(--bw-primary-soft);
+  color: var(--bw-primary-hover);
+}
+
+.admin-activity-row {
+  border-top-color: var(--bw-border);
+}
+
+.admin-activity-row strong {
+  color: var(--bw-ink);
+}
+
+.admin-activity-icon,
+.restaurant-table-icon,
+.restaurant-empty > span,
+.rider-empty > span,
+.admin-empty-state > span {
+  background: var(--bw-primary-soft);
+  border-color: var(--bw-primary-border);
+  color: var(--bw-primary-hover);
+}
+
+.admin-live-tag {
+  background: var(--bw-primary-soft);
+  border-color: var(--bw-primary-border);
+  color: var(--bw-primary-hover);
+}
+
+/* Primary & Secondary Dashboard Actions */
+.admin-primary-button,
+.owner-primary,
+.rider-availability-toggle,
+.restaurant-action-approve,
+.admin-error button {
+  background: var(--bw-primary);
+  border: 1px solid var(--bw-primary);
+  color: #ffffff;
+}
+
+.admin-primary-button:hover:not(:disabled),
+.owner-primary:hover:not(:disabled),
+.rider-availability-toggle:hover:not(:disabled),
+.restaurant-action-approve:hover:not(:disabled) {
+  background: var(--bw-primary-hover);
+  border-color: var(--bw-primary-hover);
+  color: #ffffff;
+  filter: none;
+}
+
+.admin-logout,
+.owner-signout,
+.restaurant-action-secondary,
+.restaurant-pagination button,
+.rider-availability-toggle.offline-action,
+.admin-menu-toggle {
+  background: var(--bw-surface);
+  border: 1px solid var(--bw-border);
+  color: var(--bw-ink);
+}
+
+.admin-logout:hover,
+.owner-signout:hover,
+.restaurant-action-secondary:hover,
+.restaurant-pagination button:hover:not(:disabled) {
+  background: var(--bw-canvas);
+  border-color: var(--bw-primary-border);
+}
+
+/* Tables & Filters */
+.restaurant-toolbar,
+.rider-toolbar,
+.restaurant-pagination {
+  border-color: var(--bw-border);
+}
+
+.admin-restaurant-table th,
+.admin-rider-table th {
+  background: var(--bw-canvas);
+  border-bottom: 1px solid var(--bw-border);
+  color: var(--bw-muted);
+}
+
+.admin-restaurant-table td,
+.admin-rider-table td {
+  border-color: var(--bw-border);
+  color: var(--bw-ink);
+}
+
+.restaurant-name-cell strong,
+.restaurant-owner-cell strong,
+.admin-rider-table td strong {
+  color: var(--bw-ink);
+}
+
+.restaurant-name-cell small,
+.restaurant-owner-cell small,
+.admin-rider-table td small,
+.restaurant-date-cell {
+  color: var(--bw-muted) !important;
+}
+
+.restaurant-search,
+.restaurant-status-filter select,
+.rider-filters input,
+.rider-filters select,
+.rider-failure-field textarea,
+.restaurant-reason-field textarea {
+  background: var(--bw-surface);
+  border: 1px solid var(--bw-border);
+  color: var(--bw-ink);
+}
+
+.restaurant-search input {
+  color: var(--bw-ink);
+}
+
+.restaurant-search input::placeholder {
+  color: var(--bw-muted);
+}
+
+/* Modals */
+.restaurant-modal,
+.restaurant-modal-header {
+  background: var(--bw-surface);
+  border-color: var(--bw-border);
+  color: var(--bw-ink);
+}
+
+.restaurant-modal-header h2 {
+  color: var(--bw-ink);
+}
+
+.restaurant-detail-field {
+  background: var(--bw-canvas);
+  border-color: var(--bw-border);
+}
+
+.restaurant-detail-field span {
+  color: var(--bw-muted);
+}
+
+.restaurant-detail-field strong {
+  color: var(--bw-ink);
+}
+
+.rider-details-modal .rider-detail-status {
+  color: #647572;
+}
+
+.rider-details-modal .rider-section-title {
+  color: #172b2a;
+}
+
+.rider-details-modal .rider-detail-grid > div {
+  background: #f7faf9;
+  border-color: #e3ece9;
+}
+
+.rider-details-modal .rider-detail-grid span {
+  color: #647572;
+}
+
+.rider-details-modal .rider-detail-grid strong {
+  color: #172b2a;
+}
+
+.rider-details-modal .rider-document-grid button {
+  background: #f7faf9;
+  border-color: #e3ece9;
+  color: #647572;
+  cursor: pointer;
+  transition: border-color 150ms ease, background 150ms ease;
+}
+
+.rider-details-modal .rider-document-grid button:not(:disabled):hover {
+  background: #ffffff;
+  border-color: #0d9488;
+}
+
+.rider-details-modal .rider-document-grid button:disabled {
+  background: #f1f5f3;
+  color: #647572;
+  opacity: 0.75;
+  cursor: not-allowed;
+}
+
+.rider-details-modal .rider-document-grid button span {
+  color: #647572;
+}
+
+.rider-details-modal .rider-document-grid button strong {
+  color: #172b2a;
+}
+
+.rider-details-modal .rider-document-grid button:not(:disabled) strong {
+  color: #075e59;
+}
+
+.rider-details-modal .rider-document-viewer button {
+  background: #ffffff;
+  border-color: #e3ece9;
+  color: #172b2a;
+}
+
+.rider-details-modal .rider-rejection {
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+
+.rider-details-modal .rider-rejection span {
+  color: #b91c1c;
+}
+
+.rider-details-modal .rider-rejection p {
+  color: #172b2a;
+}
+
+.rider-details-modal .rider-history > div {
+  border-top-color: #e3ece9;
+}
+
+.rider-details-modal .rider-history strong {
+  color: #172b2a;
+}
+
+.rider-details-modal .rider-history span,
+.rider-details-modal .rider-history p {
+  color: #647572;
+}
+
+.admin-content-footer {
+  border-top-color: var(--bw-border);
+}
+
+.admin-content-footer span {
+  color: var(--bw-primary);
+}
+
+/* Promotions & Coupons rows + filter forms */
+.admin-payment-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.admin-payment-filters label {
+  display: grid;
+  gap: 6px;
+  min-width: 140px;
+  flex: 1 1 150px;
+  color: var(--bw-ink);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.admin-payment-filters input,
+.admin-payment-filters select {
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--bw-border);
+  border-radius: 10px;
+  background: var(--bw-surface);
+  color: var(--bw-ink);
+  font: 500 13px "DM Sans", sans-serif;
+}
+
+.admin-promo-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 0;
+  border-top: 1px solid var(--bw-border);
+}
+
+.admin-promo-meta {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.admin-promo-meta strong {
+  color: var(--bw-ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.admin-promo-meta small {
+  color: var(--bw-muted);
+  font-size: 12px;
+}
+
+.admin-promo-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.admin-promo-btn {
+  width: auto !important;
+  min-height: 36px;
+  padding: 0 16px !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  border-radius: 9px !important;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .admin-promo-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+/* Reviews & Support Tickets + Admin Users Permissions */
+.admin-ticket-card {
+  display: grid;
+  gap: 10px;
+  padding: 16px 0;
+  border-top: 1px solid var(--bw-border);
+}
+
+.admin-ticket-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.admin-ticket-head strong {
+  color: var(--bw-ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.admin-ticket-head small,
+.admin-ticket-msg {
+  color: var(--bw-muted);
+  font-size: 12px;
+}
+
+.admin-ticket-reply {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.admin-ticket-input {
+  flex: 1 1 260px;
+  min-width: 0;
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--bw-border);
+  border-radius: 9px;
+  background: var(--bw-surface);
+  color: var(--bw-ink);
+  font: 500 13px "DM Sans", sans-serif;
+}
+
+.admin-support-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-bottom: 18px;
+}
+
+.admin-support-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-support-tabs button span {
+  min-width: 20px;
+  padding: 3px 6px;
+  border-radius: 999px;
+  background: #ffffff20;
+  text-align: center;
+}
+
+.admin-support-ticket-layout {
+  display: grid;
+  grid-template-columns: minmax(240px, 0.8fr) minmax(0, 1.4fr);
+  align-items: start;
+  gap: 18px;
+}
+
+.admin-support-ticket-list {
+  display: grid;
+}
+
+.admin-support-ticket-option {
+  display: grid;
+  gap: 5px;
+  width: 100%;
+  padding: 13px 10px;
+  border: 0;
+  border-top: 1px solid var(--bw-border);
+  background: transparent;
+  color: var(--bw-ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.admin-support-ticket-option.selected {
+  border-radius: 8px;
+  background: var(--bw-canvas);
+}
+
+.admin-support-ticket-option strong {
+  font-size: 12px;
+}
+
+.admin-support-ticket-option span,
+.admin-support-ticket-option small,
+.admin-support-ticket-meta {
+  color: var(--bw-muted);
+  font-size: 10px;
+}
+
+.admin-support-status {
+  padding: 5px 8px;
+  border-radius: 999px;
+  background: var(--bw-canvas);
+  color: var(--bw-muted);
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.admin-support-status.escalated {
+  background: #fff1d2;
+  color: #88550b;
+}
+
+.admin-support-status.resolved {
+  background: #e3f5e9;
+  color: #21643b;
+}
+
+.admin-support-messages {
+  display: grid;
+  gap: 9px;
+  max-height: 480px;
+  margin: 14px 0;
+  overflow: auto;
+}
+
+.admin-support-message {
+  padding: 11px 12px;
+  border: 1px solid var(--bw-border);
+  border-radius: 9px;
+  background: var(--bw-canvas);
+}
+
+.admin-support-message strong {
+  color: var(--bw-ink);
+  font-size: 10px;
+}
+
+.admin-support-message p {
+  margin: 6px 0;
+  color: var(--bw-ink);
+  font-size: 12px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.admin-support-message small {
+  color: var(--bw-muted);
+  font-size: 9px;
+}
+
+.admin-support-reply-form {
+  display: grid;
+  gap: 10px;
+}
+
+.admin-support-reply-form > label:first-child {
+  display: grid;
+  gap: 6px;
+  color: var(--bw-ink);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.admin-support-reply-form textarea {
+  width: 100%;
+  resize: vertical;
+  padding: 10px 12px;
+  border: 1px solid var(--bw-border);
+  border-radius: 9px;
+  background: var(--bw-surface);
+  color: var(--bw-ink);
+  font: 500 12px/1.5 "DM Sans", sans-serif;
+}
+
+.admin-support-resolve-toggle {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--bw-muted);
+  font-size: 10px;
+}
+
+.admin-support-success {
+  color: #21643b;
+  font-size: 11px;
+}
+
+.admin-permissions-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+  flex-basis: 100%;
+}
+
+@media (max-width: 760px) {
+  .admin-support-ticket-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.admin-perm-chip {
+  display: inline-flex !important;
+  flex: 0 0 auto !important;
+  min-width: 0 !important;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 11px;
+  border: 1px solid var(--bw-border);
+  border-radius: 999px;
+  background: var(--bw-canvas);
+  color: var(--bw-ink);
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  cursor: pointer;
+}
+
+.admin-perm-chip input {
+  width: auto !important;
+  height: auto !important;
+  margin: 0;
+  accent-color: var(--bw-primary);
+}
+
+/* Minimal SaaS UI Polish across Admin, Restaurant, Rider & Customer Workspaces */
+.admin-shell .admin-panel,
+.admin-shell .admin-stat-card,
+.admin-shell .admin-table-wrap,
+.owner-dashboard .owner-breakdown-panel,
+.owner-dashboard .owner-stat-card,
+.owner-dashboard .owner-order-card,
+.owner-dashboard .owner-menu-card,
+.owner-dashboard .owner-overview-card,
+.rider-dashboard .rider-panel,
+.rider-dashboard .rider-stat-card,
+.rider-dashboard .rider-card,
+.account-shell .account-profile-card,
+.account-shell .account-rewards,
+.account-shell .account-orders,
+.account-shell .account-addresses {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 4%);
+}
+
+.admin-shell input,
+.admin-shell select,
+.admin-shell textarea,
+.owner-dashboard input,
+.owner-dashboard select,
+.owner-dashboard textarea,
+.rider-dashboard input,
+.rider-dashboard select,
+.rider-dashboard textarea,
+.account-shell input,
+.account-shell select,
+.account-shell textarea {
+  border-radius: 8px;
+  border-color: #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+}
+
+.admin-shell button,
+.owner-dashboard button,
+.rider-dashboard button {
+  border-radius: 8px;
+}
+
+.admin-header,
+.owner-header,
+.rider-header {
+  background: #ffffff;
+  border-bottom: 1px solid #e2e8f0;
+  box-shadow: none;
+}
+
+.admin-stat-card,
+.owner-stat-card,
+.rider-stat-card,
+.admin-panel,
+.owner-breakdown-panel,
+.rider-panel {
+  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+}
+
+.admin-stat-card:hover,
+.owner-stat-card:hover,
+.rider-stat-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgb(15 23 42 / 6%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-stat-card,
+  .owner-stat-card,
+  .rider-stat-card,
+  .admin-panel,
+  .owner-breakdown-panel,
+  .rider-panel {
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+/* Global Mobile & Tablet Responsiveness across all Dashboards */
+@media (max-width: 768px) {
+  .admin-stats-grid,
+  .owner-stats-grid,
+  .rider-stats-grid,
+  .account-order-counts {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+
+  .admin-stat-card,
+  .owner-stat-card,
+  .rider-stat-card {
+    padding: 12px !important;
+  }
+
+  .admin-panel,
+  .owner-breakdown-panel,
+  .rider-panel,
+  .account-profile-card,
+  .account-rewards,
+  .account-orders,
+  .account-addresses {
+    padding: 14px !important;
+  }
+
+  .admin-table-wrap,
+  .owner-table-wrap,
+  .rider-table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .owner-payout-form,
+  .checkout-address-fields,
+  .account-address-fields {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .owner-breakdown-row {
+    flex-direction: column;
+    align-items: flex-start !important;
+    gap: 10px;
+  }
+
+  .admin-modal,
+  .owner-modal,
+  .rider-modal {
+    width: min(calc(100vw - 24px), 520px) !important;
+    max-height: 90dvh !important;
+    overflow-y: auto !important;
+  }
+
+  .admin-payment-filters,
+  .rider-history-filters,
+  .owner-order-filters {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 8px !important;
+  }
+
+  .rider-delivery-actions,
+  .owner-order-actions {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
+
+  .rider-delivery-actions > button,
+  .owner-order-actions > button {
+    flex: 1 1 140px;
+  }
+}
+
+@media (max-width: 374px) {
+  .admin-stats-grid,
+  .owner-stats-grid,
+  .rider-stats-grid {
+    gap: 8px !important;
+  }
+
+  .admin-stat-card,
+  .owner-stat-card,
+  .rider-stat-card {
+    padding: 10px !important;
+  }
+}

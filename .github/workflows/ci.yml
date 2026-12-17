@@ -1,0 +1,106 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      mongodb:
+        image: mongo:7.0
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand({ ping: 1 }).ok'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      NODE_ENV: test
+      MONGODB_URI: mongodb://127.0.0.1:27017
+      PRIVATE_DOCUMENT_STORAGE_ROOT: ${{ runner.temp }}/biteway-private-documents
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+      - name: Create ephemeral auth secrets
+        shell: bash
+        run: |
+          echo "JWT_SECRET=$(openssl rand -base64 48)" >> "$GITHUB_ENV"
+          echo "OTP_HASH_SECRET=$(openssl rand -base64 48)" >> "$GITHUB_ENV"
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm ci
+      - name: Audit backend dependencies
+        working-directory: backend
+        run: npm audit --audit-level=high
+      - name: Build backend
+        working-directory: backend
+        run: npm run build
+      - name: Run backend regression tests
+        working-directory: backend
+        shell: bash
+        run: |
+          set -euo pipefail
+          for test in \
+            test:server-lifecycle \
+            test:operational-foundation \
+            test:private-document-storage \
+            test:backup-recovery \
+            test:admin-restaurants \
+            test:admin-riders \
+            test:admin-customers \
+            test:rbac \
+            test:restaurant-owner \
+            test:rider-onboarding \
+            test:rider-availability \
+            test:delivery-models \
+            test:assignment-engine \
+            test:delivery-execution \
+            test:customer-addresses \
+            test:ordering-workflow \
+            test:customer-orders \
+            test:payment-lifecycle \
+            test:refund-lifecycle \
+            test:stripe-webhook \
+            test:commission-ledger \
+            test:restaurant-payout \
+            test:rider-cash-returns \
+            test:pickup-payment \
+            test:order-cancellation \
+            test:notifications \
+            test:cod-order-workflow \
+            test:operational-foundation \
+            test:homepage-settings \
+            test:dev-mailbox
+          do
+            npm run "$test"
+          done
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Audit frontend dependencies
+        working-directory: frontend
+        run: npm audit --audit-level=high
+      - name: Type-check and build frontend
+        working-directory: frontend
+        env:
+          NEXT_PUBLIC_API_BASE_URL: https://api.example.invalid
+        run: |
+          npx tsc --noEmit
+          npm run build
+      - name: Build backend production image
+        run: docker build --file backend/Dockerfile --tag biteway/backend:ci backend
+      - name: Build frontend production image
+        run: docker build --file frontend/Dockerfile --build-arg NEXT_PUBLIC_API_BASE_URL=https://api.example.invalid --tag biteway/frontend:ci frontend

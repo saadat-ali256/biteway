@@ -1,0 +1,123 @@
+.bw-loading {
+  --bw-loading-size: 52px;
+  --bw-loading-dot-size: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 15px;
+  color: var(--bw-primary);
+  font-family: inherit;
+  text-align: center;
+}
+
+.bw-loading--full-page {
+  position: fixed;
+  z-index: 9999;
+  inset: 0;
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--bw-canvas);
+}
+
+.bw-loading--inline {
+  width: 100%;
+  padding: 22px 12px;
+}
+
+.bw-loading-orbit {
+  position: relative;
+  display: block;
+  width: var(--bw-loading-size);
+  height: var(--bw-loading-size);
+  flex: none;
+  animation: bw-loading-orbit 1.25s linear infinite;
+}
+
+.bw-loading-dot {
+  position: absolute;
+  width: var(--bw-loading-dot-size);
+  height: var(--bw-loading-dot-size);
+  border-radius: 50%;
+}
+
+.bw-loading-dot--primary {
+  top: 2px;
+  left: 50%;
+  background: var(--bw-primary);
+  transform: translateX(-50%);
+}
+
+.bw-loading-dot--light {
+  bottom: 3px;
+  left: 5px;
+  background: var(--bw-primary-border);
+}
+
+.bw-loading-dot--deep {
+  right: 5px;
+  bottom: 3px;
+  background: var(--bw-primary-hover);
+}
+
+.bw-loading-message {
+  color: var(--bw-primary-hover);
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.bw-loading--dark .bw-loading-message {
+  color: var(--bw-primary);
+}
+
+.bw-loading--button {
+  --bw-loading-size: 16px;
+  --bw-loading-dot-size: 4px;
+  position: absolute;
+  top: 50%;
+  left: 10px;
+  display: block;
+  width: 16px;
+  height: 16px;
+  transform: translateY(-50%);
+}
+
+.bw-loading-button-parent {
+  position: relative;
+}
+
+.bw-loading--button .bw-loading-dot--primary {
+  top: 0;
+}
+
+.bw-loading--button .bw-loading-dot--light {
+  bottom: 0;
+  left: 1px;
+}
+
+.bw-loading--button .bw-loading-dot--deep {
+  right: 1px;
+  bottom: 0;
+}
+
+@keyframes bw-loading-orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 480px) {
+  .bw-loading--full-page {
+    --bw-loading-size: 48px;
+    --bw-loading-dot-size: 11px;
+    gap: 13px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bw-loading-orbit {
+    animation: none;
+  }
+}

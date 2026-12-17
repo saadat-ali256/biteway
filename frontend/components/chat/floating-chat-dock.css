@@ -1,0 +1,321 @@
+/* Unified Bottom-Right Layered Capsule Speed-Dial + External Cart FAB */
+
+.bw-dock-wrap {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 1040;
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+@media (max-width: 768px) {
+  .bw-dock-wrap {
+    right: 14px;
+    bottom: 74px;
+  }
+}
+
+.bw-dock-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1035;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: default;
+}
+
+/* Cart circle stays visible outside */
+.bw-dock-cart-outside {
+  position: relative;
+  z-index: 1041;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  border: 2px solid #ffffff;
+  background: #0d9488;
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  text-decoration: none;
+  box-shadow: 0 12px 26px rgba(13, 148, 136, 0.34);
+  transition: transform 0.16s ease, background-color 0.16s ease;
+}
+
+.bw-dock-cart-outside:hover {
+  transform: translateY(-2px) scale(1.04);
+  background: #0f766e;
+}
+
+.bw-dock-cart-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 21px;
+  height: 21px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #ffffff;
+  border: 2px solid #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+/* Closed pill trigger */
+.bw-pill-fab {
+  position: relative;
+  z-index: 1041;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  border: 2px solid #ffffff;
+  background: linear-gradient(145deg, #ff6b6b, #ef4444);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: 0 14px 32px rgba(239, 68, 68, 0.36), 0 4px 10px rgba(15, 23, 42, 0.14);
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease;
+}
+
+.bw-pill-fab:hover {
+  transform: translateY(-2px) scale(1.05);
+  box-shadow: 0 18px 36px rgba(239, 68, 68, 0.44);
+}
+
+/* Expanded Vertical Layered Capsule (matching reference design) */
+.bw-pill-stack {
+  position: relative;
+  z-index: 1041;
+  display: flex;
+  flex-direction: column;
+  width: 58px;
+  border-radius: 999px;
+  background: #e13535;
+  box-shadow: 0 18px 42px rgba(220, 38, 38, 0.36), 0 4px 14px rgba(15, 23, 42, 0.16);
+  animation: bwPillExpand 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes bwPillExpand {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.bw-pill-seg {
+  position: relative;
+  width: 58px;
+  height: 58px;
+  border: 0;
+  border-radius: 50%;
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  text-decoration: none;
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+
+.bw-pill-seg:not(:first-child) {
+  margin-top: -8px;
+}
+
+.bw-pill-close {
+  z-index: 6;
+  background: #ff6b6b;
+  box-shadow: 0 6px 14px rgba(127, 29, 29, 0.25);
+}
+
+.bw-pill-l2 {
+  z-index: 5;
+  height: 62px;
+  padding-top: 6px;
+  background: #fb5656;
+  box-shadow: 0 6px 14px rgba(127, 29, 29, 0.22);
+}
+
+.bw-pill-l3 {
+  z-index: 4;
+  height: 62px;
+  padding-top: 6px;
+  background: #f04444;
+  box-shadow: 0 6px 14px rgba(127, 29, 29, 0.2);
+}
+
+.bw-pill-l4 {
+  z-index: 3;
+  height: 62px;
+  padding-top: 6px;
+  background: #e53939;
+  box-shadow: 0 6px 14px rgba(127, 29, 29, 0.18);
+}
+
+.bw-pill-l5 {
+  z-index: 2;
+  height: 62px;
+  padding-top: 6px;
+  background: #d62f2f;
+}
+
+.bw-pill-seg:hover {
+  filter: brightness(1.07);
+  transform: scale(1.04);
+}
+
+.bw-pill-mini-badge {
+  position: absolute;
+  top: 4px;
+  right: 2px;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #0d9488;
+  color: #ffffff;
+  border: 2px solid #ffffff;
+  font-size: 10px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+/* Left-side tooltip label on hover */
+.bw-dock-tip {
+  position: absolute;
+  right: calc(100% + 10px);
+  top: 50%;
+  transform: translateY(-50%) translateX(6px);
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: #0f172a;
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.2);
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.bw-dock-cart-outside:hover .bw-dock-tip,
+.bw-pill-fab:hover .bw-dock-tip,
+.bw-pill-seg:hover .bw-dock-tip {
+  opacity: 1;
+  transform: translateY(-50%) translateX(0);
+}
+
+/* Floating Live Chat Box Drawer (similar to Food AI popup box) */
+.bw-livechat-drawer {
+  position: fixed;
+  right: 24px;
+  bottom: 86px;
+  z-index: 1050;
+  display: flex;
+  flex-direction: column;
+  width: min(440px, calc(100vw - 24px));
+  height: min(560px, calc(100vh - 112px));
+  border: 1px solid #cbd5e1;
+  border-radius: 18px;
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 24px 58px rgba(15, 23, 42, 0.24);
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.bw-livechat-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 15px;
+  background: linear-gradient(135deg, #0d9488, #0f766e);
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+.bw-livechat-header strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.bw-livechat-header small {
+  display: block;
+  font-size: 11px;
+  opacity: 0.9;
+}
+
+.bw-livechat-close {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.bw-livechat-close:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.bw-livechat-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.bw-livechat-login-box {
+  margin: auto;
+  padding: 24px;
+  text-align: center;
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+}
+
+.bw-livechat-login-box p {
+  margin: 0;
+  font-size: 13px;
+  color: #475569;
+}
+
+@media (max-width: 700px) {
+  .bw-dock-wrap {
+    right: 16px;
+    bottom: 76px;
+  }
+  .bw-dock-wrap.is-rider-mobile {
+    bottom: 78px;
+  }
+  .bw-livechat-drawer {
+    right: 12px;
+    left: 12px;
+    width: auto;
+    bottom: 80px;
+    height: min(520px, calc(100vh - 105px));
+  }
+}

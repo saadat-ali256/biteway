@@ -1,0 +1,154 @@
+.overlay {
+  position: fixed;
+  z-index: 9999;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgb(20 27 36 / 62%);
+}
+
+.overlay::backdrop {
+  background: transparent;
+}
+
+.dialog {
+  width: min(100%, 440px);
+  padding: 28px;
+  border: 1px solid rgb(255 255 255 / 75%);
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: 0 28px 90px rgb(12 22 32 / 30%);
+  color: #24292f;
+}
+
+.icon {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 18px;
+  place-items: center;
+  border-radius: 15px;
+  background: #fff1ed;
+  color: #c8212e;
+}
+
+.eyebrow {
+  color: #c8212e;
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: 1.4px;
+}
+
+.dialog h2 {
+  margin: 7px 0 10px;
+  color: #201d1e;
+  font-size: clamp(22px, 5vw, 27px);
+  font-weight: 850;
+  letter-spacing: -0.8px;
+  line-height: 1.15;
+}
+
+.dialog p {
+  margin: 0;
+  color: #62656b;
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.dialog p strong {
+  color: #31343a;
+  font-weight: 750;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 25px;
+}
+
+.actions button {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 11px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 140ms ease;
+}
+
+.actions button:active {
+  transform: translateY(1px);
+}
+
+.actions button:focus-visible {
+  outline: 3px solid rgb(13 148 136 / 38%);
+  outline-offset: 3px;
+}
+
+.cancelButton {
+  border: 1px solid #dfe3e8;
+  background: #fff;
+  color: #41464e;
+}
+
+.cancelButton:hover {
+  border-color: #bfc6ce;
+  background: #f7f8fa;
+}
+
+.confirmButton {
+  border: 1px solid #c8212e;
+  background: #c8212e;
+  color: #fff;
+  box-shadow: 0 5px 13px rgb(200 33 46 / 20%);
+}
+
+.confirmButton:hover {
+  border-color: #a81925;
+  background: #a81925;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes riseIn {
+  from { opacity: 0; transform: translateY(8px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (max-width: 480px) {
+  .dialog {
+    padding: 23px 20px;
+    border-radius: 19px;
+  }
+
+  .actions {
+    flex-direction: column-reverse;
+  }
+
+  .actions button {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .overlay,
+  .dialog {
+    animation: none;
+  }
+
+  .actions button {
+    transition: none;
+  }
+}

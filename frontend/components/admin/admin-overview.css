@@ -1,0 +1,583 @@
+/* Super Admin Dashboard Overview — Modern White Bento Theme */
+
+.admin-ov-shell {
+  display: grid;
+  gap: 18px;
+}
+
+.admin-ov-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.admin-ov-topbar h1 {
+  margin: 0;
+  font-size: 27px;
+  font-weight: 800;
+  color: #111827;
+  letter-spacing: -0.02em;
+}
+
+.admin-ov-topbar p {
+  margin: 3px 0 0;
+  font-size: 13.5px;
+  color: #6b7280;
+}
+
+.admin-ov-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.admin-ov-seg-tabs {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 10px;
+  background: #f3f4f6;
+  border: 1px solid #e5e7eb;
+}
+
+.admin-ov-seg-tabs button {
+  padding: 5px 11px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: #6b7280;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.admin-ov-seg-tabs button.is-active {
+  background: #ffffff;
+  color: #111827;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.09);
+}
+
+.admin-ov-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid #cce7e2;
+  background: #ecfdf5;
+  color: #0f766e;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.admin-ov-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #16a34a;
+  box-shadow: 0 0 0 4px rgba(22, 163, 74, 0.16);
+}
+
+.admin-ov-export-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 13px;
+  border-radius: 10px;
+  border: 1px solid #e5e7eb;
+  background: #ffffff;
+  color: #1f2937;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.admin-ov-export-btn:hover {
+  border-color: #0d9488;
+  color: #0f766e;
+  background: #f0fdfa;
+}
+
+.admin-ov-primary-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 15px;
+  border-radius: 10px;
+  border: none;
+  background: #111827;
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.admin-ov-primary-cta:hover {
+  background: #0f766e;
+}
+
+.admin-ov-primary-cta.sm {
+  padding: 6px 12px;
+  font-size: 12px;
+  border-radius: 8px;
+}
+
+/* Row 1: 4 Minimal White Bento KPI Cards */
+.admin-ov-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.admin-ov-kpi-card {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 16px;
+  padding: 16px 18px;
+  display: grid;
+  gap: 8px;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+}
+
+.admin-ov-kpi-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.admin-ov-kpi-head span {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #6b7280;
+}
+
+.admin-ov-icon-link {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid #e5e7eb;
+  background: #f9fafb;
+  color: #4b5563;
+  display: grid;
+  place-items: center;
+  text-decoration: none;
+}
+
+.admin-ov-icon-link:hover {
+  border-color: #0d9488;
+  color: #0f766e;
+  background: #f0fdfa;
+}
+
+.admin-ov-kpi-value {
+  font-size: 28px;
+  font-weight: 800;
+  color: #111827;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-ov-kpi-sub {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.admin-ov-kpi-sub strong {
+  color: #111827;
+  font-weight: 700;
+}
+
+.admin-ov-trend-up {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: #16a34a;
+  font-weight: 700;
+}
+
+.admin-ov-trend-warn {
+  color: #d97706;
+  font-weight: 700;
+}
+
+/* Row 2: Bento Analytics & Recent Orders */
+.admin-ov-bento-mid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  gap: 16px;
+}
+
+.admin-ov-card {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 16px;
+  padding: 18px 20px;
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+}
+
+.admin-ov-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.admin-ov-card-title {
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #374151;
+}
+
+.admin-ov-chart-wrap {
+  position: relative;
+  width: 100%;
+  min-height: 196px;
+}
+
+.admin-ov-chart-svg {
+  width: 100%;
+  height: 196px;
+  display: block;
+}
+
+.admin-ov-chart-tooltip {
+  position: absolute;
+  top: 6px;
+  right: 10px;
+  padding: 5px 10px;
+  border-radius: 9px;
+  background: #111827;
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 700;
+  pointer-events: none;
+  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.22);
+}
+
+.admin-ov-chart-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #f1f5f9;
+}
+
+.admin-ov-chart-metrics div {
+  display: grid;
+  gap: 2px;
+}
+
+.admin-ov-chart-metrics span {
+  font-size: 11px;
+  color: #6b7280;
+  font-weight: 600;
+}
+
+.admin-ov-chart-metrics strong {
+  font-size: 14px;
+  font-weight: 800;
+  color: #111827;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Order Type Split Bars */
+.admin-ov-orders-big {
+  font-size: 30px;
+  font-weight: 800;
+  color: #111827;
+  line-height: 1;
+}
+
+.admin-ov-split-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.admin-ov-split-item {
+  display: grid;
+  gap: 6px;
+}
+
+.admin-ov-split-item > span {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #6b7280;
+}
+
+.admin-ov-split-barline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-ov-split-barline strong {
+  font-size: 13px;
+  font-weight: 800;
+  color: #111827;
+}
+
+.admin-ov-split-track {
+  flex: 1;
+  height: 7px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  overflow: hidden;
+}
+
+.admin-ov-split-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+}
+
+.admin-ov-split-fill.delivery { background: #0d9488; }
+.admin-ov-split-fill.pickup { background: #f59e0b; }
+.admin-ov-split-fill.cancelled { background: #ef4444; }
+
+.admin-ov-split-barline small {
+  font-size: 11px;
+  font-weight: 700;
+  color: #6b7280;
+}
+
+.admin-ov-subtable-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 2px;
+}
+
+.admin-ov-subtable-head span {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #4b5563;
+}
+
+.admin-ov-link-all {
+  font-size: 12px;
+  font-weight: 700;
+  color: #0d9488;
+  text-decoration: none;
+}
+
+.admin-ov-link-all:hover {
+  text-decoration: underline;
+}
+
+.admin-ov-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.admin-ov-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.admin-ov-table th {
+  text-align: left;
+  padding: 8px 8px 9px 0;
+  font-size: 11px;
+  font-weight: 700;
+  color: #9ca3af;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.admin-ov-table td {
+  padding: 10px 8px 10px 0;
+  border-bottom: 1px solid #f8fafc;
+  color: #1f2937;
+  vertical-align: middle;
+}
+
+.admin-ov-table tr:last-child td {
+  border-bottom: none;
+}
+
+.admin-ov-order-id {
+  font-weight: 700;
+  color: #111827;
+}
+
+.admin-ov-type-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #4b5563;
+  font-size: 12px;
+  text-transform: capitalize;
+}
+
+.admin-ov-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: capitalize;
+  border: 1px solid transparent;
+}
+
+.admin-ov-pill.ready {
+  background: #ecfdf5;
+  color: #0f766e;
+  border-color: #a7f3d0;
+}
+
+.admin-ov-pill.preparing {
+  background: #fff7ed;
+  color: #c2410c;
+  border-color: #fed7aa;
+}
+
+.admin-ov-pill.pending {
+  background: #fefce8;
+  color: #a16207;
+  border-color: #fde68a;
+}
+
+.admin-ov-pill.cancelled {
+  background: #fef2f2;
+  color: #b91c1c;
+  border-color: #fecaca;
+}
+
+/* Row 3: Live Fleet Operations + Quick Workspace Shortcuts */
+.admin-ov-bento-bot {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 16px;
+}
+
+.admin-ov-ops-list {
+  display: grid;
+  gap: 10px;
+}
+
+.admin-ov-ops-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  border: 1px solid #e5e7eb;
+  background: #f9fafb;
+}
+
+.admin-ov-ops-row > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.admin-ov-ops-row strong {
+  font-size: 13px;
+  font-weight: 700;
+  color: #111827;
+}
+
+.admin-ov-ops-row small {
+  font-size: 12px;
+  color: #6b7280;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-ov-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.admin-ov-quick-card {
+  display: grid;
+  gap: 6px;
+  padding: 13px 14px;
+  border-radius: 13px;
+  border: 1px solid #e5e7eb;
+  background: #f9fafb;
+  text-decoration: none;
+  color: #111827;
+  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.15s ease;
+}
+
+.admin-ov-quick-card:hover {
+  border-color: #0d9488;
+  background: #f0fdfa;
+  transform: translateY(-1px);
+}
+
+.admin-ov-quick-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #0f766e;
+}
+
+.admin-ov-quick-card strong {
+  font-size: 19px;
+  font-weight: 800;
+  color: #111827;
+}
+
+.admin-ov-quick-card span {
+  font-size: 12px;
+  font-weight: 600;
+  color: #4b5563;
+}
+
+.admin-ov-empty {
+  padding: 20px;
+  text-align: center;
+  border-radius: 12px;
+  background: #f9fafb;
+  border: 1px dashed #d1d5db;
+  font-size: 12.5px;
+  color: #6b7280;
+}
+
+@media (max-width: 1120px) {
+  .admin-ov-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .admin-ov-bento-mid,
+  .admin-ov-bento-bot {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .admin-ov-chart-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .admin-ov-kpis,
+  .admin-ov-split-row,
+  .admin-ov-quick-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

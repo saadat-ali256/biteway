@@ -1,0 +1,119 @@
+.order-cancellation-overlay {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(0, 0, 0, .76);
+  backdrop-filter: blur(7px);
+}
+
+.order-cancellation-dialog {
+  width: min(100%, 480px);
+  padding: 24px;
+  color: #f7f7f7;
+  border: 1px solid rgba(255,255,255,.1);
+  border-radius: 20px;
+  background: #171717;
+  box-shadow: 0 24px 80px rgba(0,0,0,.55);
+}
+
+.order-cancellation-dialog > header,
+.order-cancellation-dialog form > footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.order-cancellation-dialog > header h2 {
+  margin: 8px 0 0;
+  font-size: 22px;
+}
+
+.order-cancellation-dialog > header > button {
+  width: 36px;
+  height: 36px;
+  color: #ddd;
+  font-size: 24px;
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 50%;
+  background: #222;
+}
+
+.order-cancellation-dialog > p {
+  margin: 18px 0;
+  color: #b8b8b8;
+  line-height: 1.55;
+}
+
+.order-cancellation-dialog form > label:first-child {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+
+.order-cancellation-dialog form > label:first-child span {
+  color: #888;
+  font-size: 11px;
+}
+
+.order-cancellation-dialog textarea {
+  width: 100%;
+  min-height: 110px;
+  padding: 12px;
+  resize: vertical;
+  color: #fff;
+  border: 1px solid rgba(255,255,255,.14);
+  border-radius: 10px;
+  background: #0e0e0e;
+  font: inherit;
+}
+
+.order-cancellation-dialog textarea:focus {
+  outline: 2px solid rgba(235,52,65,.55);
+  border-color: #eb3441;
+}
+
+.order-cancellation-attestation {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 14px;
+  color: #e4dada;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.order-cancellation-attestation input {
+  margin-top: 3px;
+  accent-color: #eb3441;
+}
+
+.order-cancellation-dialog form > footer {
+  justify-content: flex-end;
+  margin-top: 20px;
+}
+
+.order-cancellation-confirm {
+  border-color: #eb3441 !important;
+  background: #c62836 !important;
+}
+
+.order-cancellation-dialog button:disabled {
+  cursor: not-allowed;
+  opacity: .55;
+}
+
+@media (max-width: 520px) {
+  .order-cancellation-dialog {
+    padding: 20px;
+  }
+
+  .order-cancellation-dialog form > footer {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+}

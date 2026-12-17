@@ -1,0 +1,17 @@
+import type { Metadata } from "next";
+import { AuthProvider } from "@/components/auth/AuthProvider";
+import { CustomerFooter } from "@/components/layout/CustomerFooter";
+import { FloatingActionDock } from "@/components/layout/FloatingActionDock";
+import { FloatingLiveChatWidget } from "@/components/chat/FloatingLiveChatWidget";
+import { FoodAssistantWidget } from "@/components/assistant/FoodAssistantWidget";
+import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
+import "./globals.css";
+import "./design-system.css";
+import "./loading.css";
+import "./customer-pages.css";
+import "../components/orders/live-tracking-map.css";
+import "./dashboard-theme.css";
+export const metadata: Metadata = { title: "BiteWay | Food delivery", description: "Discover local restaurants and order food.", icons: { icon: "/icon.png" } };
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  return <html lang="en" suppressHydrationWarning><body suppressHydrationWarning><AuthProvider>{children}<FloatingLiveChatWidget /><FoodAssistantWidget hideFab /><FloatingActionDock /><MobileBottomNav /><CustomerFooter /></AuthProvider></body></html>;
+}

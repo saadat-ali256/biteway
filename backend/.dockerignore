@@ -1,0 +1,12 @@
+node_modules
+dist
+private
+uploads
+coverage
+.git
+.env
+.env.*
+*.log
+*.tsbuildinfo
+tmp
+temp
