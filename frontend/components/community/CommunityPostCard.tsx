@@ -22,6 +22,7 @@ import {
   X
 } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { AssetImage } from "@/components/common/AssetImage";
 import { apiAssetUrl } from "@/services/apiClient";
 import {
   blockUser,
@@ -363,7 +364,12 @@ export function CommunityPostCard({
       <header className="community-post-header">
         <Link href={`/community/profile/${encodeURIComponent(post.author.username)}`} className="community-post-author">
           {post.author.avatarUrl ? (
-            <img src={apiAssetUrl(post.author.avatarUrl)} alt={post.author.displayName} className="community-avatar" />
+            <AssetImage
+              path={post.author.avatarUrl}
+              alt={post.author.displayName}
+              className="community-avatar"
+              fallback={<span className="community-avatar-fallback">{post.author.displayName.slice(0, 1).toUpperCase()}</span>}
+            />
           ) : (
             <span className="community-avatar-fallback">{post.author.displayName.slice(0, 1).toUpperCase()}</span>
           )}
@@ -510,7 +516,12 @@ export function CommunityPostCard({
                 onClick={() => setLightboxIndex(idx)}
                 aria-label={`View photo ${idx + 1} of ${post.images.length}`}
               >
-                <img src={apiAssetUrl(img.url)} alt={post.caption ? post.caption.slice(0, 80) : "Food post image"} loading="lazy" />
+                <AssetImage
+                  path={img.url}
+                  alt={post.caption ? post.caption.slice(0, 80) : "Food post image"}
+                  loading="lazy"
+                  fallback={<span style={{ display: "grid", placeItems: "center", width: "100%", height: "100%", minHeight: 140, background: "#f5f2ee", color: "#6e655f", fontSize: 12 }}>Photo unavailable</span>}
+                />
                 {idx === 3 && extraCount > 0 && (
                   <span className="community-gallery-more">+{extraCount}</span>
                 )}
@@ -796,10 +807,11 @@ export function CommunityPostCard({
             >
               <X size={16} />
             </button>
-            <img
-              src={apiAssetUrl(post.images[lightboxIndex].url)}
+            <AssetImage
+              path={post.images[lightboxIndex].url}
               alt="Full post image"
               style={{ maxWidth: "100%", maxHeight: "85vh", borderRadius: 16, display: "block", background: "#fff" }}
+              fallback={<div style={{ width: 320, height: 220, borderRadius: 16, background: "#fff", display: "grid", placeItems: "center", color: "#6e655f", fontSize: 13 }}>Full image unavailable</div>}
             />
             {post.images.length > 1 && (
               <div style={{ display: "flex", justifyContent: "space-between", marginTop: 10 }}>
@@ -852,7 +864,17 @@ export function CommunityPostCard({
                     onClick={() => setShowLikesModal(false)}
                   >
                     {entry.profile.avatarUrl ? (
-                      <img src={apiAssetUrl(entry.profile.avatarUrl)} alt="" className="community-avatar" style={{ width: 36, height: 36 }} />
+                      <AssetImage
+                        path={entry.profile.avatarUrl}
+                        alt=""
+                        className="community-avatar"
+                        style={{ width: 36, height: 36 }}
+                        fallback={
+                          <span className="community-avatar-fallback" style={{ width: 36, height: 36, fontSize: 13 }}>
+                            {entry.profile.displayName.slice(0, 1).toUpperCase()}
+                          </span>
+                        }
+                      />
                     ) : (
                       <span className="community-avatar-fallback" style={{ width: 36, height: 36, fontSize: 13 }}>
                         {entry.profile.displayName.slice(0, 1).toUpperCase()}

@@ -22,8 +22,8 @@ export async function getReadiness(_req: Request, res: Response) {
     const database = mongoose.connection.db;
     if (!database) throw new Error("Database is unavailable.");
     await database.admin().ping();
-    await checkPrivateDocumentStorageAvailability();
-    res.json({ status: "ready", service: "food-delivery-api" });
+    const storageProvider = await checkPrivateDocumentStorageAvailability();
+    res.json({ status: "ready", service: "food-delivery-api", storageProvider });
   } catch {
     res.status(503).json({ status: "not_ready", service: "food-delivery-api" });
   }

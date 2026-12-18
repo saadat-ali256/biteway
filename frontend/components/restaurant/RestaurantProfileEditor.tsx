@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { apiAssetUrl } from "@/services/apiClient";
+import { AssetImage } from "@/components/common/AssetImage";
 import {
   OPERATING_DAYS,
   deleteRestaurantGalleryImage,
@@ -295,10 +296,11 @@ export function RestaurantProfileEditor({ dashboard, adminRestaurantId, onUpdate
           <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
             {(dashboard.restaurant.galleryImages ?? []).map((img) => (
               <div key={img.documentId} style={{ display: "grid", gap: 4, width: 110 }}>
-                <img
-                  src={apiAssetUrl(img.url)}
+                <AssetImage
+                  path={img.url}
                   alt={img.originalName}
                   style={{ width: 110, height: 76, objectFit: "cover", borderRadius: 10, border: "1px solid #e6dfd7" }}
+                  fallback={<div style={{ width: 110, height: 76, borderRadius: 10, border: "1px dashed #c8bbae", display: "grid", placeItems: "center", fontSize: 11, color: "#6e655f" }}>Image unavailable</div>}
                 />
                 <button
                   type="button"

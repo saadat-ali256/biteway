@@ -7,6 +7,7 @@ import { CartSwitchConfirmDialog, useCartSwitchConfirmation } from "@/components
 import { BiteWayLoading } from "@/components/loading/BiteWayLoading";
 import { addCartItemFromRestaurant } from "@/services/cartService";
 import { apiAssetUrl } from "@/services/apiClient";
+import { AssetImage } from "@/components/common/AssetImage";
 import { RestaurantMenuItemDialog } from "@/components/restaurant/RestaurantMenuItemDialog";
 import type { RestaurantMenu, RestaurantMenuItem } from "@/types/api";
 import { calculateMenuPriceBreakdown, formatConfiguredDiscountPercent } from "@/utils/discount";
@@ -54,10 +55,11 @@ export function MenuItemCard({ menu, item }: { menu: RestaurantMenu; item: Resta
     <button className="menu-product-image" type="button" aria-label={`View ${item.name} from ${menu.restaurant.name}`} onClick={() => setViewingItem(true)}>
       {item.imageUrl
         ? <>
-          <img
-            src={apiAssetUrl(item.imageUrl)}
+          <AssetImage
+            path={item.imageUrl}
             alt={item.isSuggested ? item.imageAltText || `Licensed stock photo illustrating ${item.name}; not confirmed by the restaurant` : item.name}
             loading="lazy"
+            fallback={<span aria-hidden="true">🍽️</span>}
           />
           {item.isSuggested && item.imageSourceType === "LICENSED" && item.imageSourceUrl && (
             <span className="menu-product-image-credit">

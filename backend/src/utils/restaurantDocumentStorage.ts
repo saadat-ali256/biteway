@@ -51,11 +51,16 @@ export async function storeRestaurantDocument(
   }
 }
 
-export function resolveRestaurantDocumentPath(storagePath: string): string {
+export function assertValidRestaurantDocumentKey(storagePath: string): string {
   if (!storagePath || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,254}\.(?:jpg|jpeg|png|webp|pdf)$/i.test(storagePath)) {
     throw new PrivateDocumentStorageError("DOCUMENT_UNAVAILABLE", "The requested document is unavailable.");
   }
-  return path.join(resolvePrivateDocumentStorageRoot(), NAMESPACE, storagePath);
+  return storagePath;
+}
+
+export function resolveRestaurantDocumentPath(storagePath: string): string {
+  const safePath = assertValidRestaurantDocumentKey(storagePath);
+  return path.join(resolvePrivateDocumentStorageRoot(), NAMESPACE, safePath);
 }
 
 export async function readRestaurantDocument(
@@ -66,8 +71,8 @@ export async function readRestaurantDocument(
   if (!ALLOWED_MIME_TYPES.has(mimeType)) {
     throw new PrivateDocumentStorageError("DOCUMENT_UNAVAILABLE", "The requested document is unavailable.");
   }
-  resolveRestaurantDocumentPath(storagePath);
-  const buffer = await getPrivateDocumentStorage().get(NAMESPACE, storagePath);
+  const safePath = assertValidRestaurantDocumentKey(storagePath);
+  const buffer = await getPrivateDocumentStorage().get(NAMESPACE, safePath);
   if (buffer.length > MAX_DOCUMENT_BYTES) {
     throw new PrivateDocumentStorageError("DOCUMENT_UNAVAILABLE", "The requested document is unavailable.");
   }

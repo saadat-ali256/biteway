@@ -7,6 +7,7 @@ import { Header } from "@/components/layout/Header";
 import { CancellationDialog } from "@/components/orders/CancellationDialog";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { apiAssetUrl } from "@/services/apiClient";
+import { AssetImage } from "@/components/common/AssetImage";
 import { openLiveChatBox } from "@/services/floatingDockEvents";
 import { cancelCustomerOrder, canShowOrderTracking, listCustomerOrders, needsStripePayment } from "@/services/orderService";
 import type { CustomerOrder, CustomerOrderHistory } from "@/services/orderService";
@@ -28,7 +29,7 @@ function OrderCard({ order, onCancel, cancelling }: { order: CustomerOrder; onCa
   return <article className="customer-order-card">
     <div className="customer-order-restaurant">
       {order.restaurant?.imageUrl
-        ? <img src={apiAssetUrl(order.restaurant.imageUrl)} alt="" />
+        ? <AssetImage path={order.restaurant.imageUrl} alt="" fallback={<span aria-hidden="true">B.</span>} />
         : <span aria-hidden="true">B.</span>}
       <div><strong>{order.restaurant?.name ?? "Restaurant unavailable"}</strong><small>#{order.orderReference} · {orderDate(order.createdAt)}</small></div>
       <span className="customer-order-status">{paymentPending ? "PAYMENT PENDING" : order.status.replaceAll("_", " ")}</span>

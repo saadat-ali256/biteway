@@ -10,7 +10,7 @@ if (!Number.isSafeInteger(PORT) || PORT < 1 || PORT > 65_535) {
 export const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN ?? "http://localhost:3000";
 const configuredOrigins = CLIENT_ORIGIN
   .split(",")
-  .map((origin) => origin.trim())
+  .map((origin) => origin.trim().replace(/\/+$/, ""))
   .filter((origin) => origin.length > 0 && origin !== "*");
 function validOrigin(origin: string): boolean {
   try {

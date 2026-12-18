@@ -3,7 +3,7 @@ import { MenuItem } from "../models/MenuItem";
 import { Restaurant } from "../models/Restaurant";
 import { User } from "../models/User";
 import { RiderError } from "../utils/riderErrors";
-import { storeMenuImage, type MenuImageInput } from "../utils/menuImageStorage";
+import { deleteMenuImage, storeMenuImage, type MenuImageInput } from "../utils/menuImageStorage";
 import { isValidCents } from "../utils/money";
 import { createCommunityPost, uploadCommunityPostImage } from "./communityPostService";
 import { createNotification } from "./notificationService";
@@ -609,15 +609,40 @@ async function updateRestaurantMenuItem(restaurant: any, itemId: string, input: 
   if ("isDeal" in body) update.isDeal = body.isDeal;
   if ("discountPercent" in body) update.discountPercent = body.discountPercent;
   if ("addons" in body) update.addons = body.addons;
+  let newStoredImagePath: string | undefined;
+  let oldStoragePath: string | undefined;
+  if (body.removeImage === true || image) {
+    const existing = await MenuItem.findOne({ _id: itemId, restaurantId: restaurant._id })
+      .select("+image.storagePath")
+      .lean();
+    if (!existing) throw new RiderError(404, "NOT_FOUND", "Menu item was not found.");
+    oldStoragePath = (existing as any).image?.storagePath;
+  }
   if (body.removeImage === true) update.$unset = { image: 1 };
-  if (image) update.image = await storeMenuImage(image);
+  if (image) {
+    const stored = await storeMenuImage(image);
+    newStoredImagePath = stored.storagePath;
+    update.image = stored;
+  }
   if (Object.keys(update).length === 0) throw new RiderError(400, "VALIDATION_ERROR", "At least one menu item field must be provided.");
-  const item = await MenuItem.findOneAndUpdate(
-    { _id: itemId, restaurantId: restaurant._id },
-    update,
-    { new: true, runValidators: true }
-  ).select("+image.storagePath").lean();
-  if (!item) throw new RiderError(404, "NOT_FOUND", "Menu item was not found.");
+  let item;
+  try {
+    item = await MenuItem.findOneAndUpdate(
+      { _id: itemId, restaurantId: restaurant._id },
+      update,
+      { new: true, runValidators: true }
+    ).select("+image.storagePath").lean();
+  } catch (err) {
+    if (newStoredImagePath) void deleteMenuImage(newStoredImagePath);
+    throw err;
+  }
+  if (!item) {
+    if (newStoredImagePath) void deleteMenuImage(newStoredImagePath);
+    throw new RiderError(404, "NOT_FOUND", "Menu item was not found.");
+  }
+  if (oldStoragePath && oldStoragePath !== (item as any).image?.storagePath) {
+    void deleteMenuImage(oldStoragePath);
+  }
   return ownerMenuItem(item);
 }
 
@@ -646,8 +671,12 @@ export async function deactivateOwnedMenuItem(ownerId: string, itemId: string, p
     return deactivateRestaurantMenuItem(restaurant, itemId);
   }
   if (!mongoose.Types.ObjectId.isValid(itemId)) throw new RiderError(400, "VALIDATION_ERROR", "Menu item ID is invalid.", ["menuItemId"]);
-  const deleted = await MenuItem.findOneAndDelete({ _id: itemId, restaurantId: restaurant._id }).lean();
+  const deleted = await MenuItem.findOneAndDelete({ _id: itemId, restaurantId: restaurant._id })
+    .select("+image.storagePath")
+    .lean();
   if (!deleted) throw new RiderError(404, "NOT_FOUND", "Menu item was not found.");
+  const oldStoragePath = (deleted as any).image?.storagePath;
+  if (oldStoragePath) void deleteMenuImage(oldStoragePath);
   return { id: deleted._id.toString(), deleted: true };
 }
 

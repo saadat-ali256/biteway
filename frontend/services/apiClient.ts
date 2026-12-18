@@ -6,8 +6,8 @@ export class ApiError extends Error {
 }
 
 const configuredApiBaseUrl = (
-  process.env.NEXT_PUBLIC_API_BASE_URL ??
-  process.env.NEXT_PUBLIC_API_URL ??
+  process.env.NEXT_PUBLIC_API_BASE_URL?.trim() ||
+  process.env.NEXT_PUBLIC_API_URL?.trim() ||
   "http://localhost:4000"
 );
 
@@ -75,7 +75,10 @@ export function resolveApiUrl(path: string, baseUrl?: string): string {
 }
 
 export function apiAssetUrl(path: string): string {
-  return resolveApiUrl(path);
+  const trimmed = path.trim();
+  if (!trimmed) return "";
+  if (/^(?:https?:\/\/|blob:|data:)/i.test(trimmed)) return trimmed;
+  return resolveApiUrl(trimmed);
 }
 
 function errorMessage(payload: unknown, fallback: string): { message: string; code?: string } {

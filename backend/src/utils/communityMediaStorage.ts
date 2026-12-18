@@ -1,10 +1,17 @@
-import { mkdir, readFile, stat, unlink, writeFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
 import sharp from "sharp";
 import { CommunityError } from "./communityErrors";
+import {
+  getObjectStorageProvider,
+  ObjectStorageError,
+  type ObjectStorageNamespace,
+  type ObjectStorageProviderName
+} from "./objectStorage";
 
 export type CommunityAllowedMime = "image/jpeg" | "image/png" | "image/webp";
+
+const NAMESPACE: ObjectStorageNamespace = "community-media";
 
 const MIME_SIGNATURES: Record<CommunityAllowedMime, (bytes: Buffer) => boolean> = {
   "image/jpeg": (bytes) => bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff,
@@ -13,8 +20,8 @@ const MIME_SIGNATURES: Record<CommunityAllowedMime, (bytes: Buffer) => boolean> 
 };
 
 export interface CommunityMediaStorageProvider {
-  readonly providerName: "local";
-  putObject(key: string, data: Buffer): Promise<void>;
+  readonly providerName: ObjectStorageProviderName;
+  putObject(key: string, data: Buffer, mimeType?: CommunityAllowedMime): Promise<void>;
   getObject(key: string): Promise<Buffer>;
   deleteObject(key: string): Promise<boolean>;
   exists(key: string): Promise<boolean>;
@@ -39,79 +46,75 @@ function assertSafeStorageKey(key: string): string {
   return key;
 }
 
-function createLocalMediaProvider(): CommunityMediaStorageProvider {
-  const root = path.resolve(resolveCommunityMediaRoot());
-  const resolveTarget = (key: string) => {
-    const safeKey = assertSafeStorageKey(key);
-    const resolved = path.resolve(root, safeKey);
-    const relative = path.relative(root, resolved);
-    if (!relative || relative.startsWith(`..${path.sep}`) || relative === ".." || path.isAbsolute(relative)) {
-      throw new CommunityError(404, "NOT_FOUND", "Media file was not found.");
+export function getCommunityMediaStorage(): CommunityMediaStorageProvider {
+  const configuredProvider = process.env.COMMUNITY_STORAGE_PROVIDER?.trim().toLowerCase();
+  const configuredCommunityRoot = process.env.COMMUNITY_MEDIA_STORAGE_ROOT?.trim();
+  let underlying;
+  try {
+    underlying = getObjectStorageProvider(process.env, process.cwd(), {
+      preferredProvider: configuredProvider || undefined,
+      localRootOverride: configuredCommunityRoot && path.isAbsolute(configuredCommunityRoot)
+        ? configuredCommunityRoot
+        : undefined
+    });
+  } catch (err) {
+    if (err instanceof ObjectStorageError) {
+      throw new CommunityError(503, "STORAGE_UNAVAILABLE", err.message);
     }
-    return resolved;
-  };
+    throw new CommunityError(503, "STORAGE_UNAVAILABLE", "Community media storage is unavailable.");
+  }
 
   return {
-    providerName: "local",
-    async putObject(key, data) {
-      const target = resolveTarget(key);
-      await mkdir(root, { recursive: true });
-      await writeFile(target, data, { flag: "wx", mode: 0o600 });
+    providerName: underlying.providerName,
+    async putObject(key, data, mimeType) {
+      const safeKey = assertSafeStorageKey(key);
+      try {
+        await underlying.put(NAMESPACE, safeKey, data, {
+          contentType: mimeType ?? mimeTypeFromStorageKey(safeKey)
+        });
+      } catch (err) {
+        if (err instanceof ObjectStorageError && err.code === "INVALID_KEY") {
+          throw new CommunityError(400, "VALIDATION_ERROR", "Invalid community media key.");
+        }
+        throw new CommunityError(503, "STORAGE_UNAVAILABLE", "Unable to store media file.");
+      }
     },
     async getObject(key) {
-      const target = resolveTarget(key);
+      const safeKey = assertSafeStorageKey(key);
       try {
-        const info = await stat(target);
-        if (!info.isFile()) throw new CommunityError(404, "NOT_FOUND", "Media file was not found.");
-        return await readFile(target);
+        return await underlying.get(NAMESPACE, safeKey);
       } catch (err) {
-        if (err instanceof CommunityError) throw err;
-        throw new CommunityError(404, "NOT_FOUND", "Media file was not found.");
+        if (err instanceof ObjectStorageError && (err.code === "OBJECT_NOT_FOUND" || err.code === "INVALID_KEY")) {
+          throw new CommunityError(404, "NOT_FOUND", "Media file was not found.");
+        }
+        throw new CommunityError(503, "STORAGE_UNAVAILABLE", "Unable to load media file from storage.");
       }
     },
     async deleteObject(key) {
-      const target = resolveTarget(key);
+      const safeKey = assertSafeStorageKey(key);
       try {
-        await unlink(target);
-        return true;
-      } catch (err) {
-        if (typeof err === "object" && err !== null && "code" in err && err.code === "ENOENT") {
-          return false;
-        }
+        return await underlying.delete(NAMESPACE, safeKey);
+      } catch {
         throw new CommunityError(503, "STORAGE_UNAVAILABLE", "Unable to remove media file from storage.");
       }
     },
     async exists(key) {
-      const target = resolveTarget(key);
+      const safeKey = assertSafeStorageKey(key);
       try {
-        const info = await stat(target);
-        return info.isFile();
+        return await underlying.exists(NAMESPACE, safeKey);
       } catch {
         return false;
       }
     },
     async listKeys() {
       try {
-        await mkdir(root, { recursive: true });
-        const entries = await readdir(root);
+        const entries = await underlying.list(NAMESPACE);
         return entries.filter((entry) => /\.(?:jpg|jpeg|png|webp)$/i.test(entry));
       } catch {
         return [];
       }
     }
   };
-}
-
-let cachedProvider: CommunityMediaStorageProvider | null = null;
-
-export function getCommunityMediaStorage(): CommunityMediaStorageProvider {
-  if (cachedProvider) return cachedProvider;
-  const providerType = (process.env.COMMUNITY_STORAGE_PROVIDER ?? "local").trim().toLowerCase();
-  if (providerType !== "local") {
-    throw new CommunityError(503, "STORAGE_UNAVAILABLE", `Unsupported community storage provider: ${providerType}`);
-  }
-  cachedProvider = createLocalMediaProvider();
-  return cachedProvider;
 }
 
 export function detectImageMimeFromMagicBytes(buffer: Buffer): CommunityAllowedMime | null {
@@ -142,7 +145,7 @@ export interface ProcessAndStoreImageInput {
 }
 
 export interface StoredCommunityMediaResult {
-  storageProvider: "local";
+  storageProvider: ObjectStorageProviderName;
   storageKey: string;
   thumbnailKey: string;
   originalName: string;
@@ -240,9 +243,9 @@ export async function processAndStoreCommunityImage(
   const thumbnailKey = `${id}_thumb${ext}`;
   const storage = getCommunityMediaStorage();
 
-  await storage.putObject(storageKey, optimizedBuffer);
+  await storage.putObject(storageKey, optimizedBuffer, outputMime);
   try {
-    await storage.putObject(thumbnailKey, thumbBuffer);
+    await storage.putObject(thumbnailKey, thumbBuffer, outputMime);
   } catch (err) {
     await storage.deleteObject(storageKey).catch(() => undefined);
     throw err;

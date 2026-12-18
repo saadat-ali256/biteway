@@ -4,18 +4,17 @@ import { randomUUID } from "node:crypto";
 import mongoose from "mongoose";
 import { RestaurantMarketingSlot } from "../models/RestaurantMarketingSlot";
 import { Restaurant } from "../models/Restaurant";
+import { getObjectStorageProvider, ObjectStorageError, type ObjectStorageNamespace } from "../utils/objectStorage";
 import { RiderError } from "../utils/riderErrors";
 
 export const MAX_MARKETING_SLOTS = 10;
 export const WEEKLY_MARKETING_FEE_CENTS = 1000;
 
-const MARKETING_UPLOAD_DIR = path.resolve(process.cwd(), "storage", "marketing-slots");
+const MARKETING_NAMESPACE: ObjectStorageNamespace = "marketing-slots";
+const LEGACY_MARKETING_UPLOAD_DIR = path.resolve(process.cwd(), "storage", "marketing-slots");
+const SAFE_MARKETING_KEY = /^[A-Za-z0-9][A-Za-z0-9._-]{0,254}\.(?:jpg|jpeg|png|webp|mp4|webm)$/i;
 const ALLOWED_IMAGE_MIME = new Set(["image/jpeg", "image/png", "image/webp"]);
 const ALLOWED_VIDEO_MIME = new Set(["video/mp4", "video/webm"]);
-
-function ensureUploadDir() {
-  fs.mkdirSync(MARKETING_UPLOAD_DIR, { recursive: true });
-}
 
 function detectMimeByMagicBytes(buffer: Buffer, declaredMime: string): string | null {
   if (buffer.length < 12) return null;
@@ -120,12 +119,34 @@ export async function readPublicMarketingMedia(slotId: string): Promise<{ buffer
   if (!slot || !slot.media?.storagePath) {
     throw new RiderError(404, "NOT_FOUND", "Marketing media not found.");
   }
-  const absPath = path.resolve(slot.media.storagePath);
-  if (!fs.existsSync(absPath)) {
-    throw new RiderError(404, "NOT_FOUND", "Marketing media file missing.");
+
+  const rawStoragePath = slot.media.storagePath;
+  const candidateKey = SAFE_MARKETING_KEY.test(rawStoragePath)
+    ? rawStoragePath
+    : path.basename(rawStoragePath);
+
+  if (SAFE_MARKETING_KEY.test(candidateKey)) {
+    try {
+      const buffer = await getObjectStorageProvider().get(MARKETING_NAMESPACE, candidateKey);
+      return { buffer, mimeType: slot.media.mimeType, size: buffer.length };
+    } catch (error) {
+      if (!(error instanceof ObjectStorageError) || (error.code !== "OBJECT_NOT_FOUND" && error.code !== "INVALID_KEY")) {
+        throw new ObjectStorageError("STORAGE_UNAVAILABLE", "Marketing media storage is temporarily unavailable.");
+      }
+    }
   }
-  const buffer = await fs.promises.readFile(absPath);
-  return { buffer, mimeType: slot.media.mimeType, size: buffer.length };
+
+  // Backward-compatible local fallback for pre-migration legacy paths under storage/marketing-slots
+  const resolvedLegacy = path.resolve(LEGACY_MARKETING_UPLOAD_DIR, path.basename(rawStoragePath));
+  if (
+    resolvedLegacy.startsWith(`${LEGACY_MARKETING_UPLOAD_DIR}${path.sep}`) &&
+    fs.existsSync(resolvedLegacy)
+  ) {
+    const buffer = await fs.promises.readFile(resolvedLegacy);
+    return { buffer, mimeType: slot.media.mimeType, size: buffer.length };
+  }
+
+  throw new RiderError(404, "NOT_FOUND", "Marketing media file missing.");
 }
 
 export async function listOwnedMarketingSlots(ownerId: string) {
@@ -182,11 +203,16 @@ export async function createOwnedMarketingSlot(
     throw new RiderError(400, "VALIDATION_ERROR", "Upload a valid MP4 or WebM video.", ["file"]);
   }
 
-  ensureUploadDir();
   const fileId = randomUUID();
   const ext = detectedMime === "image/png" ? "png" : detectedMime === "image/webp" ? "webp" : detectedMime === "video/mp4" ? "mp4" : detectedMime === "video/webm" ? "webm" : "jpg";
-  const storagePath = path.join(MARKETING_UPLOAD_DIR, `${fileId}.${ext}`);
-  await fs.promises.writeFile(storagePath, file.buffer);
+  const storageKey = `${fileId}.${ext}`;
+  try {
+    await getObjectStorageProvider().put(MARKETING_NAMESPACE, storageKey, file.buffer, {
+      contentType: detectedMime!
+    });
+  } catch {
+    throw new ObjectStorageError("STORAGE_UNAVAILABLE", "Marketing media storage is temporarily unavailable.");
+  }
 
   const feeCents = durationWeeks * WEEKLY_MARKETING_FEE_CENTS;
   const created = await RestaurantMarketingSlot.create({
@@ -195,7 +221,7 @@ export async function createOwnedMarketingSlot(
     mediaType,
     media: {
       fileId,
-      storagePath,
+      storagePath: storageKey,
       originalName: file.originalname || `marketing.${ext}`,
       mimeType: detectedMime!,
       size: file.buffer.length

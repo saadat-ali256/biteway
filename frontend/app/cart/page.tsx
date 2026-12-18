@@ -11,6 +11,7 @@ import { clearCart, CUSTOMER_CART_UPDATED_EVENT, getCart, removeCartItem, update
 import { getRestaurantMenuCatalog } from "@/services/menuCatalogService";
 import { getRestaurantPage, getRestaurantMenu } from "@/services/restaurantService";
 import { apiAssetUrl } from "@/services/apiClient";
+import { AssetImage } from "@/components/common/AssetImage";
 import { getPlatformConfig, type PlatformConfig } from "@/services/marketplaceService";
 import type { CustomerCart, RestaurantMenu, RestaurantMenuItem } from "@/types/api";
 import { formatConfiguredDiscountPercent, formatPercentOff } from "@/utils/discount";
@@ -234,7 +235,7 @@ export default function CartPage() {
                     >
                       <div className={styles.itemImage}>
                         {item.imageUrl
-                          ? <img src={apiAssetUrl(item.imageUrl)} alt="" />
+                          ? <AssetImage path={item.imageUrl} alt="" fallback={<span aria-hidden="true">🍽️</span>} />
                           : <span aria-hidden="true">🍽️</span>}
                       </div>
                       <div className={styles.itemInfo}>

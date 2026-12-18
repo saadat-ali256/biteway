@@ -1,21 +1,16 @@
 import { randomBytes } from "node:crypto";
-import { mkdir, readFile, realpath, unlink, writeFile } from "node:fs/promises";
-import path from "node:path";
 import {
   documentExtension,
   safeDocumentOriginalName,
   validatePrivateDocumentMimeType,
   validatePrivateDocumentSignature
 } from "./documentValidation";
-import { resolvePrivateDocumentStorageRoot } from "./privateDocumentStorage";
+import { getObjectStorageProvider, ObjectStorageError, type ObjectStorageNamespace } from "./objectStorage";
 import { RiderError } from "./riderErrors";
 
 export const MAX_CHAT_ATTACHMENT_BYTES = 5 * 1024 * 1024;
 const ALLOWED_CHAT_MIMES = new Set(["image/jpeg", "image/png", "image/webp", "application/pdf"]);
-
-function resolveChatAttachmentRoot(): string {
-  return path.join(resolvePrivateDocumentStorageRoot(), "chat-attachments");
-}
+const NAMESPACE: ObjectStorageNamespace = "chat-attachments";
 
 function assertSafeKey(key: string): string {
   if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]{4,180}\.(?:jpg|jpeg|png|webp|pdf)$/i.test(key)) {
@@ -51,15 +46,15 @@ export async function storeChatAttachment(file: {
 
   const attachmentId = randomBytes(16).toString("hex");
   const ext = documentExtension(file.mimetype);
-  const storageKey = `${attachmentId}${ext}`;
-  const root = resolveChatAttachmentRoot();
-  await mkdir(root, { recursive: true });
-  const target = path.resolve(root, assertSafeKey(storageKey));
-  if (!target.startsWith(`${root}${path.sep}`)) {
-    throw new RiderError(400, "VALIDATION_ERROR", "Invalid storage target.");
-  }
+  const storageKey = assertSafeKey(`${attachmentId}${ext}`);
 
-  await writeFile(target, file.buffer, { flag: "wx", mode: 0o600 });
+  try {
+    await getObjectStorageProvider().put(NAMESPACE, storageKey, file.buffer, {
+      contentType: file.mimetype
+    });
+  } catch {
+    throw new ObjectStorageError("STORAGE_UNAVAILABLE", "Chat attachment storage is temporarily unavailable.");
+  }
 
   return {
     attachmentId,
@@ -71,30 +66,21 @@ export async function storeChatAttachment(file: {
 }
 
 export async function readChatAttachment(storageKey: string): Promise<Buffer> {
-  const root = await realpath(resolveChatAttachmentRoot()).catch(() => null);
-  if (!root) throw new RiderError(404, "NOT_FOUND", "Chat attachment was not found.");
-  const target = path.resolve(root, assertSafeKey(storageKey));
-  if (!target.startsWith(`${root}${path.sep}`)) {
-    throw new RiderError(404, "NOT_FOUND", "Chat attachment was not found.");
-  }
+  const safeKey = assertSafeKey(storageKey);
   try {
-    const real = await realpath(target);
-    if (!real.startsWith(`${root}${path.sep}`)) {
+    return await getObjectStorageProvider().get(NAMESPACE, safeKey);
+  } catch (error) {
+    if (error instanceof ObjectStorageError && (error.code === "OBJECT_NOT_FOUND" || error.code === "INVALID_KEY")) {
       throw new RiderError(404, "NOT_FOUND", "Chat attachment was not found.");
     }
-    return await readFile(real);
-  } catch {
-    throw new RiderError(404, "NOT_FOUND", "Chat attachment was not found.");
+    throw new ObjectStorageError("STORAGE_UNAVAILABLE", "Chat attachment storage is temporarily unavailable.");
   }
 }
 
 export async function deleteChatAttachment(storageKey: string): Promise<void> {
   try {
-    const root = resolveChatAttachmentRoot();
-    const target = path.resolve(root, assertSafeKey(storageKey));
-    if (target.startsWith(`${root}${path.sep}`)) {
-      await unlink(target);
-    }
+    const safeKey = assertSafeKey(storageKey);
+    await getObjectStorageProvider().delete(NAMESPACE, safeKey);
   } catch {
     // Ignore cleanup errors
   }

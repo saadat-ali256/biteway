@@ -467,6 +467,7 @@ export async function getCommunityMediaController(req: Request, res: Response, n
     res.setHeader("Content-Length", String(buffer.length));
     res.setHeader("Cache-Control", "public, max-age=86400");
     res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
     res.send(buffer);
   } catch (error) { next(error); }
 }

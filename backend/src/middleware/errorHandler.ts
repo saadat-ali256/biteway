@@ -8,6 +8,7 @@ import { RiderError } from "../utils/riderErrors";
 import { AdminCustomerError } from "../utils/adminCustomerErrors";
 import { DocumentValidationError } from "../utils/documentValidation";
 import { PrivateDocumentStorageError } from "../utils/privateDocumentStorage";
+import { ObjectStorageError } from "../utils/objectStorage";
 import { CommunityError } from "../utils/communityErrors";
 import { sendOperationalAlert } from "../services/alerting";
 import { logger, sanitizeLogFields } from "../utils/logger";
@@ -133,6 +134,22 @@ export function errorHandler(error: unknown, req: Request, res: Response, next: 
         error.code === "STORAGE_CONFIGURATION_ERROR"
           ? "Private document storage is not configured correctly."
           : "Private document storage is unavailable."
+      );
+    }
+    return;
+  }
+
+  if (error instanceof ObjectStorageError) {
+    if (error.code === "OBJECT_NOT_FOUND" || error.code === "INVALID_KEY") {
+      sendError(res, 404, "NOT_FOUND", "The requested media asset was not found.");
+    } else {
+      sendError(
+        res,
+        503,
+        error.code === "STORAGE_CONFIGURATION_ERROR" ? "STORAGE_CONFIGURATION_ERROR" : "STORAGE_UNAVAILABLE",
+        error.code === "STORAGE_CONFIGURATION_ERROR"
+          ? "Media storage is not configured correctly."
+          : "Media storage is temporarily unavailable."
       );
     }
     return;

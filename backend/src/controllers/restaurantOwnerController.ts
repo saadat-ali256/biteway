@@ -4,6 +4,7 @@ import { User } from "../models/User";
 import { Restaurant } from "../models/Restaurant";
 import { AuthError } from "../utils/authErrors";
 import { AdminRestaurantError } from "../utils/adminRestaurantErrors";
+import { getPrivateDocumentStorage } from "../utils/privateDocumentStorage";
 import { readRestaurantDocument, storeRestaurantDocument, type RestaurantDocumentInput } from "../utils/restaurantDocumentStorage";
 import { validateRestaurantId } from "../validation/adminRestaurantValidation";
 import { ensureCommunityProfileForUser, updateMyProfileMedia } from "../services/communityProfileService";
@@ -466,12 +467,19 @@ export async function deleteRestaurantGalleryImage(req: Request, res: Response, 
   try {
     const userId = ownerId(req);
     const documentId = String(req.params.documentId ?? "").trim();
-    const restaurant = await Restaurant.findOneAndUpdate(
-      { ownerId: userId, status: { $in: ["APPROVED", "ACTIVE"] } },
+    const existing = await Restaurant.findOne({ ownerId: userId, status: { $in: ["APPROVED", "ACTIVE"] } })
+      .select("+galleryImages.storagePath")
+      .lean();
+    if (!existing) throw new AuthError(403, "FORBIDDEN", "An approved restaurant is required.");
+    const removedDoc = (existing.galleryImages ?? []).find((img: any) => img.documentId === documentId) as any;
+    await Restaurant.findOneAndUpdate(
+      { _id: existing._id, ownerId: userId, status: { $in: ["APPROVED", "ACTIVE"] } },
       { $pull: { galleryImages: { documentId } } },
       { new: true }
     );
-    if (!restaurant) throw new AuthError(403, "FORBIDDEN", "An approved restaurant is required.");
+    if (removedDoc?.storagePath) {
+      void getPrivateDocumentStorage().delete("restaurant-documents", removedDoc.storagePath).catch(() => undefined);
+    }
     res.json({ success: true, message: "Gallery image removed.", data: await ownerDashboardData(userId) });
   } catch (error) { next(error); }
 }

@@ -64,6 +64,10 @@
     "test:phase11-website": "tsx src/scripts/testPhase11Website.ts",
     "test:phase12-loyalty": "tsx src/scripts/testPhase12Loyalty.ts",
     "test:phase13-privacy": "tsx src/scripts/testPhase13Privacy.ts",
+    "test:image-storage": "tsx src/scripts/testImageStorageAndCorp.ts",
+    "media:audit": "tsx src/scripts/migrateMediaStorage.ts --dry-run",
+    "media:backup": "tsx src/scripts/migrateMediaStorage.ts --backup --dry-run",
+    "media:migrate": "tsx src/scripts/migrateMediaStorage.ts --migrate",
     "commission:backfill": "tsx src/scripts/backfillCommissionLedger.ts"
   },
   "dependencies": {

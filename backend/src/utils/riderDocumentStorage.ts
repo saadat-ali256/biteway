@@ -42,11 +42,16 @@ export async function storeRiderDocument(
   };
 }
 
-export function resolvePrivateDocumentPath(storagePath: string): string {
+export function assertValidRiderDocumentKey(storagePath: string): string {
   if (!storagePath || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,254}\.(?:jpg|jpeg|png|webp|pdf)$/i.test(storagePath)) {
     throw new PrivateDocumentStorageError("DOCUMENT_UNAVAILABLE", "The requested document is unavailable.");
   }
-  return path.join(resolvePrivateDocumentStorageRoot(), NAMESPACE, storagePath);
+  return storagePath;
+}
+
+export function resolvePrivateDocumentPath(storagePath: string): string {
+  const safePath = assertValidRiderDocumentKey(storagePath);
+  return path.join(resolvePrivateDocumentStorageRoot(), NAMESPACE, safePath);
 }
 
 export async function readSafeRiderDocument(
@@ -57,8 +62,8 @@ export async function readSafeRiderDocument(
   if (!ALLOWED_MIME_TYPES.has(declaredMimeType)) {
     throw new PrivateDocumentStorageError("DOCUMENT_UNAVAILABLE", "The requested document is unavailable.");
   }
-  resolvePrivateDocumentPath(storagePath);
-  const buffer = await getPrivateDocumentStorage().get(NAMESPACE, storagePath);
+  const safePath = assertValidRiderDocumentKey(storagePath);
+  const buffer = await getPrivateDocumentStorage().get(NAMESPACE, safePath);
   if (buffer.length > MAX_DOCUMENT_BYTES) {
     throw new PrivateDocumentStorageError("DOCUMENT_UNAVAILABLE", "The requested document is unavailable.");
   }

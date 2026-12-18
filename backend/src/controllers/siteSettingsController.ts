@@ -76,6 +76,7 @@ export async function getHeroImage(_req: Request, res: Response, next: NextFunct
     res.setHeader("Content-Length", String(image.size));
     res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
     res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
     res.send(image.buffer);
   } catch (error) {
     next(error);
@@ -89,6 +90,7 @@ export async function getHomepagePromotionImage(req: Request, res: Response, nex
     res.setHeader("Content-Length", String(image.size));
     res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
     res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
     res.send(image.buffer);
   } catch (error) {
     next(error);
@@ -102,6 +104,7 @@ export async function getHomepageCategoryImage(req: Request, res: Response, next
     res.setHeader("Content-Length", String(image.size));
     res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
     res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
     res.send(image.buffer);
   } catch (error) {
     next(error);
@@ -115,6 +118,7 @@ export async function getMarketingSlotMedia(req: Request, res: Response, next: N
     res.setHeader("Content-Length", String(media.size));
     res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
     res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
     res.send(media.buffer);
   } catch (error) {
     next(error);
@@ -128,6 +132,7 @@ export async function getHomepageAdVideo(req: Request, res: Response, next: Next
     res.setHeader("Accept-Ranges", "bytes");
     res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
     res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
 
     const range = req.headers.range;
     if (!range) {

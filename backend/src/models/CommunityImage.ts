@@ -11,7 +11,7 @@ const communityImageSchema = new Schema({
   profileId: { type: Schema.Types.ObjectId, ref: "CommunityProfile", required: true, index: true },
   postId: { type: Schema.Types.ObjectId, ref: "CommunityPost", default: null, index: true },
   kind: { type: String, enum: COMMUNITY_IMAGE_KINDS, required: true, index: true },
-  storageProvider: { type: String, enum: ["local"], default: "local", required: true },
+  storageProvider: { type: String, enum: ["local", "s3"], default: "local", required: true },
   storageKey: { type: String, required: true, unique: true },
   thumbnailKey: { type: String, default: null },
   originalName: { type: String, required: true, maxlength: 140 },

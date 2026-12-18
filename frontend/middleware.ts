@@ -6,8 +6,9 @@ function isLoopbackHost(hostname: string): boolean {
 }
 
 function apiOrigin(): string {
-  const configured = process.env.NEXT_PUBLIC_API_BASE_URL ??
-    process.env.NEXT_PUBLIC_API_URL ??
+  const configured =
+    process.env.NEXT_PUBLIC_API_BASE_URL?.trim() ||
+    process.env.NEXT_PUBLIC_API_URL?.trim() ||
     "http://localhost:4000";
   const url = new URL(configured);
   if ((url.protocol !== "http:" && url.protocol !== "https:") || url.username || url.password) {

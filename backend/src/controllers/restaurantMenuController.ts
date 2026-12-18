@@ -2,6 +2,7 @@ import type { NextFunction, Request, Response } from "express";
 import { getPublicRestaurant, getPublicRestaurantMenu, readPublicMenuImage, readPublicRestaurantGalleryImage, readPublicRestaurantImage } from "../services/restaurantMenuService";
 import { readMenuImage } from "../utils/menuImageStorage";
 import { readRestaurantDocument } from "../utils/restaurantDocumentStorage";
+import { setPublicMediaHeaders } from "../utils/mediaHeaders";
 
 export async function getRestaurantDetails(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
@@ -26,10 +27,7 @@ export async function getRestaurantImage(req: Request, res: Response, next: Next
     }
     const reference = await readPublicRestaurantImage(req.params.restaurantId, kind);
     const file = await readRestaurantDocument(reference.storagePath, reference.mimeType, reference.originalName);
-    res.setHeader("Content-Type", file.mimeType);
-    res.setHeader("Content-Length", String(file.size));
-    res.setHeader("Cache-Control", "public, max-age=3600");
-    res.setHeader("X-Content-Type-Options", "nosniff");
+    setPublicMediaHeaders(res, { mimeType: file.mimeType, size: file.size, cacheControl: "public, max-age=3600" });
     res.send(file.buffer);
   } catch (error) { next(error); }
 }
@@ -38,10 +36,7 @@ export async function getMenuImage(req: Request, res: Response, next: NextFuncti
   try {
     const reference = await readPublicMenuImage(req.params.restaurantId, req.params.imageId);
     const file = await readMenuImage(reference.storagePath, reference.mimeType);
-    res.setHeader("Content-Type", file.mimeType);
-    res.setHeader("Content-Length", String(file.size));
-    res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
-    res.setHeader("X-Content-Type-Options", "nosniff");
+    setPublicMediaHeaders(res, { mimeType: file.mimeType, size: file.size, cacheControl: "public, max-age=31536000, immutable" });
     res.send(file.buffer);
   } catch (error) { next(error); }
 }
@@ -50,10 +45,7 @@ export async function getRestaurantGalleryImage(req: Request, res: Response, nex
   try {
     const reference = await readPublicRestaurantGalleryImage(req.params.restaurantId, req.params.documentId);
     const file = await readRestaurantDocument(reference.storagePath, reference.mimeType, reference.originalName);
-    res.setHeader("Content-Type", file.mimeType);
-    res.setHeader("Content-Length", String(file.size));
-    res.setHeader("Cache-Control", "public, max-age=3600");
-    res.setHeader("X-Content-Type-Options", "nosniff");
+    setPublicMediaHeaders(res, { mimeType: file.mimeType, size: file.size, cacheControl: "public, max-age=3600" });
     res.send(file.buffer);
   } catch (error) { next(error); }
 }

@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { Ban, Bookmark, Calendar, Camera, Edit3, Flag, Heart, PlusSquare, ShieldOff, Store, UserMinus, X } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { AssetImage } from "@/components/common/AssetImage";
 import { apiAssetUrl } from "@/services/apiClient";
 import {
   blockUser,
@@ -283,13 +284,18 @@ export function CommunityProfileView({ identifier }: { identifier?: string }) {
         <>
           <section className="community-profile-hero" aria-label={`${profile.displayName} community profile`}>
             <div className="community-profile-cover">
-              {profile.coverUrl && <img src={apiAssetUrl(profile.coverUrl)} alt={`${profile.displayName} cover`} />}
+              {profile.coverUrl && <AssetImage path={profile.coverUrl} alt={`${profile.displayName} cover`} />}
             </div>
 
             <div className="community-profile-main">
               <div className="community-profile-avatar-wrap">
                 {profile.avatarUrl ? (
-                  <img src={apiAssetUrl(profile.avatarUrl)} alt={profile.displayName} className="community-profile-avatar" />
+                  <AssetImage
+                    path={profile.avatarUrl}
+                    alt={profile.displayName}
+                    className="community-profile-avatar"
+                    fallback={<span className="community-profile-avatar-fallback">{profile.displayName.slice(0, 1).toUpperCase()}</span>}
+                  />
                 ) : (
                   <span className="community-profile-avatar-fallback">{profile.displayName.slice(0, 1).toUpperCase()}</span>
                 )}

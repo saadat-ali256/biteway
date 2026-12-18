@@ -23,6 +23,7 @@ import {
 } from "@/services/restaurantOperationsService";
 import type { MenuItemInput, OwnerMenuItem, OwnerOrder } from "@/services/restaurantOperationsService";
 import { apiAssetUrl } from "@/services/apiClient";
+import { AssetImage } from "@/components/common/AssetImage";
 import { CancellationDialog } from "@/components/orders/CancellationDialog";
 import { Download } from "lucide-react";
 import { NOTIFICATION_RECEIVED_EVENT } from "@/services/notificationService";
@@ -585,7 +586,7 @@ export function RestaurantOperations({ view, adminRestaurantId, onPendingOrdersC
                 onChange={(e) => setSelectedMenuIds((prev) => e.target.checked ? [...prev, item.id] : prev.filter((id) => id !== item.id))}
               />
             )}
-            {item.imageUrl && <img src={apiAssetUrl(item.imageUrl)} alt="" />}
+            {item.imageUrl && <AssetImage path={item.imageUrl} alt="" fallback={<span aria-hidden="true">🍽️</span>} />}
             <div>
               <strong>{item.name}{formatConfiguredDiscountPercent(item.discountPercent) ? ` · ${formatConfiguredDiscountPercent(item.discountPercent)}` : ""}{item.isDeal ? " · Deal" : ""}</strong>
               <span>{item.category || "Uncategorized"} · {price(item.price)}{item.spiceLevel && item.spiceLevel !== "NONE" ? ` · ${item.spiceLevel}` : ""}</span>

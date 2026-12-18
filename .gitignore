@@ -55,6 +55,7 @@ id_ecdsa_sk
 
 # Private uploads and local user data
 /backend/private/
+/backend/backups/
 **/private/
 **/uploads/
 **/user-uploads/
