@@ -1704,6 +1704,9 @@
   .restaurantBrandSection {
     margin-bottom: 48px;
     scroll-margin-top: 80px;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: clip;
   }
 
   .promotions {
@@ -1782,20 +1785,36 @@
   }
 
   .productRail {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 10px;
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x proximity;
+    gap: 12px;
+    padding: 4px 12px 12px 2px;
+    overscroll-behavior-x: contain;
+    touch-action: pan-x pan-y;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .productRail::-webkit-scrollbar {
+    display: none;
   }
 
   .productRail :global(.menu-product-card) {
-    display: grid;
-    grid-template-columns: 108px minmax(0, 1fr);
+    flex: 0 0 186px;
+    display: flex;
+    flex-direction: column;
     align-items: stretch;
     border-radius: 14px;
+    scroll-snap-align: start;
   }
 
   .productRail :global(.menu-product-image) {
-    height: 100%;
-    min-height: 108px;
+    width: 100%;
+    height: 114px;
+    min-height: 114px;
     aspect-ratio: auto;
   }
 
@@ -1813,15 +1832,13 @@
   }
 
   .productRail :global(.menu-product-body > p) {
-    min-height: 0;
-    font-size: 10px;
+    display: none;
   }
 
   .productRail :global(.menu-product-footer) {
-    align-items: center;
-    flex-direction: row;
-    justify-content: space-between;
-    gap: 7px;
+    align-items: stretch;
+    flex-direction: column;
+    gap: 6px;
     padding-top: 6px;
   }
 
@@ -1830,27 +1847,42 @@
   }
 
   .productRail :global(.menu-product-add) {
-    width: auto;
-    min-height: 30px;
+    width: 100%;
+    min-height: 38px;
     padding: 0 12px;
-    font-size: 10px;
+    font-size: 12px;
   }
 
   .restaurantGrid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 10px;
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x proximity;
+    gap: 12px;
+    padding: 4px 12px 12px 2px;
+    overscroll-behavior-x: contain;
+    touch-action: pan-x pan-y;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .restaurantGrid::-webkit-scrollbar {
+    display: none;
   }
 
   .restaurantGrid :global(.restaurantCardLink) {
-    display: grid;
-    grid-template-columns: 104px minmax(0, 1fr);
+    flex: 0 0 244px;
+    display: flex;
+    flex-direction: column;
     align-items: stretch;
+    scroll-snap-align: start;
   }
 
   .restaurantGrid :global(.foodArt) {
-    aspect-ratio: auto;
-    height: 100%;
-    min-height: 104px;
+    aspect-ratio: 16 / 10;
+    height: 124px;
+    min-height: 124px;
   }
 
   .restaurantGrid :global(.foodArt b) {
@@ -2042,7 +2074,7 @@
   }
 
   .categoryRail {
-    margin-right: -12px;
+    margin-right: 0;
     padding-right: 12px;
   }
 

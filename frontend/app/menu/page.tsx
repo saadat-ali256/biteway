@@ -6,13 +6,13 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Header } from "@/components/layout/Header";
 import { MenuItemCard } from "@/components/restaurant/MenuItemCard";
 import { searchPublicMenu } from "@/services/marketplaceService";
-import type { Restaurant, RestaurantMenu, RestaurantMenuItem } from "@/types/api";
+import type { RestaurantMenu, RestaurantMenuItem } from "@/types/api";
 
 type CatalogSort = "popular" | "name" | "price-low" | "price-high";
 
 export default function MenuPage() {
   const router = useRouter();
-  const [items, setItems] = useState<Array<{ restaurant: Restaurant; item: RestaurantMenuItem }>>([]);
+  const [items, setItems] = useState<Array<{ restaurant: RestaurantMenu["restaurant"] & { _id?: string }; item: RestaurantMenuItem }>>([]);
   const [categories, setCategories] = useState<string[]>([]);
   const [search, setSearch] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
@@ -108,9 +108,11 @@ export default function MenuPage() {
       {!loading && !error && items.length > 0 && <>
         <div className="menu-catalog-results-heading"><h2>{category || "All dishes"}</h2><span>{totalItems} matching dishes</span></div>
         <div className="menu-product-grid">{items.map(({ restaurant, item }) => {
+          const restaurantId = restaurant.id || restaurant._id || "";
           const menu: RestaurantMenu = {
             restaurant: {
-              id: restaurant._id,
+              ...restaurant,
+              id: restaurantId,
               name: restaurant.name,
               description: restaurant.description ?? null,
               address: restaurant.address,
@@ -124,7 +126,7 @@ export default function MenuPage() {
             },
             items: [item]
           };
-          return <MenuItemCard key={`${restaurant._id}-${item.id}`} menu={menu} item={item} />;
+          return <MenuItemCard key={`${restaurantId}-${item.id}`} menu={menu} item={item} />;
         })}</div>
       </>}
       {!loading && totalPages > 1 && <nav className="restaurant-discovery-pagination" aria-label="Menu pages">

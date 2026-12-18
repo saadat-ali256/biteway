@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { Banknote, Bell, FileText, Home, LayoutDashboard, LifeBuoy, MapPin, Maximize2, MessageCircle, MessageSquareHeart, Minimize2, Navigation, Package, RefreshCw, Settings, Store, UserRound, Wallet } from "lucide-react";
+import { Banknote, Bell, FileText, Home, LayoutDashboard, LifeBuoy, MapPin, Maximize2, MessageCircle, MessageSquareHeart, Minimize2, Navigation, Package, RefreshCw, Settings, Store, UserRound, Wallet, X } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { createClientUuid } from "@/utils/uuid";
 import { useMobileDrawerEffect } from "@/utils/useMobileDrawerEffect";
@@ -1124,7 +1124,12 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
       <header className="owner-header"><button className="owner-menu-toggle" type="button" aria-label={sidebarOpen ? "Close navigation" : sidebarCollapsed ? "Expand navigation" : "Collapse navigation"} aria-expanded={sidebarOpen} onClick={() => { if (window.matchMedia("(max-width: 850px)").matches) setSidebarOpen((open) => !open); else setSidebarCollapsed((collapsed) => !collapsed); }} /><span>Rider workspace</span><div className="owner-header-user"><NotificationBell /><Link href="/" className="workspace-home-link" aria-label="Back to BiteWay home"><Home size={16} aria-hidden="true" /><span>Home</span></Link><div><strong>{dashboard.account.name}</strong><small>{dashboard.account.email}</small></div></div></header>
       {sidebarOpen && <button className="owner-menu-backdrop" type="button" aria-label="Close navigation" onClick={() => setSidebarOpen(false)} />}
       <nav className={`owner-navigation-menu${sidebarOpen ? " open" : ""}`} aria-label="Rider navigation">
-        <Link href="/rider/dashboard" className="owner-brand" onClick={() => setSidebarOpen(false)}><BrandLogo className="owner-brand-logo" /><strong><small>RIDER</small></strong></Link>
+        <div className="owner-drawer-head">
+          <Link href="/rider/dashboard" className="owner-brand" onClick={() => setSidebarOpen(false)}><BrandLogo className="owner-brand-logo" /><strong><small>RIDER</small></strong></Link>
+          <button type="button" className="owner-drawer-close" aria-label="Close navigation menu" onClick={() => setSidebarOpen(false)}>
+            <X size={18} aria-hidden="true" />
+          </button>
+        </div>
         <div className="owner-navigation-links">
           <Link className={view === "overview" ? "active" : ""} href="/rider/dashboard" onClick={() => setSidebarOpen(false)}><span><LayoutDashboard size={17} strokeWidth={1.8} aria-hidden="true" /></span> Overview</Link>
           <Link className={view === "requests" ? "active" : ""} href="/rider/dashboard/requests" onClick={() => setSidebarOpen(false)}><span><Package size={17} strokeWidth={1.8} aria-hidden="true" /></span> Delivery requests</Link>
@@ -1152,7 +1157,7 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
         {signOutError && <p className="owner-operations-error" role="alert">{signOutError}</p>}
         <div className="owner-heading"><div><span>RIDER WORKSPACE</span><h1>{view === "requests" ? "Delivery requests" : view === "active-order" ? "Active order" : view === "history" ? "Delivery history" : view === "earnings" ? "Earnings" : view === "cash-ledger" ? "Cash ledger" : view === "profile" ? "Rider profile" : view === "documents" ? "Verification documents" : view === "support" ? "Report an issue" : view === "settings" ? "Rider settings" : approved ? "Your day at a glance" : rejected ? "Application needs attention" : suspended ? "Rider suspended" : "Pending admin approval"}</h1><p>{view === "requests" ? "Review and respond to your delivery offer." : view === "active-order" ? "Follow your current delivery and its next step." : view === "history" ? "Review your completed and past deliveries." : view === "earnings" ? "Track delivery earnings and payout activity." : view === "cash-ledger" ? "Review collected cash and submitted returns." : view === "profile" ? "View and update your rider contact and vehicle details." : view === "documents" ? "Manage the documents submitted for account verification." : view === "support" ? "Contact support about a delivery, payment, or account issue." : view === "settings" ? "Manage availability and location-sharing preferences." : approved ? "A quick summary of your rider activity." : "Track your verification status and next steps."}</p></div><span className={`owner-status ${status.toLowerCase()}`}>{status}</span></div>
         <section className={`owner-status-card ${rejected ? "rejected" : suspended ? "suspended" : approved ? "" : "pending"}`}>
-          <span>{approved ? "âœ“" : rejected ? "!" : suspended ? "â…¡" : "â—·"}</span>
+          <span>{approved ? "✓" : rejected ? "!" : suspended ? "Ⅱ" : "◷"}</span>
           <div>
             <h2>{approved ? "Application approved" : rejected ? "Application rejected" : suspended ? "Account suspended" : "Waiting for admin approval"}</h2>
             <p>{approved

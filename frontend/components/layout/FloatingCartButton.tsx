@@ -51,7 +51,7 @@ export function FloatingCartButton() {
     pathname.startsWith("/rider") ||
     pathname.startsWith("/restaurant/dashboard") ||
     pathname === "/cart" ||
-    pathname === "/checkout"
+    pathname.startsWith("/checkout")
   ) {
     return null;
   }

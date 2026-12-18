@@ -1087,6 +1087,11 @@ export interface PlatformConfig {
   platformFeePercent: number;
   orderingEnabled: boolean;
   maintenanceMessage: string;
+  stripeEnabled?: boolean;
+}
+
+function isStripePaymentConfigured(): boolean {
+  return Boolean(process.env.STRIPE_SECRET_KEY?.trim() && process.env.STRIPE_WEBHOOK_SECRET?.trim());
 }
 
 export async function getPlatformConfig(): Promise<PlatformConfig> {
@@ -1100,7 +1105,8 @@ export async function getPlatformConfig(): Promise<PlatformConfig> {
         ? cfg.taxRatePercent
         : 0,
     orderingEnabled: cfg?.orderingEnabled !== false,
-    maintenanceMessage: typeof cfg?.maintenanceMessage === "string" ? cfg.maintenanceMessage : ""
+    maintenanceMessage: typeof cfg?.maintenanceMessage === "string" ? cfg.maintenanceMessage : "",
+    stripeEnabled: isStripePaymentConfigured()
   };
 }
 
@@ -1121,7 +1127,7 @@ export async function updatePlatformConfig(input: unknown): Promise<PlatformConf
     throw new RiderError(400, "VALIDATION_ERROR", "platformFeePercent must be between 0 and 50.", ["platformFeePercent"]);
   }
 
-  const nextConfig: PlatformConfig = {
+  const nextConfig: Omit<PlatformConfig, "stripeEnabled"> = {
     deliveryFeeCents,
     platformFeePercent,
     orderingEnabled,
@@ -1132,7 +1138,7 @@ export async function updatePlatformConfig(input: unknown): Promise<PlatformConf
     { $set: { platformConfig: nextConfig } },
     { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true }
   );
-  return nextConfig;
+  return { ...nextConfig, stripeEnabled: isStripePaymentConfigured() };
 }
 
 export interface PlatformAnnouncement {

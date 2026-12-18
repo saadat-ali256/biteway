@@ -20,14 +20,19 @@ export function ScrollReveal({
       setVisible(true);
       return;
     }
+    const rect = el.getBoundingClientRect();
+    if (rect.top <= window.innerHeight + 80) {
+      setVisible(true);
+      return;
+    }
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
+        if (entries.some((entry) => entry.isIntersecting || entry.boundingClientRect.top <= window.innerHeight + 80)) {
           setVisible(true);
           observer.disconnect();
         }
       },
-      { threshold: 0.08, rootMargin: "0px 0px -24px 0px" }
+      { threshold: 0.01, rootMargin: "120px 0px 120px 0px" }
     );
     observer.observe(el);
     return () => observer.disconnect();

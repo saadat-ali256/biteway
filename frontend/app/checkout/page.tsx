@@ -197,8 +197,9 @@ export default function CheckoutPage() {
   const [locationStatus, setLocationStatus] = useState("Delivery location is enabled for rider tracking.");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [platformConfig, setPlatformConfig] = useState<PlatformConfig>({ deliveryFeeCents: 0, platformFeePercent: 0, orderingEnabled: true, maintenanceMessage: "" });
+  const [loadError, setLoadError] = useState("");
+  const [submitError, setSubmitError] = useState("");
+  const [platformConfig, setPlatformConfig] = useState<PlatformConfig>({ deliveryFeeCents: 0, platformFeePercent: 0, orderingEnabled: true, maintenanceMessage: "", stripeEnabled: true });
   const [couponInput, setCouponInput] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState<CouponValidationResult | null>(null);
   const [couponMessage, setCouponMessage] = useState("");
@@ -235,7 +236,7 @@ export default function CheckoutPage() {
         })
         .catch((requestError) => {
           if (!(requestError instanceof Error && requestError.name === "AbortError")) {
-            setError(requestError instanceof Error ? requestError.message : "Unable to resume this order.");
+            setLoadError(requestError instanceof Error ? requestError.message : "Unable to resume this order.");
           }
         })
         .finally(() => setLoading(false));
@@ -247,15 +248,22 @@ export default function CheckoutPage() {
         setAddressId(savedAddresses.find((address) => address.isDefault)?.id ?? savedAddresses[0]?.id ?? "");
         setCart(customerCart);
         setPlatformConfig(cfg);
+        if (cfg.stripeEnabled === false) {
+          setPaymentMethod("COD");
+        }
       })
       .catch((requestError) => {
         if (!(requestError instanceof Error && requestError.name === "AbortError")) {
-          setError(requestError instanceof Error ? requestError.message : "Unable to load checkout.");
+          setLoadError(requestError instanceof Error ? requestError.message : "Unable to load checkout.");
         }
       })
       .finally(() => setLoading(false));
     return () => controller.abort();
   }, [router, sessionLoading, user]);
+
+  useEffect(() => {
+    idempotencyKey.current = "";
+  }, [orderType, paymentMethod, addressId, appliedCoupon?.code, scheduleMode, scheduledAt]);
 
   useEffect(() => {
     if (typeof window === "undefined" || !window.isSecureContext || !navigator.geolocation) return;
@@ -270,24 +278,28 @@ export default function CheckoutPage() {
   }, []);
 
   async function submitOrder() {
-    if (!cart?.items.length || !cart.isValid) { setError("Your cart is empty or contains unavailable items."); return; }
-    if (orderType === "DELIVERY" && !addressId) { setError("Select a saved delivery address or add one to your account."); return; }
+    if (!cart?.items.length || !cart.isValid) { setSubmitError("Your cart is empty or contains unavailable items."); return; }
+    if (orderType === "DELIVERY" && !addressId) { setSubmitError("Select a saved delivery address or add one to your account."); return; }
+    if (paymentMethod === "STRIPE" && platformConfig.stripeEnabled === false) {
+      setSubmitError("Online card payments are currently unavailable. Please choose Cash on delivery / at pickup.");
+      return;
+    }
     let scheduledForIso: string | undefined;
     if (scheduleMode === "LATER") {
       if (!scheduledAt) {
-        setError("Select a date and time for your scheduled order.");
+        setSubmitError("Select a date and time for your scheduled order.");
         return;
       }
       const parsed = new Date(scheduledAt);
       if (Number.isNaN(parsed.getTime()) || parsed.getTime() < Date.now() + 29 * 60_000) {
-        setError("Scheduled time must be at least 30 minutes from now.");
+        setSubmitError("Scheduled time must be at least 30 minutes from now.");
         return;
       }
       scheduledForIso = parsed.toISOString();
     }
     if (!idempotencyKey.current) idempotencyKey.current = createClientUuid();
     setBusy(true);
-    setError("");
+    setSubmitError("");
     try {
       const order = await createCustomerOrder({
         type: orderType,
@@ -306,7 +318,8 @@ export default function CheckoutPage() {
       }
       router.replace(`/orders/${encodeURIComponent(order.id)}`);
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "Unable to place your order.");
+      idempotencyKey.current = "";
+      setSubmitError(requestError instanceof Error ? requestError.message : "Unable to place your order.");
     } finally {
       setBusy(false);
     }
@@ -391,9 +404,9 @@ export default function CheckoutPage() {
       />
     );
   }
-  if (error) return <main className="commerce-page"><Header /><section className="commerce-shell"><h1>{resumeOrderId ? "Unable to resume payment" : "Unable to load checkout"}</h1><p role="alert">{error}</p><Link className="commerce-action" href={resumeOrderId ? "/orders" : "/cart"}>{resumeOrderId ? "Back to order history" : "Return to cart"}</Link></section></main>;
+  if (loadError) return <main className="tracking-page"><Header /><section className="tracking-shell"><div className="tracking-content checkout-content"><h1>{resumeOrderId ? "Unable to resume payment" : "Unable to load checkout"}</h1><p className="tracking-error" role="alert">{loadError}</p><Link className="commerce-action" href={resumeOrderId ? "/orders" : "/cart"}>{resumeOrderId ? "Back to order history" : "Return to cart"}</Link></div></section></main>;
   if (resumeOrder) return <ResumedCheckout order={resumeOrder} />;
-  if (!cart?.items.length) return <main className="commerce-page"><Header /><section className="commerce-shell"><h1>Your cart is empty</h1><Link className="commerce-action" href="/restaurants">Browse restaurants</Link></section></main>;
+  if (!cart?.items.length) return <main className="tracking-page"><Header /><section className="tracking-shell"><div className="tracking-content checkout-content"><h1>Your cart is empty</h1><p className="checkout-note">Add items from a restaurant menu before checking out.</p><Link className="commerce-action" href="/restaurants">Browse restaurants</Link></div></section></main>;
 
   return <main className="tracking-page">
     <Header />
@@ -411,9 +424,14 @@ export default function CheckoutPage() {
               <h2>How would you like your order?</h2>
               <fieldset className="checkout-choice-group">
                 <legend className="visually-hidden">Fulfilment</legend>
-                <label className={orderType === "DELIVERY" ? "selected" : ""}><input type="radio" name="type" checked={orderType === "DELIVERY"} onChange={() => setOrderType("DELIVERY")} /> <span><strong>Home delivery</strong><small>Delivered to your saved address</small></span></label>
-                <label className={orderType === "PICKUP" ? "selected" : ""}><input type="radio" name="type" checked={orderType === "PICKUP"} onChange={() => setOrderType("PICKUP")} /> <span><strong>Pickup</strong><small>Collect from the restaurant</small></span></label>
+                <label className={orderType === "DELIVERY" ? "selected" : ""}><input type="radio" name="type" checked={orderType === "DELIVERY"} onChange={() => { setOrderType("DELIVERY"); setSubmitError(""); }} /> <span><strong>Home delivery</strong><small>Delivered to your saved address</small></span></label>
+                <label className={orderType === "PICKUP" ? "selected" : ""}><input type="radio" name="type" checked={orderType === "PICKUP"} onChange={() => { setOrderType("PICKUP"); setAddressEditorOpen(false); setSubmitError(""); }} /> <span><strong>Pickup</strong><small>Collect from the restaurant · No delivery fee</small></span></label>
               </fieldset>
+              {orderType === "PICKUP" && (
+                <p className="checkout-note" style={{ marginTop: 10 }}>
+                  Collect directly from <strong>{cart.restaurant?.name || "the restaurant"}</strong>. Delivery fee is waived ($0.00).
+                </p>
+              )}
               <div style={{ marginTop: 14, paddingTop: 14, borderTop: "1px solid #e2ece9" }}>
                 <strong style={{ display: "block", marginBottom: 8, fontSize: 14 }}>When do you want your order?</strong>
                 <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: scheduleMode === "LATER" ? 10 : 0 }}>
@@ -540,17 +558,17 @@ export default function CheckoutPage() {
               <h2>Payment method</h2>
               <fieldset className="checkout-choice-group">
                 <legend className="visually-hidden">Payment method</legend>
-                <label className={paymentMethod === "COD" ? "selected" : ""}><input type="radio" name="payment" checked={paymentMethod === "COD"} onChange={() => setPaymentMethod("COD")} /> <span><strong>Cash on delivery</strong><small>Pay when your order arrives or at pickup</small></span></label>
-                <label className={paymentMethod === "STRIPE" ? "selected" : ""}><input type="radio" name="payment" checked={paymentMethod === "STRIPE"} onChange={() => setPaymentMethod("STRIPE")} /> <span><strong>Card payment</strong><small>Secure checkout powered by Stripe</small></span></label>
+                <label className={paymentMethod === "COD" ? "selected" : ""}><input type="radio" name="payment" checked={paymentMethod === "COD"} onChange={() => { setPaymentMethod("COD"); setSubmitError(""); }} /> <span><strong>{orderType === "PICKUP" ? "Pay at pickup (Cash)" : "Cash on delivery"}</strong><small>{orderType === "PICKUP" ? "Pay in cash when picking up your order" : "Pay when your order arrives"}</small></span></label>
+                <label className={paymentMethod === "STRIPE" ? "selected" : ""}><input type="radio" name="payment" checked={paymentMethod === "STRIPE"} disabled={platformConfig.stripeEnabled === false} onChange={() => { setPaymentMethod("STRIPE"); setSubmitError(""); }} /> <span><strong>Card payment</strong><small>{platformConfig.stripeEnabled === false ? "Currently unavailable — choose cash above" : "Secure checkout powered by Stripe"}</small></span></label>
               </fieldset>
               <p className="checkout-note">{paymentMethod === "COD"
-                ? "Pay in cash when your order arrives or when you pick it up."
+                ? (orderType === "PICKUP" ? "Pay in cash when you pick up your order at the restaurant." : "Pay in cash when your order arrives.")
                 : "Pay securely on BiteWay's card payment page powered by Stripe Elements. BiteWay never stores your card details."}</p>
             </section>
-            {error && <p className="tracking-error" role="alert">{error}</p>}
+            {submitError && <p className="tracking-error" role="alert">{submitError}</p>}
             {!platformConfig.orderingEnabled && <p className="tracking-error" role="alert">{platformConfig.maintenanceMessage || "Ordering is temporarily paused."}</p>}
             {orderType === "DELIVERY" && !addressId && <p className="tracking-error" role="alert">Please select or add a delivery address above to place your order.</p>}
-            <button type="button" className={`auth-submit checkout-submit ${addressEditorOpen ? "checkout-submit--address-editing" : ""}`} disabled={addressEditorOpen || busy || !platformConfig.orderingEnabled || !cart.isValid || (orderType === "DELIVERY" && !addressId)} onClick={() => void submitOrder()}>{busy && <BiteWayLoading variant="button" message="Placing order" />}{busy ? "Preparing secure checkout…" : paymentMethod === "STRIPE" ? `Pay ${price(orderTotalCents)} securely` : "Place COD order"}</button>
+            <button type="button" className={`auth-submit checkout-submit ${orderType === "DELIVERY" && addressEditorOpen ? "checkout-submit--address-editing" : ""}`} disabled={(orderType === "DELIVERY" && addressEditorOpen) || busy || !platformConfig.orderingEnabled || !cart.isValid || (orderType === "DELIVERY" && !addressId)} onClick={() => void submitOrder()}>{busy && <BiteWayLoading variant="button" message="Placing order" />}{busy ? "Preparing checkout…" : paymentMethod === "STRIPE" ? `Pay ${price(orderTotalCents)} securely` : orderType === "PICKUP" ? "Place pickup order" : "Place COD order"}</button>
           </div>
           <aside className="checkout-order-summary">
             <span className="tracking-eyebrow">YOUR ORDER</span>

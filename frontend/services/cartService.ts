@@ -15,6 +15,10 @@ export async function getCart(signal?: AbortSignal): Promise<CustomerCart> {
   return response.data;
 }
 
+export async function refreshCart(signal?: AbortSignal): Promise<CustomerCart> {
+  return publishCart(await getCart(signal));
+}
+
 export async function addCartItem(menuItemId: string, quantity = 1): Promise<CustomerCart> {
   const response = await apiClient.post<ApiResponse<CustomerCart>>("/api/customer/cart/items", { menuItemId, quantity });
   return publishCart(response.data);

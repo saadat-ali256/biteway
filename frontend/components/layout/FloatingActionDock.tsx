@@ -107,7 +107,9 @@ export function FloatingActionDock() {
     };
 
     window.addEventListener(CUSTOMER_CART_UPDATED_EVENT, onCartUpdated);
-    const onCartBounce = () => {
+    const onCartBounce = (event: Event) => {
+      const cart = (event as CustomEvent<CustomerCart>).detail;
+      if (!cart || !Array.isArray(cart.items) || cart.items.length === 0) return;
       setCartBouncing(true);
       window.setTimeout(() => setCartBouncing(false), 450);
     };
@@ -140,7 +142,7 @@ export function FloatingActionDock() {
 
   if (isAdminPage || isAuthPage) return null;
 
-  const showCart = !loading && Boolean(user) && !isWorkspace && pathname !== "/cart" && pathname !== "/checkout";
+  const showCart = !loading && Boolean(user) && !isWorkspace && pathname !== "/cart" && !pathname.startsWith("/checkout");
   const showAi = isCustomerRoute && aiEnabled;
   const showCommunity = !isWorkspace && pathname !== "/community";
 

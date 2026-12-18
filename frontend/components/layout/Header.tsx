@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { BrandLogo } from "@/components/layout/BrandLogo";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
@@ -34,6 +35,7 @@ export function Header({ showSearch = true }: { showSearch?: boolean }) {
   const { user, loading } = useAuth();
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [drawerMounted, setDrawerMounted] = useState(false);
   const isHomePage = pathname === "/";
   const isCustomerRoute = isHomePage || (pathname === "/notifications" && user?.role === "CUSTOMER") || ["/search", "/chat", "/menu", "/restaurants", "/deals", "/community", "/cart", "/checkout", "/orders", "/account", "/support", "/login", "/register", "/forgot-password", "/reset-password", "/verify-email"].some(
     (route) => pathname === route || pathname.startsWith(`${route}/`)
@@ -83,6 +85,10 @@ export function Header({ showSearch = true }: { showSearch?: boolean }) {
       .catch(() => undefined);
     return () => controller.abort();
   }, [isHomePage]);
+
+  useEffect(() => {
+    setDrawerMounted(true);
+  }, []);
 
   useEffect(() => {
     closeMenu();
@@ -143,8 +149,40 @@ export function Header({ showSearch = true }: { showSearch?: boolean }) {
     { label: "Search", href: "/search", icon: "search" as const, active: pathname === "/search" },
     ...(!loading && user
       ? [{ label: accountLabel, href: accountHref, icon: "account" as const, active: pathname === accountHref }]
-      : [{ label: "Login", href: "/login", icon: "account" as const, active: pathname === "/login" }])
+      : [])
   ];
+
+  const mobileDrawerOverlay = (
+    <div className={`mobile-navigation-overlay${menuOpen ? " open" : ""}`} aria-hidden={!menuOpen} onClick={closeMenu}>
+      <nav id="mobile-primary-navigation" className="mobile-navigation-drawer" aria-label="Mobile navigation" onClick={(event) => event.stopPropagation()}>
+        <div className="mobile-navigation-heading">
+          <Link className="mobile-navigation-logo" href="/" aria-label="BiteWay home" onClick={closeMenu}><BrandLogo className="mobile-brand-logo" pulse={loading} /></Link>
+          <button className="mobile-navigation-close" type="button" aria-label="Close navigation menu" onClick={closeMenu}><span /></button>
+        </div>
+        <p className="mobile-navigation-caption">Good food is just a tap away</p>
+        <div className="mobile-navigation-links">
+          {mobileNavigation.map((item, index) => <Link
+            aria-label={item.label}
+            aria-current={item.active ? "page" : undefined}
+            className={`mobile-navigation-link mobile-navigation-link-${index + 1}${item.active ? " current" : ""}`}
+            href={item.href}
+            key={item.label}
+            onClick={closeMenu}
+          >
+            <span className="mobile-navigation-icon"><NavigationIcon name={item.icon} /></span>
+            <span>{item.label}</span>
+            <span className="mobile-navigation-arrow" aria-hidden="true">›</span>
+          </Link>)}
+        </div>
+        {!loading && !user && (
+          <div className="mobile-navigation-auth">
+            <Link className="mobile-navigation-login" href="/login" onClick={closeMenu}>Login</Link>
+            <Link className="mobile-navigation-signup" href="/register" onClick={closeMenu}>Sign Up</Link>
+          </div>
+        )}
+      </nav>
+    </div>
+  );
 
   return <>
     {isHomePage && announcement && announcement.enabled && announcement.text.trim() && !announcementDismissed && (
@@ -188,29 +226,6 @@ export function Header({ showSearch = true }: { showSearch?: boolean }) {
         onClick={() => setMenuOpen((open) => !open)}
       ><span /><span /><span /></button>
     </header>
-    <div className={`mobile-navigation-overlay${menuOpen ? " open" : ""}`} aria-hidden={!menuOpen} onClick={closeMenu}>
-      <nav id="mobile-primary-navigation" className="mobile-navigation-drawer" aria-label="Mobile navigation" onClick={(event) => event.stopPropagation()}>
-        <div className="mobile-navigation-heading">
-          <Link className="mobile-navigation-logo" href="/" aria-label="BiteWay home" onClick={closeMenu}><BrandLogo className="mobile-brand-logo" pulse={loading} /></Link>
-          <button className="mobile-navigation-close" type="button" aria-label="Close navigation menu" onClick={closeMenu}><span /></button>
-        </div>
-        <p className="mobile-navigation-caption">Good food is just a tap away</p>
-        <div className="mobile-navigation-links">
-          {mobileNavigation.map((item, index) => <Link
-            aria-label={item.label}
-            aria-current={item.active ? "page" : undefined}
-            className={`mobile-navigation-link mobile-navigation-link-${index + 1}${item.active ? " current" : ""}`}
-            href={item.href}
-            key={item.label}
-            onClick={closeMenu}
-          >
-            <span className="mobile-navigation-icon"><NavigationIcon name={item.icon} /></span>
-            <span>{item.label}</span>
-            <span className="mobile-navigation-arrow" aria-hidden="true">›</span>
-          </Link>)}
-        </div>
-        {!loading && !user && <Link className="mobile-navigation-signup" href="/register" onClick={closeMenu}>Sign Up</Link>}
-      </nav>
-    </div>
+    {drawerMounted ? createPortal(mobileDrawerOverlay, document.body) : mobileDrawerOverlay}
   </>;
 }

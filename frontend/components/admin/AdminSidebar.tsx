@@ -14,7 +14,8 @@ import {
   Store,
   Tags,
   Users,
-  Bike
+  Bike,
+  X
 } from "lucide-react";
 import { BrandLogo } from "@/components/layout/BrandLogo";
 import { AdminProfileAvatar } from "@/components/admin/AdminProfileAvatar";
@@ -60,10 +61,15 @@ export function AdminSidebar({
   return <>
     {open && <button className="admin-menu-backdrop" type="button" aria-label="Close navigation" onClick={onClose} />}
     <nav className={`admin-navigation-menu${open ? " open" : ""}`} aria-label="Admin navigation">
-      <Link href="/admin/dashboard" className="admin-brand" onClick={onClose}>
-        <BrandLogo className="admin-brand-logo" pulse={loggingOut} />
-        <span className="admin-brand-copy"><small>ADMIN</small></span>
-      </Link>
+      <div className="admin-drawer-head">
+        <Link href="/admin/dashboard" className="admin-brand" onClick={onClose}>
+          <BrandLogo className="admin-brand-logo" pulse={loggingOut} />
+          <span className="admin-brand-copy"><small>ADMIN</small></span>
+        </Link>
+        <button type="button" className="admin-drawer-close" aria-label="Close navigation menu" onClick={onClose}>
+          <X size={18} aria-hidden="true" />
+        </button>
+      </div>
       <div className="admin-nav-label">WORKSPACE</div>
       <div className="admin-nav">
         {sections.map((section, index) => (

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { AssetImage } from "@/components/common/AssetImage";
 import { HomepageShowcase, type HomepageDish } from "@/components/home/HomepageShowcase";
 import { Header } from "@/components/layout/Header";
 import { CustomerFooter } from "@/components/layout/CustomerFooter";
@@ -536,7 +537,7 @@ export default function HomePage() {
             aria-label={`Explore ${heroDish.item.name} from ${heroDish.menu.restaurant.name}`}
           >
             {heroDish.item.imageUrl
-              ? <img className={styles.heroDishThumb} src={apiAssetUrl(heroDish.item.imageUrl)} alt="" loading="lazy" />
+              ? <AssetImage className={styles.heroDishThumb} path={heroDish.item.imageUrl} alt="" loading="lazy" fallback={<span className={styles.heroDishThumbFallback} aria-hidden="true">🍽️</span>} />
               : <span className={styles.heroDishThumbFallback} aria-hidden="true">🍽️</span>}
             <span className={styles.heroDishMeta}>
               <small>From {heroDish.menu.restaurant.name}</small>

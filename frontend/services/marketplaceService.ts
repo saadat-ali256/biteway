@@ -1,8 +1,8 @@
 import { apiBaseUrl, apiClient } from "./apiClient";
-import type { Restaurant, RestaurantMenuItem } from "@/types/api";
+import type { RestaurantMenu, RestaurantMenuItem } from "@/types/api";
 
 export interface PublicMenuCatalogResult {
-  items: Array<{ restaurant: Restaurant; item: RestaurantMenuItem }>;
+  items: Array<{ restaurant: RestaurantMenu["restaurant"] & { _id?: string }; item: RestaurantMenuItem }>;
   categories: string[];
   pagination: { page: number; limit: number; total: number; totalPages: number };
 }
@@ -12,6 +12,7 @@ export interface PlatformConfig {
   platformFeePercent: number;
   orderingEnabled: boolean;
   maintenanceMessage: string;
+  stripeEnabled?: boolean;
 }
 
 export interface CouponValidationResult {

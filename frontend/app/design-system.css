@@ -190,6 +190,7 @@ body {
 .brand-logo-image {
   display: block;
   flex: none;
+  max-width: 100%;
   object-fit: contain;
 }
 
@@ -294,7 +295,7 @@ body {
 .header.home-header .headerActions .header-signup,
 .mobile-navigation-signup {
   background: var(--bw-primary);
-  color: var(--bw-ink);
+  color: #ffffff;
 }
 
 .admin-navigation-menu .admin-brand {
@@ -1261,6 +1262,8 @@ textarea {
 }
 
 .bw-reveal {
+  min-width: 0;
+  max-width: 100%;
   opacity: 0;
   transform: translateY(16px);
   transition: opacity 420ms cubic-bezier(0.22, 1, 0.36, 1), transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -1314,20 +1317,18 @@ textarea {
   transition: background-color 240ms ease, border-color 240ms ease, transform 240ms ease;
 }
 
-/* A. Smooth Page Transition */
+/* A. Smooth Page Transition (avoid translate/fill-mode stacking-context traps over fixed nav/drawers) */
 @keyframes bwPageEnter {
   from {
-    opacity: 0;
-    transform: translateY(6px);
+    opacity: 0.01;
   }
   to {
     opacity: 1;
-    transform: translateY(0);
   }
 }
 
 .bw-page-transition {
-  animation: bwPageEnter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: bwPageEnter 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* C. Order Success Animation */

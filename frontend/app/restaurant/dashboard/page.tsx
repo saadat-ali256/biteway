@@ -4,7 +4,7 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { Home, MessageCircle, MessageSquareHeart } from "lucide-react";
+import { Home, MessageCircle, MessageSquareHeart, X } from "lucide-react";
 import { BadgePercent, Banknote, Bell, Boxes, ChartNoAxesColumn, ClipboardList, LayoutDashboard, Megaphone, Settings, Star, Tags, Utensils } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { useMobileDrawerEffect } from "@/utils/useMobileDrawerEffect";
@@ -179,7 +179,12 @@ export default function RestaurantOwnerDashboardPage() {
       <header className="owner-header"><button className="owner-menu-toggle" type="button" aria-label={sidebarOpen ? "Close navigation" : sidebarCollapsed ? "Expand navigation" : "Collapse navigation"} aria-expanded={sidebarOpen} onClick={() => { if (window.matchMedia("(max-width: 850px)").matches) setSidebarOpen((open) => !open); else setSidebarCollapsed((collapsed) => !collapsed); }} /><span>{adminRestaurantId ? "Super Admin restaurant management" : "Restaurant workspace"}</span><div className="owner-header-user"><NotificationBell /><Link href="/" className="workspace-home-link" aria-label="Back to BiteWay home"><Home size={16} aria-hidden="true" /><span>Home</span></Link><div><strong>{adminRestaurantId ? dashboard.restaurant.name : dashboard.account.name}</strong><small>{adminRestaurantId ? "Selected restaurant" : dashboard.account.email}</small></div></div></header>
       {sidebarOpen && <button className="owner-menu-backdrop" type="button" aria-label="Close navigation" onClick={() => setSidebarOpen(false)} />}
       <nav className={`owner-navigation-menu${sidebarOpen ? " open" : ""}`} aria-label="Restaurant navigation">
-        <Link href={adminRestaurantId ? "/admin/restaurants" : "/restaurant/dashboard"} className="owner-brand" onClick={() => setSidebarOpen(false)}><BrandLogo className="owner-brand-logo" /><strong><small>{adminRestaurantId ? "ADMIN" : "RESTAURANT"}</small></strong></Link>
+        <div className="owner-drawer-head">
+          <Link href={adminRestaurantId ? "/admin/restaurants" : "/restaurant/dashboard"} className="owner-brand" onClick={() => setSidebarOpen(false)}><BrandLogo className="owner-brand-logo" /><strong><small>{adminRestaurantId ? "ADMIN" : "RESTAURANT"}</small></strong></Link>
+          <button type="button" className="owner-drawer-close" aria-label="Close navigation menu" onClick={() => setSidebarOpen(false)}>
+            <X size={18} aria-hidden="true" />
+          </button>
+        </div>
         <div className="owner-navigation-links">
           <button className={activeSection === "overview" ? "active" : ""} type="button" onClick={() => navigateTo("overview")}><span><LayoutDashboard size={17} strokeWidth={1.8} aria-hidden="true" /></span> Overview</button>
           {operationsEnabled && <>

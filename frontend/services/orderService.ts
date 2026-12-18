@@ -1,4 +1,5 @@
 import { apiClient } from "@/services/apiClient";
+import { refreshCart } from "@/services/cartService";
 import type { CustomerCart, OrderTimelineEvent } from "@/types/api";
 
 export interface CustomerOrderInput {
@@ -173,6 +174,9 @@ export interface ReorderResult {
 
 export async function createCustomerOrder(input: CustomerOrderInput): Promise<CustomerOrder> {
   const response = await apiClient.post<{ success: boolean; data: CustomerOrder }>("/api/orders", input);
+  if (input.paymentMethod === "COD") {
+    void refreshCart().catch(() => undefined);
+  }
   return response.data;
 }
 
@@ -225,6 +229,9 @@ export async function confirmStripeOrderPayment(orderId: string): Promise<{
       confirmed: boolean;
     };
   }>(`/api/orders/${encodeURIComponent(orderId)}/payment-confirm`, {});
+  if (response.data.confirmed || response.data.paymentStatus === "PAID") {
+    void refreshCart().catch(() => undefined);
+  }
   return response.data;
 }
 

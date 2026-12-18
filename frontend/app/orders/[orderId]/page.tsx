@@ -8,7 +8,7 @@ import { CustomerPageLoading } from "@/components/loading/CustomerPageLoading";
 import { CancellationDialog } from "@/components/orders/CancellationDialog";
 import { OrderReviewPrompt } from "@/components/orders/OrderReviewPrompt";
 import { useAuth } from "@/components/auth/AuthProvider";
-import { apiAssetUrl } from "@/services/apiClient";
+import { AssetImage } from "@/components/common/AssetImage";
 import { openLiveChatBox } from "@/services/floatingDockEvents";
 import {
   cancelCustomerOrder,
@@ -57,19 +57,40 @@ export default function OrderDetailsPage() {
     if (!user) { router.replace("/login"); return; }
     if (user.role !== "CUSTOMER") { router.replace("/account"); return; }
     const controller = new AbortController();
-    getCustomerOrder(orderId, controller.signal).then(setOrder)
+    setLoading(true);
+    setError("");
+    getCustomerOrder(orderId, controller.signal)
+      .then((loadedOrder) => {
+        if (!controller.signal.aborted) {
+          setOrder(loadedOrder);
+        }
+      })
       .catch((requestError) => {
-        if (!(requestError instanceof Error && requestError.name === "AbortError")) {
+        if (!controller.signal.aborted && !(requestError instanceof Error && requestError.name === "AbortError")) {
           setError(requestError instanceof Error ? requestError.message : "Unable to load this order.");
         }
-      }).finally(() => setLoading(false));
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      });
     getCustomerPaymentDetails(orderId, controller.signal)
-      .then(setPayment)
+      .then((loadedPayment) => {
+        if (!controller.signal.aborted) {
+          setPayment(loadedPayment);
+        }
+      })
       .catch((requestError) => {
-        if (!(requestError instanceof Error && requestError.name === "AbortError")) {
+        if (!controller.signal.aborted && !(requestError instanceof Error && requestError.name === "AbortError")) {
           setPaymentError(requestError instanceof Error ? requestError.message : "Unable to load payment information.");
         }
-      }).finally(() => setPaymentLoading(false));
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setPaymentLoading(false);
+        }
+      });
     const socket = acquireSharedSocket();
     const onOrderStatus = (event: unknown) => {
       if (typeof event === "object" && event !== null && (event as { orderId?: string }).orderId === orderId) {
@@ -188,7 +209,7 @@ export default function OrderDetailsPage() {
             </p>
           )}
         </div>
-        {order.restaurant?.imageUrl && <img src={apiAssetUrl(order.restaurant.imageUrl)} alt="" />}
+        {order.restaurant?.imageUrl && <AssetImage path={order.restaurant.imageUrl} alt="" />}
       </div>
 
       {canShowOrderTracking(order) && (
@@ -213,9 +234,13 @@ export default function OrderDetailsPage() {
                 : `Order Status: ${order.status.replaceAll("_", " ")}`}
             </strong>
             <span style={{ fontSize: 13, color: "#cbd5e1" }}>
-              {order.delivery?.rider
-                ? `Rider ${order.delivery.rider.name} is assigned — open the live map to watch your bike route.`
-                : "Follow live kitchen prep, rider match, and bike location on the interactive map."}
+              {order.type === "PICKUP"
+                ? order.status === "READY"
+                  ? "Your order is ready at the restaurant counter for pickup."
+                  : "Follow live kitchen preparation and pickup readiness status."
+                : order.delivery?.rider
+                  ? `Rider ${order.delivery.rider.name} is assigned — open the live map to watch your bike route.`
+                  : "Follow live kitchen prep, rider match, and bike location on the interactive map."}
             </span>
           </div>
           <Link className="commerce-action" href={`/orders/${encodeURIComponent(order.id)}/track`}>
