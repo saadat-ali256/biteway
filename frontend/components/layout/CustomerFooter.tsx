@@ -10,6 +10,7 @@ import { getLoyaltySummary, updateMarketingPreferences, type LoyaltySummary } fr
 const CUSTOMER_ROUTES = [
   "/menu",
   "/restaurants",
+  "/deals",
   "/community",
   "/cart",
   "/checkout",

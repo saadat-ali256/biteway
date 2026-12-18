@@ -612,7 +612,7 @@ export function CommunityPostCard({
 
             {comments.map((c) => (
               <div key={c.id} style={{ display: "grid", gap: 6, padding: "8px 10px", borderRadius: 12, background: "#f8fbfa" }}>
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                     <Link href={`/community/profile/${encodeURIComponent(c.author.username)}`} style={{ fontWeight: 750, fontSize: 13, color: "var(--bw-ink)", textDecoration: "none" }}>
                       {c.author.displayName}
@@ -671,10 +671,10 @@ export function CommunityPostCard({
                 </div>
 
                 {editingCommentId === c.id ? (
-                  <div style={{ display: "flex", gap: 6 }}>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
                     <input
                       className="bw-input"
-                      style={{ minHeight: 34, fontSize: 13 }}
+                      style={{ flex: "1 1 160px", minHeight: 34, fontSize: 13 }}
                       value={editingCommentText}
                       onChange={(e) => setEditingCommentText(e.target.value)}
                     />
@@ -682,7 +682,7 @@ export function CommunityPostCard({
                     <button type="button" className="community-btn-secondary" style={{ minHeight: 34 }} onClick={() => setEditingCommentId(null)}>Cancel</button>
                   </div>
                 ) : (
-                  <p style={{ margin: 0, fontSize: 13, lineHeight: 1.45 }}>{c.content}</p>
+                  <p style={{ margin: 0, fontSize: 13, lineHeight: 1.45, overflowWrap: "anywhere", wordBreak: "break-word" }}>{c.content}</p>
                 )}
 
                 {/* Replies */}
@@ -690,8 +690,8 @@ export function CommunityPostCard({
                   <div style={{ marginLeft: 14, paddingLeft: 10, borderLeft: "2px solid var(--bw-primary-border)", display: "grid", gap: 6 }}>
                     {c.replies.map((r) => (
                       <div key={r.id} style={{ display: "grid", gap: 3 }}>
-                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
-                          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
+                          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
                             <Link href={`/community/profile/${encodeURIComponent(r.author.username)}`} style={{ fontWeight: 750, fontSize: 12, color: "var(--bw-ink)", textDecoration: "none" }}>
                               {r.author.displayName}
                             </Link>
@@ -733,13 +733,13 @@ export function CommunityPostCard({
                           </div>
                         </div>
                         {editingCommentId === r.id ? (
-                          <div style={{ display: "flex", gap: 6 }}>
-                            <input className="bw-input" style={{ minHeight: 32, fontSize: 12 }} value={editingCommentText} onChange={(e) => setEditingCommentText(e.target.value)} />
+                          <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                            <input className="bw-input" style={{ flex: "1 1 150px", minHeight: 32, fontSize: 12 }} value={editingCommentText} onChange={(e) => setEditingCommentText(e.target.value)} />
                             <button type="button" className="community-btn-primary" style={{ minHeight: 32 }} onClick={() => void handleSaveEditedComment(r.id)}>Save</button>
                             <button type="button" className="community-btn-secondary" style={{ minHeight: 32 }} onClick={() => setEditingCommentId(null)}>Cancel</button>
                           </div>
                         ) : (
-                          <p style={{ margin: 0, fontSize: 12.5 }}>{r.content}</p>
+                          <p style={{ margin: 0, fontSize: 12.5, overflowWrap: "anywhere", wordBreak: "break-word" }}>{r.content}</p>
                         )}
                       </div>
                     ))}
@@ -811,7 +811,7 @@ export function CommunityPostCard({
               path={post.images[lightboxIndex].url}
               alt="Full post image"
               style={{ maxWidth: "100%", maxHeight: "85vh", borderRadius: 16, display: "block", background: "#fff" }}
-              fallback={<div style={{ width: 320, height: 220, borderRadius: 16, background: "#fff", display: "grid", placeItems: "center", color: "#6e655f", fontSize: 13 }}>Full image unavailable</div>}
+              fallback={<div style={{ width: "min(320px, 85vw)", height: 220, borderRadius: 16, background: "#fff", display: "grid", placeItems: "center", color: "#6e655f", fontSize: 13 }}>Full image unavailable</div>}
             />
             {post.images.length > 1 && (
               <div style={{ display: "flex", justifyContent: "space-between", marginTop: 10 }}>

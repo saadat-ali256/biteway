@@ -623,4 +623,19 @@
   .rider-ov-kpis {
     grid-template-columns: minmax(0, 1fr);
   }
+  .rider-ov-bar-chart {
+    grid-template-columns: 22px minmax(0, 1fr);
+    gap: 6px;
+    padding: 14px 10px 12px;
+  }
+  .rider-ov-bars {
+    gap: 4px;
+  }
+  .rider-ov-bar-val {
+    font-size: 10px;
+  }
+  .rider-ov-day,
+  .rider-ov-line-days {
+    font-size: 10px;
+  }
 }

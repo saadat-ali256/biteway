@@ -142,7 +142,8 @@ export function LiveChatWorkspace({
         setConversations(res.conversations);
         setInboxStats(res.stats);
         setAdminsList(res.admins);
-        setSelectedId((curr) => curr || (autoOpenParams ? "" : res.conversations[0]?.id || ""));
+        const shouldSelectFirst = typeof window === "undefined" || (!compact && window.innerWidth > 820);
+        setSelectedId((curr) => curr || (autoOpenParams || !shouldSelectFirst ? "" : res.conversations[0]?.id || ""));
       } else {
         const res = await listMyConversations({
           q: searchQuery.trim() || undefined,
@@ -150,14 +151,15 @@ export function LiveChatWorkspace({
           status: statusFilter || undefined
         });
         setConversations(res.conversations);
-        setSelectedId((curr) => curr || (autoOpenParams ? "" : res.conversations[0]?.id || ""));
+        const shouldSelectFirst = typeof window === "undefined" || (!compact && window.innerWidth > 820);
+        setSelectedId((curr) => curr || (autoOpenParams || !shouldSelectFirst ? "" : res.conversations[0]?.id || ""));
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to load conversations.");
     } finally {
       setLoadingList(false);
     }
-  }, [assignmentFilter, autoOpenParams, channelFilter, isAdminInbox, searchQuery, statusFilter, user]);
+  }, [assignmentFilter, autoOpenParams, channelFilter, compact, isAdminInbox, searchQuery, statusFilter, user]);
 
   useEffect(() => {
     void loadConversations();
@@ -795,7 +797,7 @@ export function LiveChatWorkspace({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: 6 }}>
                 <select value={channelFilter} onChange={(e) => setChannelFilter(e.target.value)}>
                   <option value="">All channels</option>
                   {Object.entries(CHANNEL_LABELS).map(([k, label]) => (
@@ -992,6 +994,7 @@ export function LiveChatWorkspace({
                             type="button"
                             onClick={() => void handleOpenAttachment(msg.attachment!.url)}
                             style={{
+                              maxWidth: "100%",
                               border: "1px solid rgb(0 0 0 / 15%)",
                               borderRadius: 8,
                               padding: "5px 9px",
@@ -1000,7 +1003,8 @@ export function LiveChatWorkspace({
                               fontSize: 12,
                               fontWeight: 700,
                               cursor: "pointer",
-                              textAlign: "left"
+                              textAlign: "left",
+                              overflowWrap: "anywhere"
                             }}
                           >
                             📎 {msg.attachment.originalName}

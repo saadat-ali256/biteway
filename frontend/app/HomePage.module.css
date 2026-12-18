@@ -1446,14 +1446,45 @@
     border-radius: 22px;
   }
 
+  .promotionViewport {
+    overflow-x: auto;
+    overflow-y: hidden;
+    touch-action: pan-x pan-y;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 6px;
+  }
+
+  .promotionViewport::-webkit-scrollbar {
+    display: none;
+  }
+
+  .promotionTrack {
+    animation: none;
+    will-change: auto;
+  }
+
+  .promotionGroup[aria-hidden="true"] {
+    display: none;
+  }
+
+  .promotionCard {
+    scroll-snap-align: start;
+  }
+
   .categoryRail {
     display: flex;
     gap: 12px;
     overflow-x: auto;
+    overflow-y: hidden;
     margin-right: -20px;
     padding: 3px 20px 12px 2px;
     overscroll-behavior-x: contain;
-    scroll-snap-type: x mandatory;
+    touch-action: pan-x pan-y;
+    -webkit-overflow-scrolling: touch;
+    scroll-snap-type: x proximity;
     scrollbar-width: none;
   }
 
@@ -1533,8 +1564,9 @@
 
   .hero h1 {
     margin: 15px 0 12px;
-    font-size: clamp(42px, 11vw, 56px);
-    letter-spacing: -2.9px;
+    font-size: clamp(32px, 10vw, 52px);
+    letter-spacing: -1.4px;
+    overflow-wrap: anywhere;
   }
 
   .heroDescription {
@@ -1610,9 +1642,12 @@
     left: 50%;
     right: auto;
     bottom: 14px;
+    max-width: calc(100% - 16px);
     transform: translateX(-50%) rotate(-2deg);
     padding: 7px 12px;
     font-size: 10px;
+    white-space: normal;
+    text-align: center;
   }
 
   .heroDishCard {
@@ -1632,14 +1667,19 @@
     border-radius: 10px;
   }
 
+  .heroDishMeta {
+    min-width: 0;
+    flex: 1;
+  }
+
   .heroDishMeta small {
-    max-width: 120px;
-    font-size: 9px;
+    max-width: none;
+    font-size: 10px;
   }
 
   .heroDishMeta strong {
-    max-width: 120px;
-    font-size: 11px;
+    max-width: none;
+    font-size: 12px;
   }
 
   .heroDishCard > b {
@@ -1697,9 +1737,10 @@
 
   .promotionCard {
     flex: 0 0 auto;
-    width: 96px;
-    height: 110px;
-    border-radius: 12px;
+    width: 144px;
+    height: 164px;
+    border-radius: 14px;
+    scroll-snap-align: start;
   }
 
   .promotionGroup {
@@ -1998,6 +2039,11 @@
 @media (max-width: 360px) {
   .content {
     width: calc(100% - 24px);
+  }
+
+  .categoryRail {
+    margin-right: -12px;
+    padding-right: 12px;
   }
 
   .heroSearch {

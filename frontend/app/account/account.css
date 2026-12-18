@@ -239,11 +239,17 @@
 
 .account-page .account-order-recent article {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px 12px;
   padding: 14px 0;
   border-top: 1px solid var(--bw-border, #e3ece9);
+}
+
+.account-page .account-order-recent article > div:first-child {
+  min-width: 0;
+  flex: 1 1 180px;
 }
 
 .account-page .account-order-recent article strong {
@@ -261,9 +267,10 @@
 
 .account-page .account-order-recent-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
-  flex-shrink: 0;
+  gap: 8px 10px;
+  flex: 0 1 auto;
 }
 
 .account-page .account-order-recent-actions button {
@@ -284,9 +291,10 @@
 
 .account-page .account-address-heading {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px 12px;
 }
 
 .account-page .account-address-add,
@@ -593,5 +601,22 @@
 
   .account-saved-card .account-address-actions {
     margin-top: 8px;
+  }
+
+  .account-page .account-addresses,
+  .account-rewards {
+    padding: 14px;
+  }
+
+  .account-page .account-address-form {
+    padding: 12px;
+  }
+
+  .account-page .account-address-form > .auth-submit {
+    width: 100%;
+  }
+
+  .account-page .account-order-recent-actions {
+    width: 100%;
   }
 }

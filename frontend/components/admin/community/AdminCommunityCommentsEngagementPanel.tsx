@@ -81,7 +81,7 @@ export function AdminCommunityCommentsEngagementPanel() {
 
       {subTab === "comments" && (
         <>
-          <div style={{ padding: "12px 20px", display: "flex", gap: 10 }}>
+          <div style={{ padding: "12px 20px", display: "flex", flexWrap: "wrap", gap: 10 }}>
             <div className="restaurant-search"><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search comment text…" /></div>
             <div className="restaurant-status-filter">
               <select value={status} onChange={(e) => setStatus(e.target.value)}>
@@ -110,11 +110,11 @@ export function AdminCommunityCommentsEngagementPanel() {
                 ) : (
                   comments.map((c) => (
                     <tr key={c.id}>
-                      <td><strong>{c.author.displayName}</strong><small>@{c.author.username} · {c.parentCommentId ? "Reply" : "Comment"}</small></td>
-                      <td>
+                      <td data-label="Author"><strong>{c.author.displayName}</strong><small>@{c.author.username} · {c.parentCommentId ? "Reply" : "Comment"}</small></td>
+                      <td data-label="Comment">
                         {editingId === c.id ? (
-                          <div style={{ display: "flex", gap: 6 }}>
-                            <input className="bw-input" value={editingText} onChange={(e) => setEditingText(e.target.value)} />
+                          <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                            <input className="bw-input" style={{ flex: "1 1 160px" }} value={editingText} onChange={(e) => setEditingText(e.target.value)} />
                             <button type="button" className="restaurant-action-approve" onClick={() => void moderate(c.id, "EDIT", editingText)}>Save</button>
                             <button type="button" className="restaurant-action-secondary" onClick={() => setEditingId(null)}>Cancel</button>
                           </div>
@@ -122,8 +122,8 @@ export function AdminCommunityCommentsEngagementPanel() {
                           <span>{c.content}</span>
                         )}
                       </td>
-                      <td><span className={`restaurant-status-badge ${c.status.toLowerCase()}`}>{c.status}</span></td>
-                      <td>
+                      <td data-label="Status"><span className={`restaurant-status-badge ${c.status.toLowerCase()}`}>{c.status}</span></td>
+                      <td data-label="Actions">
                         <div className="restaurant-row-actions">
                           <button type="button" className="restaurant-action-secondary" onClick={() => { setEditingId(c.id); setEditingText(c.content); }}>Edit</button>
                           {c.status === "VISIBLE" ? (
@@ -145,7 +145,7 @@ export function AdminCommunityCommentsEngagementPanel() {
 
       {subTab === "engagement" && engagement && (
         <div style={{ padding: 20, display: "grid", gap: 18 }}>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))", gap: 14 }}>
             <section className="admin-activity" style={{ marginTop: 0 }}>
               <h3>Suspicious Like Velocity (24h)</h3>
               {engagement.suspiciousActivity.highVolumeLikes24h.length === 0 ? (
@@ -170,35 +170,39 @@ export function AdminCommunityCommentsEngagementPanel() {
 
           <section>
             <h3>Follow Relationships ({engagement.follows.length})</h3>
-            <table className="admin-restaurant-table">
-              <thead><tr><th>Follower</th><th>Following</th><th>Date</th><th>Action</th></tr></thead>
-              <tbody>
-                {engagement.follows.map((f: any) => (
-                  <tr key={f.id}>
-                    <td><strong>{f.followerName}</strong><small>@{f.followerUsername}</small></td>
-                    <td><strong>{f.followingName}</strong><small>@{f.followingUsername}</small></td>
-                    <td>{new Date(f.createdAt).toLocaleString()}</td>
-                    <td><button type="button" className="restaurant-action-reject" onClick={() => void removeFollow(f.id)}>Remove follow</button></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <div className="restaurant-table-wrap">
+              <table className="admin-restaurant-table">
+                <thead><tr><th>Follower</th><th>Following</th><th>Date</th><th>Action</th></tr></thead>
+                <tbody>
+                  {engagement.follows.map((f: any) => (
+                    <tr key={f.id}>
+                      <td data-label="Follower"><strong>{f.followerName}</strong><small>@{f.followerUsername}</small></td>
+                      <td data-label="Following"><strong>{f.followingName}</strong><small>@{f.followingUsername}</small></td>
+                      <td data-label="Date">{new Date(f.createdAt).toLocaleString()}</td>
+                      <td data-label="Action"><button type="button" className="restaurant-action-reject" onClick={() => void removeFollow(f.id)}>Remove follow</button></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </section>
 
           <section>
             <h3>Recent Post Likes ({engagement.likes.length})</h3>
-            <table className="admin-restaurant-table">
-              <thead><tr><th>User</th><th>Post ID</th><th>Date</th></tr></thead>
-              <tbody>
-                {engagement.likes.map((l: any) => (
-                  <tr key={l.id}>
-                    <td><strong>{l.displayName}</strong><small>@{l.username}</small></td>
-                    <td>{l.postId}</td>
-                    <td>{new Date(l.createdAt).toLocaleString()}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <div className="restaurant-table-wrap">
+              <table className="admin-restaurant-table">
+                <thead><tr><th>User</th><th>Post ID</th><th>Date</th></tr></thead>
+                <tbody>
+                  {engagement.likes.map((l: any) => (
+                    <tr key={l.id}>
+                      <td data-label="User"><strong>{l.displayName}</strong><small>@{l.username}</small></td>
+                      <td data-label="Post ID">{l.postId}</td>
+                      <td data-label="Date">{new Date(l.createdAt).toLocaleString()}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </section>
         </div>
       )}

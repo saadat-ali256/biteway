@@ -43,10 +43,13 @@
 
 .notification-popover {
   position: absolute;
-  z-index: 1000;
+  z-index: 1150;
   top: calc(100% + 12px);
   right: 0;
   width: min(390px, calc(100vw - 28px));
+  max-height: min(520px, calc(100dvh - 90px));
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
   color: #f5f5f5;
   border: 1px solid rgba(255,255,255,.1);
@@ -85,7 +88,8 @@
 .notification-popover > header button,
 .header .headerActions .notification-popover > header button,
 .notification-view-all {
-  padding: 0;
+  min-height: 36px;
+  padding: 6px 8px;
   color: #ff777e;
   font-size: 11px;
   font-weight: 700;
@@ -96,6 +100,8 @@
 }
 
 .notification-list {
+  flex: 1;
+  min-height: 0;
   max-height: 390px;
   overflow: auto;
 }
@@ -277,7 +283,10 @@
 
 .notification-center-row > span:last-child {
   display: grid;
+  flex: 1;
+  min-width: 0;
   gap: 6px;
+  overflow-wrap: anywhere;
 }
 
 .notification-center-row strong {
@@ -400,7 +409,21 @@
   background: #f4faf9;
 }
 
-@media (max-width: 620px) {
+@media (max-width: 640px) {
+  .notification-popover {
+    position: fixed;
+    top: 68px;
+    left: 12px;
+    right: 12px;
+    width: auto;
+    max-width: none;
+    max-height: calc(100dvh - 86px - env(safe-area-inset-bottom, 0px));
+  }
+
+  .notification-list {
+    max-height: none;
+  }
+
   .notification-center {
     padding-top: 30px;
   }

@@ -272,49 +272,51 @@ export default function AdminPromotionsPage() {
                   <strong>{c.title || c.code}{c.isProductDeal ? " · Product deal" : ""}</strong>
                   <small>{c.discountType === "BUY_ONE_GET_ONE" ? "Buy 1 Get 1" : c.discountType === "PERCENT" ? `${c.discountValue}% off` : `$${(c.discountValue / 100).toFixed(2)} off`} · {c.reviewStatus ?? "APPROVED"} · Used {c.usedCount}{c.usageLimit ? `/${c.usageLimit}` : ""}{c.reviewReason ? ` · ${c.reviewReason}` : ""}</small>
                 </div>
-                <button type="button" className="restaurant-action-secondary admin-promo-btn" disabled={busy} onClick={() => editCoupon(c)}>Edit</button>
-                {c.isProductDeal && c.reviewStatus === "PENDING" && <>
-                  <button type="button" className="admin-primary-button admin-promo-btn" disabled={busy} onClick={async () => {
-                    setBusy(true); setError("");
+                <div className="bw-row-gap admin-promo-actions">
+                  <button type="button" className="restaurant-action-secondary admin-promo-btn" disabled={busy} onClick={() => editCoupon(c)}>Edit</button>
+                  {c.isProductDeal && c.reviewStatus === "PENDING" && <>
+                    <button type="button" className="admin-primary-button admin-promo-btn" disabled={busy} onClick={async () => {
+                      setBusy(true); setError("");
+                      try {
+                        const updated = await reviewAdminProductDeal(c.id, "APPROVED");
+                        setCoupons((prev) => prev.map((row) => row.id === c.id ? updated : row));
+                        setNotice(`${updated.title || updated.code} approved and scheduled according to its start/expiry dates.`);
+                      } catch (requestError) {
+                        setError(requestError instanceof Error ? requestError.message : "Unable to approve product deal.");
+                      } finally { setBusy(false); }
+                    }}>Approve</button>
+                    <button type="button" className="restaurant-action-secondary admin-promo-btn" disabled={busy} onClick={async () => {
+                      const reason = window.prompt("Why is this product deal being rejected?");
+                      if (!reason?.trim()) return;
+                      setBusy(true); setError("");
+                      try {
+                        const updated = await reviewAdminProductDeal(c.id, "REJECTED", reason.trim());
+                        setCoupons((prev) => prev.map((row) => row.id === c.id ? updated : row));
+                        setNotice(`${updated.title || updated.code} rejected.`);
+                      } catch (requestError) {
+                        setError(requestError instanceof Error ? requestError.message : "Unable to reject product deal.");
+                      } finally { setBusy(false); }
+                    }}>Reject</button>
+                  </>}
+                  <button type="button" className={c.isActive ? "restaurant-action-secondary admin-promo-btn" : "admin-primary-button admin-promo-btn"} disabled={busy || (c.isProductDeal === true && c.reviewStatus !== "APPROVED")} onClick={async () => {
+                    setBusy(true);
                     try {
-                      const updated = await reviewAdminProductDeal(c.id, "APPROVED");
-                      setCoupons((prev) => prev.map((row) => row.id === c.id ? updated : row));
-                      setNotice(`${updated.title || updated.code} approved and scheduled according to its start/expiry dates.`);
-                    } catch (requestError) {
-                      setError(requestError instanceof Error ? requestError.message : "Unable to approve product deal.");
+                      const updated = await toggleAdminCoupon(c.id, !c.isActive);
+                      setCoupons((prev) => prev.map((row) => (row.id === c.id ? { ...row, isActive: updated.isActive } : row)));
                     } finally { setBusy(false); }
-                  }}>Approve</button>
+                  }}>{c.isActive ? "Deactivate" : "Activate"}</button>
                   <button type="button" className="restaurant-action-secondary admin-promo-btn" disabled={busy} onClick={async () => {
-                    const reason = window.prompt("Why is this product deal being rejected?");
-                    if (!reason?.trim()) return;
+                    if (!window.confirm(`Delete offer ${c.title || c.code}? Historical order discounts will be preserved.`)) return;
                     setBusy(true); setError("");
                     try {
-                      const updated = await reviewAdminProductDeal(c.id, "REJECTED", reason.trim());
-                      setCoupons((prev) => prev.map((row) => row.id === c.id ? updated : row));
-                      setNotice(`${updated.title || updated.code} rejected.`);
-                    } catch (requestError) {
-                      setError(requestError instanceof Error ? requestError.message : "Unable to reject product deal.");
+                      await deleteAdminCoupon(c.id);
+                      setCoupons((prev) => prev.filter((row) => row.id !== c.id));
+                      setNotice(`Offer ${c.title || c.code} deleted safely.`);
+                    } catch (err) {
+                      setError(err instanceof Error ? err.message : "Unable to delete the offer.");
                     } finally { setBusy(false); }
-                  }}>Reject</button>
-                </>}
-                <button type="button" className={c.isActive ? "restaurant-action-secondary admin-promo-btn" : "admin-primary-button admin-promo-btn"} disabled={busy || (c.isProductDeal === true && c.reviewStatus !== "APPROVED")} onClick={async () => {
-                  setBusy(true);
-                  try {
-                    const updated = await toggleAdminCoupon(c.id, !c.isActive);
-                    setCoupons((prev) => prev.map((row) => (row.id === c.id ? { ...row, isActive: updated.isActive } : row)));
-                  } finally { setBusy(false); }
-                }}>{c.isActive ? "Deactivate" : "Activate"}</button>
-                <button type="button" className="restaurant-action-secondary admin-promo-btn" disabled={busy} onClick={async () => {
-                  if (!window.confirm(`Delete offer ${c.title || c.code}? Historical order discounts will be preserved.`)) return;
-                  setBusy(true); setError("");
-                  try {
-                    await deleteAdminCoupon(c.id);
-                    setCoupons((prev) => prev.filter((row) => row.id !== c.id));
-                    setNotice(`Offer ${c.title || c.code} deleted safely.`);
-                  } catch (err) {
-                    setError(err instanceof Error ? err.message : "Unable to delete the offer.");
-                  } finally { setBusy(false); }
-                }}>Delete</button>
+                  }}>Delete</button>
+                </div>
               </article>
             ))}
           </div>

@@ -3,10 +3,11 @@
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Home, MessageCircle, MessageSquareHeart } from "lucide-react";
 import { BadgePercent, Banknote, Bell, Boxes, ChartNoAxesColumn, ClipboardList, LayoutDashboard, Megaphone, Settings, Star, Tags, Utensils } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { useMobileDrawerEffect } from "@/utils/useMobileDrawerEffect";
 import { logout } from "@/services/authService";
 import { getAdminManagedRestaurantDashboard, getRestaurantOwnerDashboard } from "@/services/restaurantOwnerService";
 import type { RestaurantOwnerDashboard } from "@/services/restaurantOwnerService";
@@ -69,6 +70,9 @@ export default function RestaurantOwnerDashboardPage() {
   const [newOrderAlert, setNewOrderAlert] = useState<AppNotification | null>(null);
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState("");
+  const closeSidebar = useCallback(() => setSidebarOpen(false), []);
+
+  useMobileDrawerEffect(sidebarOpen, closeSidebar, 851);
 
   useEffect(() => {
     if (sessionLoading) return;
@@ -196,7 +200,13 @@ export default function RestaurantOwnerDashboardPage() {
         </div>
         {adminRestaurantId
           ? <button className="owner-signout" onClick={() => router.push("/admin/restaurants")}><span>↩</span> Back to restaurants</button>
-          : <button className="owner-signout" disabled={signingOut} onClick={() => void signOut()}><span>↪</span> {signingOut ? "Signing out…" : "Sign out"}</button>}
+          : <div className="owner-drawer-footer">
+              <div className="owner-drawer-account">
+                <strong>{dashboard.account.name}</strong>
+                <small>{dashboard.account.email}</small>
+              </div>
+              <button className="owner-signout" disabled={signingOut} onClick={() => void signOut()}><span>↪</span> {signingOut ? "Signing out…" : "Sign out"}</button>
+            </div>}
       </nav>
       {newOrderAlert && approved && <div className="owner-new-order-alert owner-global-toast" role="status"><span>New order</span><strong>{newOrderAlert.title}</strong><p>{newOrderAlert.message}</p><button type="button" onClick={() => { setNewOrderAlert(null); navigateTo("orders"); }}>View orders</button><button type="button" aria-label="Dismiss new order alert" onClick={() => setNewOrderAlert(null)}>×</button></div>}
       <div className="owner-content restaurant-workspace-content">

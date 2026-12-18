@@ -179,14 +179,14 @@ export function RestaurantAnalytics({ adminRestaurantId, section = "earnings" }:
       }} />
       {payoutData && <section className="owner-breakdown-panel" aria-label="Restaurant payout balance">
         <div className="owner-breakdown-heading"><h3>Earnings Wallet &amp; Cashout</h3><span>5% platform commission applied · Manual transfer mode</span></div>
-        <div className="owner-metric-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))" }}>
+        <div className="owner-metric-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 150px), 1fr))" }}>
           <article><span>TOTAL EARNINGS</span><strong>{formatCurrency(payoutData.balance.grossPayableCents)}</strong><small>Online + reconciled COD</small></article>
           <article><span>AVAILABLE</span><strong>{formatCurrency(payoutData.balance.availableCents)}</strong><small>Withdrawable now</small></article>
           <article><span>PENDING</span><strong>{formatCurrency(payoutData.balance.pendingCents)}</strong><small>Pending / approved</small></article>
           <article><span>PROCESSING</span><strong>{formatCurrency(payoutData.balance.processingCents ?? 0)}</strong><small>Transfer in progress</small></article>
           <article><span>TOTAL PAID</span><strong>{formatCurrency(payoutData.balance.settledCents)}</strong><small>Confirmed payouts</small></article>
         </div>
-        <div className="owner-payout-form" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, alignItems: "end", marginTop: 14 }}>
+        <div className="owner-payout-form" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 180px), 1fr))", gap: 12, alignItems: "end", marginTop: 14 }}>
           <label>Payment method
             <select value={selectedAccountId} onChange={(e) => setSelectedAccountId(e.target.value)} disabled={payoutAccounts.length === 0}>
               {payoutAccounts.length === 0

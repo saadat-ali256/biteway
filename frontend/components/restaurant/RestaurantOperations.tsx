@@ -577,7 +577,7 @@ export function RestaurantOperations({ view, adminRestaurantId, onPendingOrdersC
           </div>
         )}
         {!items.length ? <p>No menu items have been added.</p> : <div className="owner-menu-list">{items.map((item) => <article key={item.id}>
-          <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+          <div style={{ display: "flex", gap: 10, alignItems: "center", minWidth: 0 }}>
             {!adminRestaurantId && (
               <input
                 type="checkbox"
@@ -587,7 +587,7 @@ export function RestaurantOperations({ view, adminRestaurantId, onPendingOrdersC
               />
             )}
             {item.imageUrl && <AssetImage path={item.imageUrl} alt="" fallback={<span aria-hidden="true">🍽️</span>} />}
-            <div>
+            <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
               <strong>{item.name}{formatConfiguredDiscountPercent(item.discountPercent) ? ` · ${formatConfiguredDiscountPercent(item.discountPercent)}` : ""}{item.isDeal ? " · Deal" : ""}</strong>
               <span>{item.category || "Uncategorized"} · {price(item.price)}{item.spiceLevel && item.spiceLevel !== "NONE" ? ` · ${item.spiceLevel}` : ""}</span>
               {(item.allergens?.length || item.dietaryTags?.length) ? (
@@ -612,20 +612,20 @@ export function RestaurantOperations({ view, adminRestaurantId, onPendingOrdersC
     {view !== "menu" && <section id="restaurant-orders" className="owner-operations-panel owner-orders-panel">
       <div className="owner-operations-heading" style={{ flexWrap: "wrap", gap: 10 }}>
         <h3>Incoming orders <small>{orders.length}</small></h3>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", width: "100%" }}>
           <input
             type="search"
             placeholder="Search order # or item…"
             aria-label="Search incoming orders"
             value={orderSearch}
             onChange={(e) => setOrderSearch(e.target.value)}
-            style={{ height: 34, padding: "0 10px", border: "1px solid #dfd5cb", borderRadius: 8 }}
+            style={{ flex: "1 1 180px", minWidth: 0, minHeight: 38, padding: "0 10px", border: "1px solid #dfd5cb", borderRadius: 8 }}
           />
           <select
             aria-label="Filter orders by status"
             value={orderStatusFilter}
             onChange={(e) => setOrderStatusFilter(e.target.value)}
-            style={{ height: 34, padding: "0 8px", border: "1px solid #dfd5cb", borderRadius: 8 }}
+            style={{ flex: "1 1 140px", minWidth: 0, minHeight: 38, padding: "0 8px", border: "1px solid #dfd5cb", borderRadius: 8 }}
           >
             <option value="ALL">All statuses</option>
             <option value="PLACED">Placed</option>

@@ -143,6 +143,8 @@
 
 .owner-cash-row > span:first-child {
   display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
   gap: 3px;
 }
 
@@ -350,16 +352,19 @@
   background: rgba(15, 41, 39, 0.45);
   display: grid;
   place-items: center;
-  padding: 20px;
-  z-index: 60;
+  padding: 16px;
+  overflow-y: auto;
+  z-index: 1300;
 }
 
 .owner-cash-modal {
   width: min(100%, 440px);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
   background: #ffffff;
   border-radius: 16px;
   border: 1px solid #d7e7e4;
-  padding: 22px;
+  padding: 20px;
   display: grid;
   gap: 12px;
 }
@@ -379,6 +384,7 @@
 
 .owner-cash-modal-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 10px;
   margin-top: 4px;

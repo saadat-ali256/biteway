@@ -374,7 +374,7 @@ export function CommunityProfileView({ identifier }: { identifier?: string }) {
               <div style={{ fontSize: 13, color: "var(--bw-muted)", marginTop: 2 }}>@{profile.username}</div>
 
               {profile.bio && (
-                <p style={{ margin: "10px 0 0", fontSize: 14, lineHeight: 1.55, whiteSpace: "pre-wrap" }}>{profile.bio}</p>
+                <p style={{ margin: "10px 0 0", fontSize: 14, lineHeight: 1.55, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{profile.bio}</p>
               )}
 
               <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 14, marginTop: 10, fontSize: 12, color: "var(--bw-muted)" }}>
@@ -465,7 +465,7 @@ export function CommunityProfileView({ identifier }: { identifier?: string }) {
               </button>
             </div>
 
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 16 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10, marginBottom: 16 }}>
               <label className="community-btn-secondary" style={{ cursor: "pointer", fontSize: 12 }}>
                 <Camera size={15} /> {avatarProgress !== null ? `Uploading ${avatarProgress}%` : "Change profile picture"}
                 <input type="file" accept="image/jpeg,image/png,image/webp" style={{ display: "none" }} onChange={(e) => void handleAvatarUpload(e)} />

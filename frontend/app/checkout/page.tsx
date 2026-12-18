@@ -575,14 +575,14 @@ export default function CheckoutPage() {
                   : price(displayedLineTotal)}</strong>
               </div>;
             })}</div>
-            <div style={{ margin: "0.75rem 0", display: "flex", gap: "0.5rem" }}>
+            <div style={{ margin: "0.75rem 0", display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
               <input
                 type="text"
                 placeholder="Coupon code"
                 value={couponInput}
                 onChange={(e) => setCouponInput(e.target.value)}
                 aria-label="Coupon code"
-                style={{ flex: 1, padding: "0.5rem 0.75rem", borderRadius: "8px", border: "1px solid #d5d2ca" }}
+                style={{ flex: "1 1 160px", minWidth: 0, padding: "0.5rem 0.75rem", borderRadius: "8px", border: "1px solid #d5d2ca" }}
               />
               <button
                 type="button"

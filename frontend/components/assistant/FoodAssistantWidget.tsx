@@ -263,8 +263,7 @@ export function FoodAssistantWidget({ hideFab = false }: { hideFab?: boolean }) 
 
       {open && (
         <aside
-          className={`bw-ai-drawer${isCheckoutOrCart ? " bw-ai-drawer--elevated" : ""}`}
-          style={hideFab ? { bottom: 86 } : undefined}
+          className={`bw-ai-drawer${hideFab ? " bw-ai-drawer--docked" : ""}${isCheckoutOrCart ? " bw-ai-drawer--elevated" : ""}`}
           role="dialog"
           aria-label="BiteWay AI Food Assistant"
         >

@@ -194,9 +194,10 @@
 
 .rest-ov-card-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px 10px;
 }
 
 .rest-ov-card-head h2 {
@@ -307,10 +308,12 @@
 .rest-ov-table-wrap {
   width: 100%;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .rest-ov-table {
   width: 100%;
+  min-width: 520px;
   border-collapse: collapse;
   font-size: 12.5px;
 }

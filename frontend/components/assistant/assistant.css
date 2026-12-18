@@ -60,11 +60,11 @@
   position: fixed;
   right: 24px;
   bottom: 168px;
-  z-index: 68;
+  z-index: 1050;
   display: flex;
   flex-direction: column;
   width: min(420px, calc(100vw - 32px));
-  height: min(560px, calc(100vh - 190px));
+  height: min(560px, calc(100dvh - 190px));
   border: 1px solid var(--customer-border, #e9e1d9);
   border-radius: 18px;
   background: #ffffff;
@@ -74,6 +74,10 @@
   box-sizing: border-box;
 }
 
+.bw-ai-drawer--docked {
+  bottom: 86px;
+}
+
 .bw-ai-drawer--elevated {
   bottom: 224px;
 }
@@ -81,19 +85,30 @@
 @media (max-width: 768px) {
   .bw-ai-fab {
     right: 19px;
-    bottom: 84px;
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
     width: 48px;
     height: 48px;
     font-size: 18px;
   }
 
   .bw-ai-fab--elevated {
-    bottom: 148px;
+    bottom: calc(148px + env(safe-area-inset-bottom, 0px));
   }
 
-  .bw-ai-drawer {
-    right: 16px;
-    bottom: 142px;
+  .bw-ai-drawer,
+  .bw-ai-drawer--docked,
+  .bw-ai-drawer--elevated {
+    left: 10px;
+    right: 10px;
+    width: auto;
+    bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+    height: min(560px, calc(100dvh - 102px - env(safe-area-inset-bottom, 0px)));
+  }
+
+  .bw-ai-prefs input,
+  .bw-ai-prefs select,
+  .bw-ai-form input {
+    font-size: 16px;
   }
 }
 
@@ -319,16 +334,13 @@
     bottom: 84px;
   }
 
-  .bw-ai-drawer {
-    left: 8px;
-    right: 8px;
-    bottom: 142px;
-    width: auto;
-    height: min(560px, 72vh, calc(100vh - 162px));
-  }
-
+  .bw-ai-drawer,
+  .bw-ai-drawer--docked,
   .bw-ai-drawer--elevated {
-    bottom: 138px;
-    height: min(560px, 72vh, calc(100vh - 158px));
+    left: 10px;
+    right: 10px;
+    bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+    width: auto;
+    height: min(560px, calc(100dvh - 102px - env(safe-area-inset-bottom, 0px)));
   }
 }

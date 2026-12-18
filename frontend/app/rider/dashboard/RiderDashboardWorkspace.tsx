@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { Banknote, Bell, FileText, Home, LayoutDashboard, LifeBuoy, MapPin, Maximize2, MessageCircle, MessageSquareHeart, Minimize2, Navigation, Package, RefreshCw, Settings, Store, UserRound, Wallet } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { createClientUuid } from "@/utils/uuid";
+import { useMobileDrawerEffect } from "@/utils/useMobileDrawerEffect";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
 const RiderPayoutsPanel = dynamic(
   () => import("@/components/rider/RiderPayoutsPanel").then((m) => m.RiderPayoutsPanel),
@@ -211,6 +212,9 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState("");
+  const closeSidebar = useCallback(() => setSidebarOpen(false), []);
+
+  useMobileDrawerEffect(sidebarOpen, closeSidebar, 851);
 
   const handleSessionError = useCallback((requestError: unknown): boolean => {
     if (requestError instanceof ApiError && requestError.status === 401) {
@@ -1136,7 +1140,13 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
           <Link href="/community" onClick={() => setSidebarOpen(false)}><span><MessageSquareHeart size={17} strokeWidth={1.8} aria-hidden="true" /></span> Community</Link>
           <Link className={view === "settings" ? "active" : ""} href="/rider/dashboard/settings" onClick={() => setSidebarOpen(false)}><span><Settings size={17} strokeWidth={1.8} aria-hidden="true" /></span> Settings</Link>
         </div>
-        <button className="owner-signout" disabled={signingOut} onClick={() => void signOut()}><span>â†ª</span> {signingOut ? "Signing outâ€¦" : "Sign out"}</button>
+        <div className="owner-drawer-footer">
+          <div className="owner-drawer-account">
+            <strong>{dashboard.account.name}</strong>
+            <small>{dashboard.account.email}</small>
+          </div>
+          <button className="owner-signout" disabled={signingOut} onClick={() => void signOut()}><span>↪</span> {signingOut ? "Signing out…" : "Sign out"}</button>
+        </div>
       </nav>
       <div className="owner-content" data-rider-view={view}>
         {signOutError && <p className="owner-operations-error" role="alert">{signOutError}</p>}

@@ -297,7 +297,7 @@
 .owner-header {
   position: sticky;
   top: 0;
-  z-index: 30;
+  z-index: 50;
   min-height: 72px;
   height: auto;
   gap: 16px;
@@ -370,6 +370,13 @@
   outline-offset: 3px;
 }
 
+.admin-breadcrumb {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 .admin-breadcrumb,
 .owner-header > span {
   color: var(--bw-muted);
@@ -377,6 +384,9 @@
 
 .admin-breadcrumb strong {
   color: var(--bw-ink);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .admin-menu-toggle,
@@ -948,10 +958,47 @@ color: #fff;
   display: none;
   position: fixed;
   inset: 0;
-  z-index: 39;
+  z-index: 1190;
   border: 0;
+  overscroll-behavior: none;
+  touch-action: none;
   background: rgb(32 36 43 / 32%);
   backdrop-filter: blur(2px);
+}
+
+.owner-drawer-footer {
+  display: grid;
+  gap: 10px;
+  margin-top: auto;
+}
+
+.owner-drawer-account {
+  display: none;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--bw-border);
+  border-radius: 10px;
+  background: var(--bw-surface-soft);
+}
+
+.owner-drawer-account strong,
+.owner-drawer-account small {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.owner-drawer-account strong {
+  color: var(--bw-ink);
+  font-size: 12px;
+}
+
+.owner-drawer-account small {
+  margin-top: 2px;
+  color: var(--bw-muted);
+  font-size: 11px;
 }
 
 .admin-gate {
@@ -1407,13 +1454,22 @@ color: #fff;
   .admin-header,
   .owner-header {
     min-height: 64px;
-    padding: 10px 14px;
+    gap: 8px;
+    padding: 10px 12px;
+  }
+
+  .admin-header-actions {
+    gap: 8px;
   }
 
   .admin-header-profile-copy,
   .admin-header-profile > div,
   .owner-header-user > div {
     display: none;
+  }
+
+  .owner-drawer-account {
+    display: block;
   }
 
   .workspace-home-link {
@@ -1502,11 +1558,13 @@ color: #fff;
   .admin-restaurant-content .admin-activity,
   .admin-customer-content .admin-activity {
     overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
   }
 
   .admin-restaurant-table,
   .admin-customer-table {
-    min-width: 760px;
+    min-width: 0;
+    width: 100%;
   }
 
   .restaurant-row-actions {

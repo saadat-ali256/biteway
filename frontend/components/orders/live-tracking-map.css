@@ -88,10 +88,12 @@
 
 .bw-map-status-pill {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  max-width: 100%;
+  gap: 6px 8px;
   padding: 8px 13px;
-  border-radius: 999px;
+  border-radius: 18px;
   background: rgba(15, 23, 42, 0.88);
   color: #f8fafc;
   font-size: 12.5px;
@@ -678,6 +680,11 @@
   align-items: center;
   gap: 10px;
   min-width: 0;
+  flex: 1 1 200px;
+}
+
+.bw-delivery-mode-title > div {
+  min-width: 0;
 }
 
 .bw-delivery-mode-badge {
@@ -824,6 +831,12 @@
 .tracking-page.bw-track-page {
   padding: 0;
   min-height: 100vh;
+}
+
+@media (max-width: 768px) {
+  .tracking-page.bw-track-page {
+    padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  }
 }
 
 .tracking-page.bw-track-page > .header.customer-header {
@@ -1061,6 +1074,14 @@
 }
 
 @media (max-width: 600px) {
+  .bw-map-hud-bottom {
+    position: static;
+    margin-top: 10px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    box-shadow: none;
+    border-radius: 12px;
+  }
+
   .tracking-page.bw-track-page > .tracking-shell.bw-track-shell {
     width: 100%;
     margin-top: 0;

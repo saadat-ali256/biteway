@@ -122,7 +122,7 @@ export function AdminCommunityReportsHashtagsPanel({ initialMode = "reports" }: 
 
       {mode === "reports" ? (
         <>
-          <div style={{ padding: "12px 20px", display: "flex", gap: 10 }}>
+          <div style={{ padding: "12px 20px", display: "flex", flexWrap: "wrap", gap: 10 }}>
             <div className="restaurant-status-filter">
               <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)}>
                 <option value="">All categories</option>
@@ -155,11 +155,11 @@ export function AdminCommunityReportsHashtagsPanel({ initialMode = "reports" }: 
                 ) : (
                   reports.map((r) => (
                     <tr key={r.id}>
-                      <td><strong>{r.targetType}</strong><small>{r.targetId}</small></td>
-                      <td><strong>{r.category}</strong><small>{r.description || "No details"}</small></td>
-                      <td>{r.targetUser ? `@${r.targetUser.username}` : r.targetUserId}</td>
-                      <td><span className={`restaurant-status-badge ${r.status.toLowerCase()}`}>{r.status}</span></td>
-                      <td><button type="button" className="restaurant-action-approve" onClick={() => void openReport(r.id)}>Review</button></td>
+                      <td data-label="Target"><strong>{r.targetType}</strong><small>{r.targetId}</small></td>
+                      <td data-label="Category & Reason"><strong>{r.category}</strong><small>{r.description || "No details"}</small></td>
+                      <td data-label="Reported User">{r.targetUser ? `@${r.targetUser.username}` : r.targetUserId}</td>
+                      <td data-label="Status"><span className={`restaurant-status-badge ${r.status.toLowerCase()}`}>{r.status}</span></td>
+                      <td data-label="Action"><button type="button" className="restaurant-action-approve" onClick={() => void openReport(r.id)}>Review</button></td>
                     </tr>
                   ))
                 )}
@@ -169,7 +169,7 @@ export function AdminCommunityReportsHashtagsPanel({ initialMode = "reports" }: 
         </>
       ) : (
         <>
-          <div style={{ padding: "12px 20px", display: "flex", gap: 10 }}>
+          <div style={{ padding: "12px 20px", display: "flex", flexWrap: "wrap", gap: 10 }}>
             <div className="restaurant-search"><input value={tagSearch} onChange={(e) => setTagSearch(e.target.value)} placeholder="Search hashtags…" /></div>
             <div className="restaurant-status-filter">
               <select value={tagStatus} onChange={(e) => setTagStatus(e.target.value)}>
@@ -191,11 +191,11 @@ export function AdminCommunityReportsHashtagsPanel({ initialMode = "reports" }: 
                 ) : (
                   hashtags.map((h) => (
                     <tr key={h.id}>
-                      <td><strong>#{h.tag}</strong>{h.mergedInto && <small>Merged into #{h.mergedInto}</small>}</td>
-                      <td>{h.postsCount}</td>
-                      <td><small>{h.isFeatured ? "Featured" : "—"} · {h.isTrendingPinned ? "Pinned Trending" : "Normal"}</small></td>
-                      <td><span className={`restaurant-status-badge ${(h.status || "active").toLowerCase()}`}>{h.status}</span></td>
-                      <td>
+                      <td data-label="Hashtag"><strong>#{h.tag}</strong>{h.mergedInto && <small>Merged into #{h.mergedInto}</small>}</td>
+                      <td data-label="Posts">{h.postsCount}</td>
+                      <td data-label="Discovery Flags"><small>{h.isFeatured ? "Featured" : "—"} · {h.isTrendingPinned ? "Pinned Trending" : "Normal"}</small></td>
+                      <td data-label="Status"><span className={`restaurant-status-badge ${(h.status || "active").toLowerCase()}`}>{h.status}</span></td>
+                      <td data-label="Actions">
                         <div className="restaurant-row-actions">
                           <button type="button" className="restaurant-action-secondary" onClick={() => { setEditingTag(h); setRenameTo(h.tag); setMergeInto(""); }}>Rename/Merge</button>
                           <button type="button" className="restaurant-action-secondary" onClick={() => void updateHashtag(h.id, { isFeatured: !h.isFeatured }, h.isFeatured ? "Unfeature hashtag" : "Feature hashtag")}>{h.isFeatured ? "Unfeature" : "Feature"}</button>
@@ -269,15 +269,15 @@ export function AdminCommunityReportsHashtagsPanel({ initialMode = "reports" }: 
             <div style={{ display: "grid", gap: 12, marginTop: 12 }}>
               <div style={{ display: "grid", gap: 6 }}>
                 <label style={{ fontSize: 12, fontWeight: 700 }}>Rename to:</label>
-                <div style={{ display: "flex", gap: 8 }}>
-                  <input className="bw-input" value={renameTo} onChange={(e) => setRenameTo(e.target.value)} />
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                  <input className="bw-input" style={{ flex: "1 1 160px" }} value={renameTo} onChange={(e) => setRenameTo(e.target.value)} />
                   <button type="button" className="restaurant-action-approve" disabled={busy} onClick={() => void updateHashtag(editingTag.id, { renameTo }, `Rename #${editingTag.tag} to #${renameTo}`)}>Rename</button>
                 </div>
               </div>
               <div style={{ display: "grid", gap: 6 }}>
                 <label style={{ fontSize: 12, fontWeight: 700 }}>Or merge into existing tag:</label>
-                <div style={{ display: "flex", gap: 8 }}>
-                  <input className="bw-input" value={mergeInto} onChange={(e) => setMergeInto(e.target.value)} placeholder="target_tag" />
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                  <input className="bw-input" style={{ flex: "1 1 160px" }} value={mergeInto} onChange={(e) => setMergeInto(e.target.value)} placeholder="target_tag" />
                   <button type="button" className="restaurant-action-approve" disabled={busy || !mergeInto.trim()} onClick={() => void updateHashtag(editingTag.id, { mergeIntoTag: mergeInto }, `Merge #${editingTag.tag} into #${mergeInto}`)}>Merge</button>
                 </div>
               </div>

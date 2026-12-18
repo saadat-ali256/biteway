@@ -40,21 +40,21 @@ export function AdminCommunityOverviewPanel({
           <span>Posts · Comments · Likes</span>
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(7, minmax(0, 1fr))", gap: 10, alignItems: "end", minHeight: 150, paddingTop: 12 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(7, minmax(0, 1fr))", gap: "clamp(4px, 1.5vw, 10px)", alignItems: "end", minHeight: 150, paddingTop: 12 }}>
           {activity.chart.map((day) => (
-            <div key={day.date} style={{ display: "grid", gap: 6, justifyItems: "center" }}>
-              <div style={{ display: "flex", alignItems: "flex-end", gap: 4, height: 100 }}>
+            <div key={day.date} style={{ display: "grid", gap: 6, justifyItems: "center", minWidth: 0 }}>
+              <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "center", gap: "clamp(2px, 0.7vw, 4px)", height: 100, width: "100%" }}>
                 <div
                   title={`Posts: ${day.posts}`}
-                  style={{ width: 10, height: `${Math.max(4, Math.round((day.posts / maxChartVal) * 100))}%`, background: "#13b8ac", borderRadius: 4 }}
+                  style={{ flex: "0 1 10px", minWidth: 4, maxWidth: 10, height: `${Math.max(4, Math.round((day.posts / maxChartVal) * 100))}%`, background: "#13b8ac", borderRadius: 4 }}
                 />
                 <div
                   title={`Comments: ${day.comments}`}
-                  style={{ width: 10, height: `${Math.max(4, Math.round((day.comments / maxChartVal) * 100))}%`, background: "#2563eb", borderRadius: 4 }}
+                  style={{ flex: "0 1 10px", minWidth: 4, maxWidth: 10, height: `${Math.max(4, Math.round((day.comments / maxChartVal) * 100))}%`, background: "#2563eb", borderRadius: 4 }}
                 />
                 <div
                   title={`Likes: ${day.likes}`}
-                  style={{ width: 10, height: `${Math.max(4, Math.round((day.likes / maxChartVal) * 100))}%`, background: "#f59e0b", borderRadius: 4 }}
+                  style={{ flex: "0 1 10px", minWidth: 4, maxWidth: 10, height: `${Math.max(4, Math.round((day.likes / maxChartVal) * 100))}%`, background: "#f59e0b", borderRadius: 4 }}
                 />
               </div>
               <small style={{ fontSize: 10, color: "var(--bw-muted)" }}>{day.date.slice(5)}</small>
@@ -64,7 +64,7 @@ export function AdminCommunityOverviewPanel({
       </section>
 
       {/* Recent Lists */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 16 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))", gap: 16 }}>
         <section className="admin-activity" style={{ marginTop: 0 }}>
           <div className="admin-section-heading">
             <div><span className="admin-eyebrow">RECENT USERS</span><h2>New Community Profiles</h2></div>
@@ -75,8 +75,8 @@ export function AdminCommunityOverviewPanel({
           ) : (
             <div className="admin-activity-list">
               {overview.recentUsers.map((u) => (
-                <div key={u.id} className="admin-activity-row" style={{ gridTemplateColumns: "1fr auto" }}>
-                  <div>
+                <div key={u.id} className="admin-activity-row" style={{ gridTemplateColumns: "minmax(0, 1fr) auto" }}>
+                  <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
                     <strong>{u.displayName} (@{u.username})</strong>
                     <small>{u.roleBadge} · {u.postsCount} posts · {u.followersCount} followers</small>
                   </div>
@@ -97,8 +97,8 @@ export function AdminCommunityOverviewPanel({
           ) : (
             <div className="admin-activity-list">
               {overview.pendingReportsList.map((r) => (
-                <div key={r.id} className="admin-activity-row" style={{ gridTemplateColumns: "1fr auto" }}>
-                  <div>
+                <div key={r.id} className="admin-activity-row" style={{ gridTemplateColumns: "minmax(0, 1fr) auto" }}>
+                  <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
                     <strong>{r.targetType} · {r.category}</strong>
                     <small>{r.description || "No description provided"}</small>
                   </div>
@@ -110,7 +110,7 @@ export function AdminCommunityOverviewPanel({
         </section>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 16 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))", gap: 16 }}>
         <section className="admin-activity" style={{ marginTop: 0 }}>
           <div className="admin-section-heading">
             <div><span className="admin-eyebrow">RECENT POSTS</span><h2>Latest Community Posts</h2></div>
@@ -121,8 +121,8 @@ export function AdminCommunityOverviewPanel({
           ) : (
             <div className="admin-activity-list">
               {overview.recentPosts.map((p) => (
-                <div key={p.id} className="admin-activity-row" style={{ gridTemplateColumns: "1fr auto" }}>
-                  <div>
+                <div key={p.id} className="admin-activity-row" style={{ gridTemplateColumns: "minmax(0, 1fr) auto" }}>
+                  <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
                     <strong>@{p.author.username} ({p.author.roleBadge})</strong>
                     <small>{p.caption ? p.caption.slice(0, 70) : `${p.images.length} photo(s)`}</small>
                   </div>
@@ -143,8 +143,8 @@ export function AdminCommunityOverviewPanel({
           ) : (
             <div className="admin-activity-list">
               {overview.recentModerationActions.map((m) => (
-                <div key={m.id} className="admin-activity-row" style={{ gridTemplateColumns: "1fr auto" }}>
-                  <div>
+                <div key={m.id} className="admin-activity-row" style={{ gridTemplateColumns: "minmax(0, 1fr) auto" }}>
+                  <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
                     <strong>{m.action} ({m.targetType})</strong>
                     <small>{m.reason}</small>
                   </div>

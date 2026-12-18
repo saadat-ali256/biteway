@@ -153,11 +153,11 @@ export default function AdminSecurityPage() {
                     <tbody>
                       {data.auditLogs.map((log) => (
                         <tr key={log.id}>
-                          <td><strong>{log.action}</strong></td>
-                          <td>{log.entityType}<br /><small>{log.entityId}</small></td>
-                          <td>{log.administratorName}<br /><small>{log.administratorEmail}</small></td>
-                          <td>{log.reason || "—"}</td>
-                          <td>{new Date(log.at).toLocaleString()}</td>
+                          <td data-label="Action"><strong>{log.action}</strong></td>
+                          <td data-label="Entity">{log.entityType}<br /><small>{log.entityId}</small></td>
+                          <td data-label="Administrator">{log.administratorName}<br /><small>{log.administratorEmail}</small></td>
+                          <td data-label="Details">{log.reason || "—"}</td>
+                          <td data-label="Timestamp">{new Date(log.at).toLocaleString()}</td>
                         </tr>
                       ))}
                     </tbody>

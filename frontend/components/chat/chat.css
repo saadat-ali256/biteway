@@ -35,9 +35,10 @@
 .bw-chat-sidebar-head,
 .bw-chat-main-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px 10px;
   padding: 12px 14px;
   border-bottom: 1px solid #f0e7df;
   background: #fdfbf8;
@@ -191,6 +192,7 @@
 
 .bw-chat-composer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   padding: 10px 12px;
@@ -199,7 +201,7 @@
 }
 
 .bw-chat-composer textarea {
-  flex: 1;
+  flex: 1 1 160px;
   min-width: 0;
   min-height: 40px;
   max-height: 96px;
@@ -227,7 +229,7 @@
   .bw-chat-shell {
     grid-template-columns: minmax(0, 1fr);
     height: auto;
-    min-height: 520px;
+    min-height: min(440px, 70dvh);
   }
 
   .bw-chat-shell--has-active .bw-chat-sidebar {
@@ -243,8 +245,8 @@
   }
 
   .bw-chat-main {
-    min-height: 520px;
-    max-height: 78vh;
+    min-height: min(440px, 70dvh);
+    max-height: 78dvh;
   }
 
   .bw-chat-bubble {

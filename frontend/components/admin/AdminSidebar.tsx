@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { BrandLogo } from "@/components/layout/BrandLogo";
 import { AdminProfileAvatar } from "@/components/admin/AdminProfileAvatar";
+import { useMobileDrawerEffect } from "@/utils/useMobileDrawerEffect";
 import type { AuthUser } from "@/types/auth";
 
 export function AdminSidebar({
@@ -35,6 +36,8 @@ export function AdminSidebar({
   loggingOut: boolean;
   currentSection?: "overview" | "homepage" | "community" | "support" | "restaurants" | "customers" | "riders" | "payments" | "payouts" | "cash-returns" | "orders" | "promotions" | "reviews" | "users" | "security" | "settings";
 }) {
+  useMobileDrawerEffect(open, onClose, 851);
+
   const sections = [
     { href: "/admin/dashboard", key: "overview", icon: LayoutDashboard, label: "Overview" },
     { href: "/admin/homepage", key: "homepage", icon: Megaphone, label: "CMS" },

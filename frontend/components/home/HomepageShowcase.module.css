@@ -969,7 +969,7 @@
 
 @media (max-width: 780px) {
   .showcase {
-    gap: 58px;
+    gap: 48px;
     padding-bottom: 58px;
     min-width: 0;
     max-width: 100%;
@@ -979,12 +979,45 @@
   .section {
     min-width: 0;
     max-width: 100%;
-    overflow-x: hidden;
+    overflow-x: clip;
   }
 
+  .restaurantGrid,
+  .foodGrid,
   .offerGrid,
   .communityGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: 4px;
+    gap: 12px;
+    margin-inline: -4px;
+    padding: 4px 16px 12px 4px;
+    overscroll-behavior-x: contain;
+    touch-action: pan-x pan-y;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .restaurantGrid::-webkit-scrollbar,
+  .foodGrid::-webkit-scrollbar,
+  .offerGrid::-webkit-scrollbar,
+  .communityGrid::-webkit-scrollbar {
+    display: none;
+  }
+
+  .foodCard {
+    flex: 0 0 clamp(180px, 52vw, 220px);
+    scroll-snap-align: start;
+  }
+
+  .restaurantCard,
+  .offerCard,
+  .communityCard {
+    flex: 0 0 clamp(228px, 70vw, 272px);
+    scroll-snap-align: start;
   }
 
   .trackingSection {
@@ -1015,28 +1048,8 @@
     letter-spacing: -1.15px;
   }
 
-  .restaurantGrid,
-  .foodGrid,
-  .offerGrid,
-  .communityGrid {
-    display: flex;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    gap: 11px;
-    padding-bottom: 6px;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  .restaurantGrid::-webkit-scrollbar,
-  .foodGrid::-webkit-scrollbar,
-  .offerGrid::-webkit-scrollbar,
-  .communityGrid::-webkit-scrollbar {
-    display: none;
-  }
-
   .foodCard {
-    flex: 0 0 176px;
+    flex: 0 0 184px;
     scroll-snap-align: start;
   }
 
@@ -1050,7 +1063,7 @@
   .restaurantCard,
   .offerCard,
   .communityCard {
-    flex: 0 0 232px;
+    flex: 0 0 242px;
     scroll-snap-align: start;
   }
 

@@ -17,9 +17,9 @@
 .admin-payment-pagination button{border:1px solid #3c393d;border-radius:7px;background:#201e21;color:#eee;padding:8px 10px;font-size:9px;cursor:pointer}
 .admin-payment-pagination button:disabled{opacity:.45;cursor:not-allowed}
 .admin-payment-details dl{margin:0 0 15px}
-.admin-payment-details dl>div{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #2a282b;font-size:9px}
+.admin-payment-details dl>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;padding:9px 0;border-bottom:1px solid #2a282b;font-size:9px}
 .admin-payment-details dt{color:#918b92}
-.admin-payment-details dd{margin:0;color:#f4f1f2;text-align:right}
+.admin-payment-details dd{margin:0;color:#f4f1f2;text-align:right;overflow-wrap:anywhere}
 .admin-payment-details ol{display:grid;gap:12px;margin:0;padding:0;list-style:none}
 .admin-payment-details li{display:grid;gap:5px;padding:11px;border:1px solid #302d31;border-radius:9px;background:#191719}
 .admin-payment-details li strong{color:#f18a8f;font-size:9px;text-transform:capitalize}

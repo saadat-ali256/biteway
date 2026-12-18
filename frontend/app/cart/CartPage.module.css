@@ -850,6 +850,7 @@
   .itemControls {
     grid-column: 2;
     display: flex;
+    flex-wrap: wrap;
     width: 100%;
     align-items: center;
     justify-content: space-between;
@@ -857,13 +858,13 @@
   }
 
   .quantity {
-    min-height: 32px;
+    min-height: 36px;
     gap: 7px;
   }
 
   .quantity button {
-    width: 24px;
-    height: 24px;
+    width: 34px;
+    height: 34px;
   }
 
   .lineTotal {
@@ -872,7 +873,7 @@
   }
 
   .removeButton {
-    font-size: 9px;
+    font-size: 11px;
   }
 
   .summary {
@@ -937,6 +938,12 @@
 
   .footer nav {
     gap: 10px 15px;
+  }
+}
+
+@media (max-width: 420px) {
+  .recommendationGrid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

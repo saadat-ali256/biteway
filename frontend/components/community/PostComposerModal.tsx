@@ -198,7 +198,7 @@ export function PostComposerModal({
         <form onSubmit={(e) => void submit(e)} style={{ display: "grid", gap: 14 }}>
           {/* Images Upload & Reorder */}
           <div>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
+            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 8 }}>
               <span style={{ fontSize: 13, fontWeight: 700 }}>
                 Food Photos ({photos.length}/{maxImages})
               </span>
@@ -216,7 +216,7 @@ export function PostComposerModal({
             </div>
 
             {photos.length > 0 && (
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(120px, 1fr))", gap: 10 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 110px), 1fr))", gap: 10 }}>
                 {photos.map((photo, index) => (
                   <div
                     key={photo.localId}

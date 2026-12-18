@@ -71,7 +71,7 @@
 .tracking-page > .header.customer-header {
   position: sticky;
   top: 0;
-  z-index: 20;
+  z-index: 50;
   width: 100%;
   max-width: none;
   height: 72px;
@@ -1057,10 +1057,23 @@
   clip-path: inset(50%);
 }
 
+@media (max-width: 920px) {
+  .commerce-page > .header.customer-header,
+  .tracking-page > .header.customer-header {
+    height: 68px;
+    padding: 0 18px;
+  }
+}
+
 @media (max-width: 850px) {
   .checkout-layout {
-    grid-template-columns: minmax(0, 1fr) minmax(260px, 330px);
-    gap: 14px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .checkout-order-summary {
+    position: static;
+    grid-row: 1;
   }
 
   .checkout-heading {
@@ -1172,10 +1185,19 @@
   }
 
   .checkout-submit {
-    position: sticky;
-    bottom: 10px;
-    z-index: 3;
+    position: static;
+    width: 100%;
     box-shadow: 0 8px 22px rgb(19 184 172 / 25%);
+  }
+
+  .customer-order-restaurant > .customer-order-status,
+  .customer-order-status {
+    max-width: 120px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: center;
+    line-height: 1.2;
+    padding: 4px 8px;
   }
 
   .checkout-submit--address-editing {
@@ -1511,7 +1533,7 @@
 .restaurant-menu-categories button.active {
   border-color: var(--bw-primary);
   background: var(--bw-primary);
-  color: var(--bw-ink);
+  color: #ffffff;
 }
 
 .restaurant-menu-categories button:focus-visible {
@@ -1520,6 +1542,9 @@
 }
 
 .restaurant-menu-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-start;
   gap: 12px;
   margin: 0;
@@ -1807,6 +1832,10 @@
   .restaurant-profile-hero { min-height: 350px; border-radius: var(--bw-radius-lg); }
   .restaurant-profile-hero-actions { padding: 14px; }
   .restaurant-profile-stock-image-label { top: 64px; right: 14px; max-width: calc(100% - 28px); font-size: 9px; }
+  .restaurant-menu-toolbar { flex-direction: column; align-items: stretch; gap: 10px; }
+  .restaurant-menu-search { width: 100%; max-width: none; }
+  .restaurant-menu-sort { margin-left: 0; width: 100%; justify-content: space-between; }
+  .restaurant-menu-sort select { max-width: none; flex: 1; text-align: right; }
   .restaurant-profile-identity { grid-template-columns: 66px minmax(0, 1fr); gap: 10px; padding: 10px 14px 18px; }
   .restaurant-profile-avatar { width: 66px; height: 66px; flex-basis: 66px; border-width: 3px; }
   .restaurant-profile-avatar span { font-size: 28px; }
@@ -2048,7 +2077,7 @@
 
 @media (max-width: 600px) {
   .restaurant-discovery-page > .commerce-shell {
-    width: calc(100% - 32px);
+    width: calc(100% - 28px);
     padding-top: 30px;
   }
 
@@ -2062,16 +2091,42 @@
   }
 
   .restaurant-discovery-page .restaurant-discovery-body {
-    padding: 10px;
+    min-height: 0;
+    padding: 11px;
   }
 
-  .restaurant-discovery-page .restaurant-discovery-body h2 {
+  .restaurant-discovery-page .restaurant-discovery-body h2,
+  .restaurant-discovery-page .restaurant-discovery-name {
     font-size: 14px;
   }
 
   .restaurant-discovery-page .restaurant-discovery-image {
     aspect-ratio: 4 / 3;
     height: 118px;
+  }
+}
+
+@media (max-width: 480px) {
+  .restaurant-profile-stock-image-label {
+    display: none;
+  }
+
+  .restaurant-discovery-page .restaurant-discovery-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .restaurant-discovery-page .restaurant-discovery-image {
+    height: auto;
+    aspect-ratio: 16 / 10;
+  }
+
+  .restaurant-discovery-page .restaurant-discovery-body {
+    padding: 14px;
+  }
+
+  .restaurant-discovery-page .restaurant-discovery-name {
+    font-size: 17px;
   }
 }
 
@@ -2180,67 +2235,67 @@
 
   .menu-product-grid,
   .commerce-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    gap: 10px !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .restaurant-menu-page .restaurant-menu-category .commerce-menu-actions {
+    flex-wrap: wrap;
+    width: 100%;
   }
 
   .menu-product-card,
   .commerce-menu-card {
-    display: flex !important;
-    flex-direction: column !important;
-    align-items: stretch !important;
-    gap: 0 !important;
-    padding: 0 !important;
-    border-radius: 14px !important;
-    overflow: hidden !important;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding: 0;
+    border-radius: 14px;
+    overflow: hidden;
   }
 
   .menu-product-image,
   .commerce-menu-image {
-    width: 100% !important;
-    height: 112px !important;
-    border-radius: 0 !important;
+    width: 100%;
+    height: 116px;
+    border-radius: 0;
   }
 
   .menu-product-body,
   .commerce-menu-details {
-    padding: 10px !important;
-    min-width: 0 !important;
-    display: flex !important;
-    flex-direction: column !important;
-    gap: 4px !important;
-    flex: 1 !important;
-  }
-
-  .menu-product-body p,
-  .commerce-menu-details > p {
-    display: none !important;
+    padding: 11px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex: 1;
   }
 
   .menu-product-footer,
   .commerce-menu-bottom {
-    display: flex !important;
-    flex-direction: column !important;
-    align-items: stretch !important;
-    gap: 6px !important;
-    margin-top: auto !important;
-    padding-top: 6px !important;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    margin-top: auto;
+    padding-top: 6px;
   }
 
   .menu-product-title,
   .commerce-item-heading h3 {
-    font-size: 13px !important;
-    line-height: 1.25 !important;
+    font-size: 14px;
+    line-height: 1.25;
   }
 
   .menu-product-add,
   .commerce-menu-actions .commerce-action {
-    min-height: 32px !important;
-    padding: 0 10px !important;
-    font-size: 11px !important;
-    border-radius: 999px !important;
-    flex: 1 1 auto !important;
-    text-align: center !important;
+    min-height: 36px;
+    padding: 0 11px;
+    font-size: 12px;
+    border-radius: 999px;
+    flex: 1 1 auto;
+    text-align: center;
   }
 
   .restaurant-menu-categories,
@@ -2248,14 +2303,30 @@
   .bw-search-tabs {
     display: flex;
     overflow-x: auto;
+    overflow-y: hidden;
     flex-wrap: nowrap !important;
     gap: 8px;
     padding-bottom: 4px;
+    overscroll-behavior-x: contain;
+    touch-action: pan-x pan-y;
+    -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
   }
 
   .restaurant-menu-categories button {
     flex: 0 0 auto;
     white-space: nowrap;
+  }
+}
+
+@media (max-width: 420px) {
+  .menu-product-grid,
+  .commerce-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .menu-product-image,
+  .commerce-menu-image {
+    height: 150px;
   }
 }

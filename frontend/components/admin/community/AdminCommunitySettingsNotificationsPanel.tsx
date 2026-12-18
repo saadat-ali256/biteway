@@ -153,7 +153,7 @@ export function AdminCommunitySettingsNotificationsPanel({ initialMode = "settin
 
           <div style={{ display: "grid", gap: 8 }}>
             <strong style={{ fontSize: 12 }}>Allowed Image Formats</strong>
-            <div style={{ display: "flex", gap: 16 }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "10px 16px" }}>
               {["image/jpeg", "image/png", "image/webp"].map((fmt) => (
                 <label key={fmt} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12 }}>
                   <input type="checkbox" checked={settings.allowedImageFormats.includes(fmt)} onChange={() => toggleFormat(fmt)} />
@@ -165,7 +165,7 @@ export function AdminCommunitySettingsNotificationsPanel({ initialMode = "settin
 
           <div style={{ display: "grid", gap: 8 }}>
             <strong style={{ fontSize: 12 }}>Posting Permissions by Role</strong>
-            <div style={{ display: "flex", gap: 16 }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "10px 16px" }}>
               <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12 }}>
                 <input type="checkbox" checked={settings.postingPermissions.customer} onChange={(e) => setSettings({ ...settings, postingPermissions: { ...settings.postingPermissions, customer: e.target.checked } })} /> Customers
               </label>
@@ -212,7 +212,7 @@ export function AdminCommunitySettingsNotificationsPanel({ initialMode = "settin
         </form>
       ) : notifData ? (
         <div style={{ padding: 20, display: "grid", gap: 18 }}>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 10 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: 10 }}>
             <div className="restaurant-detail-field"><span>Total Sent</span><strong>{notifData.summary.totalSent}</strong></div>
             <div className="restaurant-detail-field"><span>Delivered</span><strong>{notifData.summary.totalDelivered}</strong></div>
             <div className="restaurant-detail-field"><span>Failed</span><strong>{notifData.summary.totalFailed}</strong></div>
@@ -240,43 +240,47 @@ export function AdminCommunitySettingsNotificationsPanel({ initialMode = "settin
 
           <section>
             <h3>Announcements ({notifData.announcements.length})</h3>
-            <table className="admin-restaurant-table">
-              <thead><tr><th>Title & Message</th><th>Delivered</th><th>Visibility</th><th>Action</th></tr></thead>
-              <tbody>
-                {notifData.announcements.map((a: any) => (
-                  <tr key={a.id}>
-                    <td><strong>{a.title}</strong><small>{a.message}</small></td>
-                    <td>{a.deliveredCount}/{a.recipientCount}</td>
-                    <td>{a.isVisible ? "Visible" : "Hidden"}</td>
-                    <td>
-                      <button
-                        type="button"
-                        className="restaurant-action-secondary"
-                        onClick={async () => {
-                          await adminToggleAnnouncement(a.id, !a.isVisible);
-                          await load();
-                        }}
-                      >
-                        {a.isVisible ? "Hide" : "Show"}
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <div className="restaurant-table-wrap">
+              <table className="admin-restaurant-table">
+                <thead><tr><th>Title & Message</th><th>Delivered</th><th>Visibility</th><th>Action</th></tr></thead>
+                <tbody>
+                  {notifData.announcements.map((a: any) => (
+                    <tr key={a.id}>
+                      <td data-label="Announcement"><strong>{a.title}</strong><small>{a.message}</small></td>
+                      <td data-label="Delivered">{a.deliveredCount}/{a.recipientCount}</td>
+                      <td data-label="Visibility">{a.isVisible ? "Visible" : "Hidden"}</td>
+                      <td data-label="Action">
+                        <button
+                          type="button"
+                          className="restaurant-action-secondary"
+                          onClick={async () => {
+                            await adminToggleAnnouncement(a.id, !a.isVisible);
+                            await load();
+                          }}
+                        >
+                          {a.isVisible ? "Hide" : "Show"}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </section>
 
           {notifData.failedRecords.length > 0 && (
             <section>
               <h3>Failed Notification Records ({notifData.failedRecords.length})</h3>
-              <table className="admin-restaurant-table">
-                <thead><tr><th>Type</th><th>Title</th><th>Reason</th><th>Date</th></tr></thead>
-                <tbody>
-                  {notifData.failedRecords.map((f: any) => (
-                    <tr key={f.id}><td>{f.type}</td><td>{f.title}</td><td>{f.failureReason}</td><td>{new Date(f.createdAt).toLocaleString()}</td></tr>
-                  ))}
-                </tbody>
-              </table>
+              <div className="restaurant-table-wrap">
+                <table className="admin-restaurant-table">
+                  <thead><tr><th>Type</th><th>Title</th><th>Reason</th><th>Date</th></tr></thead>
+                  <tbody>
+                    {notifData.failedRecords.map((f: any) => (
+                      <tr key={f.id}><td data-label="Type">{f.type}</td><td data-label="Title">{f.title}</td><td data-label="Reason">{f.failureReason}</td><td data-label="Date">{new Date(f.createdAt).toLocaleString()}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </section>
           )}
         </div>

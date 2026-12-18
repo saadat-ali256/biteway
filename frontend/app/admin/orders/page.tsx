@@ -240,19 +240,19 @@ export default function AdminOrdersPage() {
               {details.offerSnapshots.length > 0 && <section className="admin-order-section"><h3>Applied offers</h3>{details.offerSnapshots.map((offer) => <p key={offer.offerId}>{offer.offerTitle} · −{formatMoney(offer.discountCents)} · {formatPercentOff(offer.discountCents, offer.items.reduce((sum, item) => sum + item.originalLineTotalCents, 0) || details.subtotal)}</p>)}</section>}
               <section className="admin-order-section">
                 <h3>Price breakdown</h3>
-                {summarizeConfiguredDiscounts(details.items.map((item) => item.discountPercent)) && <p style={{ display: "flex", justifyContent: "space-between", gap: 12 }}><span>Configured item offers</span><strong>{summarizeConfiguredDiscounts(details.items.map((item) => item.discountPercent))}</strong></p>}
-                <p style={{ display: "flex", justifyContent: "space-between", gap: 12 }}><span>Subtotal</span><strong>{formatMoney(details.subtotal)}</strong></p>
-                <p style={{ display: "flex", justifyContent: "space-between", gap: 12 }}><span>Delivery fee</span><strong>{(details.deliveryFee ?? 0) > 0 ? formatMoney(details.deliveryFee ?? 0) : "Free"}</strong></p>
-                {(details.platformFeeCents ?? 0) > 0 && <p style={{ display: "flex", justifyContent: "space-between", gap: 12 }}><span>Platform fee</span><strong>{formatMoney(details.platformFeeCents ?? 0)}</strong></p>}
-                {(details.taxCents ?? 0) > 0 && <p style={{ display: "flex", justifyContent: "space-between", gap: 12 }}><span>Tax</span><strong>{formatMoney(details.taxCents ?? 0)}</strong></p>}
+                {summarizeConfiguredDiscounts(details.items.map((item) => item.discountPercent)) && <p style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: "4px 12px" }}><span>Configured item offers</span><strong>{summarizeConfiguredDiscounts(details.items.map((item) => item.discountPercent))}</strong></p>}
+                <p style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: "4px 12px" }}><span>Subtotal</span><strong>{formatMoney(details.subtotal)}</strong></p>
+                <p style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: "4px 12px" }}><span>Delivery fee</span><strong>{(details.deliveryFee ?? 0) > 0 ? formatMoney(details.deliveryFee ?? 0) : "Free"}</strong></p>
+                {(details.platformFeeCents ?? 0) > 0 && <p style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: "4px 12px" }}><span>Platform fee</span><strong>{formatMoney(details.platformFeeCents ?? 0)}</strong></p>}
+                {(details.taxCents ?? 0) > 0 && <p style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: "4px 12px" }}><span>Tax</span><strong>{formatMoney(details.taxCents ?? 0)}</strong></p>}
                 {details.offerSnapshots.map((offer) => (
-                  <p key={`bd-${offer.offerId}`} style={{ display: "flex", justifyContent: "space-between", gap: 12, color: "#0f766e" }}>
+                  <p key={`bd-${offer.offerId}`} style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: "4px 12px", color: "#0f766e" }}>
                     <span>Offer ({offer.offerTitle})</span>
                       <strong>−{formatMoney(offer.discountCents)} · {formatPercentOff(offer.discountCents, offer.items.reduce((sum, item) => sum + item.originalLineTotalCents, 0) || details.subtotal)}</strong>
                   </p>
                 ))}
                 {(details.discountCents > 0 || details.couponCode) && (
-                  <p style={{ display: "flex", justifyContent: "space-between", gap: 12, color: "#0f766e" }}>
+                  <p style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: "4px 12px", color: "#0f766e" }}>
                     <span>Coupon / Discount{details.couponCode ? ` (${details.couponCode})` : ""}</span>
                       <strong>−{formatMoney(details.discountCents)} · {formatPercentOff(
                         details.discountCents,
@@ -261,7 +261,7 @@ export default function AdminOrdersPage() {
                       )}</strong>
                   </p>
                 )}
-                <p style={{ display: "flex", justifyContent: "space-between", gap: 12, borderTop: "1px solid #e2e8f0", paddingTop: 6, marginTop: 6 }}>
+                <p style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: "4px 12px", borderTop: "1px solid #e2e8f0", paddingTop: 6, marginTop: 6 }}>
                   <strong>Total</strong>
                   <strong>{formatMoney(details.total)}</strong>
                 </p>

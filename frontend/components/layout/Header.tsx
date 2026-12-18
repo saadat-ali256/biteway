@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { BrandLogo } from "@/components/layout/BrandLogo";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { CUSTOMER_CART_UPDATED_EVENT, getCart } from "@/services/cartService";
 import { getPublicAnnouncement, type PlatformAnnouncement } from "@/services/marketplaceService";
+import { useMobileDrawerEffect } from "@/utils/useMobileDrawerEffect";
 import type { CustomerCart } from "@/types/api";
 
 type NavigationIconName = "home" | "search" | "menu" | "restaurant" | "deals" | "community" | "track" | "chat" | "account" | "cart";
@@ -55,7 +56,7 @@ export function Header({ showSearch = true }: { showSearch?: boolean }) {
       : user?.role === "RESTAURANT_OWNER" || user?.role === "RESTAURANT"
         ? "Owner Dashboard"
         : "Dashboard";
-  const closeMenu = () => setMenuOpen(false);
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
   const customerNavigation = [
     { label: "Home", href: "/", icon: "home" as const, active: pathname === "/" },
     { label: "Menu", href: "/menu", icon: "menu" as const, active: pathname === "/menu" || pathname.startsWith("/restaurants/") },
@@ -65,29 +66,7 @@ export function Header({ showSearch = true }: { showSearch?: boolean }) {
     { label: "Track Order", href: "/orders", icon: "track" as const, active: pathname.startsWith("/orders") }
   ];
 
-  useEffect(() => {
-    if (!menuOpen) return;
-
-    document.body.classList.add("mobile-menu-open");
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closeMenu();
-    };
-    window.addEventListener("keydown", closeOnEscape);
-
-    return () => {
-      document.body.classList.remove("mobile-menu-open");
-      window.removeEventListener("keydown", closeOnEscape);
-    };
-  }, [menuOpen]);
-
-  useEffect(() => {
-    const desktopViewport = window.matchMedia("(min-width: 781px)");
-    const closeOnDesktop = (event: MediaQueryListEvent) => {
-      if (event.matches) closeMenu();
-    };
-    desktopViewport.addEventListener("change", closeOnDesktop);
-    return () => desktopViewport.removeEventListener("change", closeOnDesktop);
-  }, []);
+  useMobileDrawerEffect(menuOpen, closeMenu, 921);
 
   useEffect(() => {
     if (!isHomePage) {
@@ -160,6 +139,8 @@ export function Header({ showSearch = true }: { showSearch?: boolean }) {
     : null;
   const mobileNavigation = [
     ...customerNavigation.map((item) => ({ ...item, href: item.href })),
+    { label: "Cart", href: "/cart", icon: "cart" as const, active: pathname === "/cart" || pathname.startsWith("/checkout") },
+    { label: "Search", href: "/search", icon: "search" as const, active: pathname === "/search" },
     ...(!loading && user
       ? [{ label: accountLabel, href: accountHref, icon: "account" as const, active: pathname === accountHref }]
       : [{ label: "Login", href: "/login", icon: "account" as const, active: pathname === "/login" }])

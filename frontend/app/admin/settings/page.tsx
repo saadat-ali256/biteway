@@ -258,13 +258,13 @@ export default function AdminSettingsPage() {
                     <tbody>
                       {infra.recentRequests.map((reqLog) => (
                         <tr key={reqLog.id}>
-                          <td><strong>{reqLog.feature}</strong></td>
-                          <td>{reqLog.model}</td>
-                          <td>{reqLog.status}{reqLog.cached ? " (cached)" : ""}</td>
-                          <td>{reqLog.latencyMs} ms</td>
-                          <td>{reqLog.promptTokens} / {reqLog.outputTokens}</td>
-                          <td>{reqLog.errorCode || "—"}</td>
-                          <td>{new Date(reqLog.createdAt).toLocaleString()}</td>
+                          <td data-label="Feature"><strong>{reqLog.feature}</strong></td>
+                          <td data-label="Model">{reqLog.model}</td>
+                          <td data-label="Status">{reqLog.status}{reqLog.cached ? " (cached)" : ""}</td>
+                          <td data-label="Latency">{reqLog.latencyMs} ms</td>
+                          <td data-label="Tokens">{reqLog.promptTokens} / {reqLog.outputTokens}</td>
+                          <td data-label="Error">{reqLog.errorCode || "—"}</td>
+                          <td data-label="Timestamp">{new Date(reqLog.createdAt).toLocaleString()}</td>
                         </tr>
                       ))}
                     </tbody>

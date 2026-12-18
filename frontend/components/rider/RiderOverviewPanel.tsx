@@ -514,7 +514,7 @@ export function RiderOverviewPanel({
               <div
                 className="rider-ov-chart-tooltip"
                 style={{
-                  left: `${((focusPoint.x / chartW) * 100).toFixed(1)}%`
+                  left: `${Math.min(86, Math.max(14, (focusPoint.x / chartW) * 100)).toFixed(1)}%`
                 }}
               >
                 {formatUsdCents(focusPoint.bucket.earningsCents)}
@@ -539,6 +539,7 @@ export function RiderOverviewPanel({
                   stroke="#0d9488"
                   strokeWidth="2.5"
                   style={{ cursor: "pointer" }}
+                  onClick={() => setHoveredEarnIdx(idx)}
                   onMouseEnter={() => setHoveredEarnIdx(idx)}
                   onMouseLeave={() => setHoveredEarnIdx(null)}
                 />

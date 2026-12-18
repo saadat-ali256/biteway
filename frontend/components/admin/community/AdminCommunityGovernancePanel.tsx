@@ -126,11 +126,11 @@ export function AdminCommunityGovernancePanel() {
                 ) : (
                   auditLogs.map((l) => (
                     <tr key={l.id}>
-                      <td><strong>{l.adminName}</strong><small>{l.adminEmail}</small></td>
-                      <td><strong>{l.action}</strong><small>{l.targetType} · {l.targetId}</small></td>
-                      <td><small>{l.reason || "—"}</small></td>
-                      <td><span className={`restaurant-status-badge ${l.status === "SUCCESS" ? "active" : "rejected"}`}>{l.status}</span></td>
-                      <td><small>{new Date(l.createdAt).toLocaleString()}</small></td>
+                      <td data-label="Admin"><strong>{l.adminName}</strong><small>{l.adminEmail}</small></td>
+                      <td data-label="Action & Target"><strong>{l.action}</strong><small>{l.targetType} · {l.targetId}</small></td>
+                      <td data-label="Reason"><small>{l.reason || "—"}</small></td>
+                      <td data-label="Status"><span className={`restaurant-status-badge ${l.status === "SUCCESS" ? "active" : "rejected"}`}>{l.status}</span></td>
+                      <td data-label="Timestamp"><small>{new Date(l.createdAt).toLocaleString()}</small></td>
                     </tr>
                   ))
                 )}
@@ -149,10 +149,10 @@ export function AdminCommunityGovernancePanel() {
                 <tr><td colSpan={4} style={{ textAlign: "center" }}>Loading…</td></tr>
               ) : modHistory.map((m) => (
                 <tr key={m.id}>
-                  <td><strong>{m.action}</strong></td>
-                  <td>{m.targetType} · {m.targetId}</td>
-                  <td>{m.reason}</td>
-                  <td>{new Date(m.createdAt).toLocaleString()}</td>
+                  <td data-label="Action"><strong>{m.action}</strong></td>
+                  <td data-label="Target">{m.targetType} · {m.targetId}</td>
+                  <td data-label="Reason">{m.reason}</td>
+                  <td data-label="Date">{new Date(m.createdAt).toLocaleString()}</td>
                 </tr>
               ))}
             </tbody>
@@ -165,63 +165,69 @@ export function AdminCommunityGovernancePanel() {
           <section>
             <h3>Soft-Deleted Profiles ({recovery.deletedProfiles.length})</h3>
             {recovery.deletedProfiles.length === 0 ? <p style={{ fontSize: 12, color: "var(--bw-muted)" }}>None</p> : (
-              <table className="admin-restaurant-table">
-                <thead><tr><th>Profile</th><th>Role</th><th>Actions</th></tr></thead>
-                <tbody>
-                  {recovery.deletedProfiles.map((p: any) => (
-                    <tr key={p.id}>
-                      <td><strong>{p.displayName}</strong><small>@{p.username}</small></td>
-                      <td>{p.roleBadge}</td>
-                      <td>
-                        <div className="restaurant-row-actions">
-                          <button type="button" className="restaurant-action-approve" onClick={() => void restoreProfile(p.id)}>Restore</button>
-                          <button type="button" className="restaurant-action-reject" onClick={() => void permanentDeleteProfile(p.id)}>Permanent Delete</button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <div className="restaurant-table-wrap">
+                <table className="admin-restaurant-table">
+                  <thead><tr><th>Profile</th><th>Role</th><th>Actions</th></tr></thead>
+                  <tbody>
+                    {recovery.deletedProfiles.map((p: any) => (
+                      <tr key={p.id}>
+                        <td data-label="Profile"><strong>{p.displayName}</strong><small>@{p.username}</small></td>
+                        <td data-label="Role">{p.roleBadge}</td>
+                        <td data-label="Actions">
+                          <div className="restaurant-row-actions">
+                            <button type="button" className="restaurant-action-approve" onClick={() => void restoreProfile(p.id)}>Restore</button>
+                            <button type="button" className="restaurant-action-reject" onClick={() => void permanentDeleteProfile(p.id)}>Permanent Delete</button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </section>
 
           <section>
             <h3>Soft-Deleted Posts ({recovery.deletedPosts.length})</h3>
             {recovery.deletedPosts.length === 0 ? <p style={{ fontSize: 12, color: "var(--bw-muted)" }}>None</p> : (
-              <table className="admin-restaurant-table">
-                <thead><tr><th>Author</th><th>Caption</th><th>Actions</th></tr></thead>
-                <tbody>
-                  {recovery.deletedPosts.map((p: any) => (
-                    <tr key={p.id}>
-                      <td>@{p.author.username}</td>
-                      <td>{p.caption || `${p.images.length} photo(s)`}</td>
-                      <td>
-                        <div className="restaurant-row-actions">
-                          <button type="button" className="restaurant-action-approve" onClick={() => void restorePost(p.id)}>Restore</button>
-                          <button type="button" className="restaurant-action-reject" onClick={() => void permanentDeletePost(p.id)}>Permanent Delete</button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <div className="restaurant-table-wrap">
+                <table className="admin-restaurant-table">
+                  <thead><tr><th>Author</th><th>Caption</th><th>Actions</th></tr></thead>
+                  <tbody>
+                    {recovery.deletedPosts.map((p: any) => (
+                      <tr key={p.id}>
+                        <td data-label="Author">@{p.author.username}</td>
+                        <td data-label="Caption">{p.caption || `${p.images.length} photo(s)`}</td>
+                        <td data-label="Actions">
+                          <div className="restaurant-row-actions">
+                            <button type="button" className="restaurant-action-approve" onClick={() => void restorePost(p.id)}>Restore</button>
+                            <button type="button" className="restaurant-action-reject" onClick={() => void permanentDeletePost(p.id)}>Permanent Delete</button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </section>
 
           <section>
             <h3>Soft-Deleted Comments ({recovery.deletedComments.length})</h3>
             {recovery.deletedComments.length === 0 ? <p style={{ fontSize: 12, color: "var(--bw-muted)" }}>None</p> : (
-              <table className="admin-restaurant-table">
-                <thead><tr><th>Comment</th><th>Action</th></tr></thead>
-                <tbody>
-                  {recovery.deletedComments.map((c: any) => (
-                    <tr key={c.id}>
-                      <td>{c.content}</td>
-                      <td><button type="button" className="restaurant-action-approve" onClick={() => void restoreComment(c.id)}>Restore</button></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <div className="restaurant-table-wrap">
+                <table className="admin-restaurant-table">
+                  <thead><tr><th>Comment</th><th>Action</th></tr></thead>
+                  <tbody>
+                    {recovery.deletedComments.map((c: any) => (
+                      <tr key={c.id}>
+                        <td data-label="Comment">{c.content}</td>
+                        <td data-label="Action"><button type="button" className="restaurant-action-approve" onClick={() => void restoreComment(c.id)}>Restore</button></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </section>
         </div>
