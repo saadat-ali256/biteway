@@ -55,7 +55,6 @@ export default function OrderDetailsPage() {
   useEffect(() => {
     if (sessionLoading) return;
     if (!user) { router.replace("/login"); return; }
-    if (user.role !== "CUSTOMER") { router.replace("/account"); return; }
     const controller = new AbortController();
     setLoading(true);
     setError("");

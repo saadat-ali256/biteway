@@ -39,8 +39,8 @@ const deliverySchema = new Schema({
     ref: "User",
     required: true,
     validate: {
-      validator: async (id: Schema.Types.ObjectId) => Boolean(await User.exists({ _id: id, role: "CUSTOMER" })),
-      message: "Delivery must reference an existing customer account."
+      validator: async (id: Schema.Types.ObjectId) => Boolean(await User.exists({ _id: id })),
+      message: "Delivery must reference an existing user account."
     }
   },
   assignedRiderId: {
