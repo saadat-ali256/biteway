@@ -1,4 +1,3 @@
-import nodemailer from "nodemailer";
 import { AuthError } from "../utils/authErrors";
 import { logger } from "../utils/logger";
 import { captureDevelopmentEmail, isDevelopmentEmailMailboxEnabled } from "./developmentEmailMailbox";
@@ -10,50 +9,48 @@ interface OtpEmailOptions {
   purpose: "verification" | "password-reset";
 }
 
-function getSmtpConfig() {
-  const host = process.env.SMTP_HOST?.trim();
-  const from = process.env.SMTP_FROM?.trim();
-  const port = Number(process.env.SMTP_PORT ?? 0);
-  if (!host || !from || !Number.isInteger(port) || port < 1 || port > 65535) {
+type ResendFetch = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
+
+let resendFetchOverride: ResendFetch | null = null;
+
+export function setResendFetchOverride(fetchImpl: ResendFetch | null): void {
+  resendFetchOverride = fetchImpl;
+}
+
+const RESEND_API_URL = "https://api.resend.com/emails";
+const RESEND_TIMEOUT_MS = 15_000;
+const RESEND_FROM = "BiteWay <no-reply@globaljob11.com>";
+
+function getResendApiKey(): string {
+  const apiKey = process.env.RESEND_API_KEY?.trim() ?? "";
+  if (!apiKey) {
     throw new AuthError(503, "EMAIL_DELIVERY_UNAVAILABLE", "Email delivery is not configured. Contact the administrator.");
   }
-  const user = process.env.SMTP_USER?.trim();
-  const password = process.env.SMTP_PASSWORD;
-  if ((user && !password) || (!user && password)) {
+  if (!/^re_[A-Za-z0-9_-]+$/.test(apiKey)) {
     throw new AuthError(503, "EMAIL_DELIVERY_UNAVAILABLE", "Email delivery is not configured. Contact the administrator.");
   }
-  const secureValue = process.env.SMTP_SECURE?.trim().toLowerCase();
-  if (secureValue !== "true" && secureValue !== "false") {
-    throw new AuthError(503, "EMAIL_DELIVERY_UNAVAILABLE", "Email delivery is not configured. Contact the administrator.");
-  }
-  const secure = secureValue === "true";
-  const supportsStartTls = !secure && port === 587;
-  if (process.env.NODE_ENV === "production" && !secure && !supportsStartTls) {
-    throw new AuthError(503, "EMAIL_DELIVERY_UNAVAILABLE", "Email delivery is not configured. Contact the administrator.");
-  }
-  return {
-    host,
-    port,
-    secure,
-    requireTls: supportsStartTls,
-    from,
-    ...(user && password ? { auth: { user, pass: password } } : {})
-  };
+  return apiKey;
 }
 
 export function assertEmailDeliveryConfigured(): void {
   if (isDevelopmentEmailMailboxEnabled()) return;
-  getSmtpConfig();
+  getResendApiKey();
 }
 
 function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (character) => ({
     "&": "&amp;",
     "<": "&lt;",
-    ">": "&gt;",
     "\"": "&quot;",
     "'": "&#39;"
   })[character]!);
+}
+
+function isTimeoutError(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  return error.name === "AbortError" ||
+    error.name === "TimeoutError" ||
+    error.name === "DOMException";
 }
 
 export async function sendOtpEmail(options: OtpEmailOptions): Promise<void> {
@@ -61,58 +58,66 @@ export async function sendOtpEmail(options: OtpEmailOptions): Promise<void> {
   const subject = isVerification ? "Verify your BiteWay email" : "Reset your BiteWay password";
   const safeName = escapeHtml(options.name);
   const text = `Hello ${options.name}, your ${isVerification ? "verification" : "password reset"} code is ${options.code}. It expires in 10 minutes.`;
+
   if (isDevelopmentEmailMailboxEnabled()) {
     captureDevelopmentEmail({ recipient: options.email, subject, text });
     return;
   }
 
-  const config = getSmtpConfig();
-  const transporter = nodemailer.createTransport({
-    host: config.host,
-    port: config.port,
-    secure: config.secure,
-    connectionTimeout: 15_000,
-    greetingTimeout: 15_000,
-    socketTimeout: 15_000,
-    ...(config.requireTls ? { requireTLS: true, tls: { rejectUnauthorized: true } } : {}),
-    ...(config.auth ? { auth: config.auth } : {})
-  });
-  let info: { accepted?: unknown[]; rejected?: unknown[]; messageId?: unknown; response?: unknown } | undefined;
+  if (process.env.NODE_ENV !== "production" && !resendFetchOverride) {
+    throw new AuthError(503, "EMAIL_DELIVERY_UNAVAILABLE", "Email delivery is disabled outside production unless the development mailbox is enabled.");
+  }
+
+  const apiKey = getResendApiKey();
+  const timeoutSignal = AbortSignal.timeout(RESEND_TIMEOUT_MS);
+  const html = `<p>Hello ${safeName},</p><p>Your ${isVerification ? "email verification" : "password reset"} code is:</p><p style="font-size:28px;font-weight:bold;letter-spacing:6px">${options.code}</p><p>This code expires in 10 minutes. If you did not request it, you can ignore this message.</p>`;
+
   try {
-    info = (await transporter.sendMail({
-      from: config.from,
-      to: options.email,
-      subject,
-      text,
-      html: `<p>Hello ${safeName},</p><p>Your ${isVerification ? "email verification" : "password reset"} code is:</p><p style="font-size:28px;font-weight:bold;letter-spacing:6px">${options.code}</p><p>This code expires in 10 minutes. If you did not request it, you can ignore this message.</p>`
-    })) as typeof info;
+    const fetchImpl = resendFetchOverride ?? fetch;
+    const response = await fetchImpl(RESEND_API_URL, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        from: RESEND_FROM,
+        to: [options.email],
+        subject,
+        text,
+        html
+      }),
+      signal: timeoutSignal
+    });
+
+    if (!response.ok) {
+      let providerCode: string | null = null;
+      try {
+        const payload = await response.json() as { name?: unknown; code?: unknown };
+        const candidate = typeof payload.name === "string" ? payload.name : typeof payload.code === "string" ? payload.code : null;
+        providerCode = candidate && /^[A-Za-z0-9_.-]{1,64}$/.test(candidate) ? candidate : null;
+      } catch {
+        providerCode = null;
+      }
+      logger.error("email_delivery.resend_failed", {
+        purpose: options.purpose,
+        httpStatus: response.status,
+        providerCode
+      });
+      throw new AuthError(503, "EMAIL_DELIVERY_UNAVAILABLE", "Unable to deliver the email. Please try again later.");
+    }
+
+    logger.info("email_delivery.accepted", {
+      purpose: options.purpose,
+      provider: "resend"
+    });
   } catch (error) {
-    const smtpError = error as { code?: unknown; responseCode?: unknown; command?: unknown };
-    logger.error("email_delivery.smtp_failed", {
+    if (error instanceof AuthError) throw error;
+    logger.error("email_delivery.resend_failed", {
       purpose: options.purpose,
-      errorCode: typeof smtpError?.code === "string" ? smtpError.code : null,
-      responseCode: typeof smtpError?.responseCode === "number" ? smtpError.responseCode : null,
-      command: typeof smtpError?.command === "string" ? smtpError.command : null
+      httpStatus: null,
+      providerCode: isTimeoutError(error) ? "TIMEOUT" : "REQUEST_FAILED"
     });
     throw new AuthError(503, "EMAIL_DELIVERY_UNAVAILABLE", "Unable to deliver the email. Please try again later.");
   }
-
-  const acceptedCount = Array.isArray(info?.accepted) ? info.accepted.length : 0;
-  const rejectedCount = Array.isArray(info?.rejected) ? info.rejected.length : 0;
-  if (acceptedCount === 0 || rejectedCount > 0) {
-    logger.error("email_delivery.recipient_rejected", {
-      purpose: options.purpose,
-      messageId: typeof info?.messageId === "string" ? info.messageId : null,
-      acceptedCount,
-      rejectedCount,
-      response: typeof info?.response === "string" ? info.response : null
-    });
-    throw new AuthError(503, "EMAIL_DELIVERY_UNAVAILABLE", "Unable to deliver the email. Please try again later.");
-  }
-
-  logger.info("email_delivery.accepted", {
-    purpose: options.purpose,
-    messageId: typeof info?.messageId === "string" ? info.messageId : null,
-    acceptedCount
-  });
 }

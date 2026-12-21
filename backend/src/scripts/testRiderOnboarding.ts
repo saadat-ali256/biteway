@@ -1,6 +1,5 @@
 import dotenv from "dotenv";
 import mongoose from "mongoose";
-import net from "node:net";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import { randomBytes } from "node:crypto";
@@ -12,6 +11,7 @@ import { User } from "../models/User";
 import { RiderProfile } from "../models/RiderProfile";
 import { ACCESS_COOKIE, CSRF_COOKIE } from "../utils/authCookies";
 import { createAccessToken } from "../utils/authTokens";
+import { setResendFetchOverride } from "../services/emailService";
 
 dotenv.config();
 
@@ -26,45 +26,10 @@ async function run(): Promise<void> {
   const host = new URL(uri).hostname.toLowerCase();
   if (!["localhost", "127.0.0.1", "::1", "[::1]"].includes(host)) throw new Error("Local MongoDB required.");
 
-  process.env.JWT_SECRET = randomBytes(48).toString("base64url");
-  process.env.OTP_HASH_SECRET = randomBytes(48).toString("base64url");
-  let smtpServer: net.Server | undefined;
-  let smtpPort = 0;
-  const captured: string[] = [];
-  smtpServer = net.createServer((socket) => {
-    let body = "";
-    let inData = false;
-    socket.write("220 localhost ESMTP test\r\n");
-    socket.setEncoding("utf8");
-    socket.on("data", (chunk) => {
-      if (inData) {
-        body += chunk;
-        if (body.includes("\r\n.\r\n")) {
-          captured.push(body.split("\r\n.\r\n")[0]);
-          body = "";
-          inData = false;
-          socket.write("250 captured\r\n");
-        }
-      } else {
-        for (const line of chunk.toString().split(/\r?\n/)) {
-          if (/^EHLO|^HELO/i.test(line)) socket.write("250-localhost\r\n250 AUTH LOGIN\r\n");
-          else if (/^MAIL FROM|^RCPT TO/i.test(line)) socket.write("250 ok\r\n");
-          else if (/^DATA/i.test(line)) { inData = true; body = ""; socket.write("354 end data\r\n"); }
-          else if (/^QUIT/i.test(line)) socket.end("221 bye\r\n");
-        }
-      }
-    });
-  });
-  await new Promise<void>((resolve, reject) => {
-    smtpServer!.once("error", reject);
-    smtpServer!.listen(0, "127.0.0.1", () => { smtpPort = (smtpServer!.address() as AddressInfo).port; resolve(); });
-  });
-  process.env.SMTP_HOST = "127.0.0.1";
-  process.env.SMTP_PORT = String(smtpPort);
-  process.env.SMTP_SECURE = "false";
-  process.env.SMTP_FROM = "test@biteway.local";
-  delete process.env.SMTP_USER;
-  delete process.env.SMTP_PASSWORD;
+  const previousJwtSecret = process.env.JWT_SECRET;
+  const previousOtpHashSecret = process.env.OTP_HASH_SECRET;
+  const previousResendApiKey = process.env.RESEND_API_KEY;
+  const previousMailboxFlag = process.env.BITEWAY_DEV_EMAIL_MAILBOX;
 
   const dbName = `food_delivery_rider_onboarding_test_${process.pid}_${randomBytes(6).toString("hex")}`;
   const previousStorageRoot = process.env.PRIVATE_DOCUMENT_STORAGE_ROOT;
@@ -72,6 +37,19 @@ async function run(): Promise<void> {
   process.env.PRIVATE_DOCUMENT_STORAGE_ROOT = storageRoot;
   let server: Server | undefined;
   try {
+    process.env.JWT_SECRET = randomBytes(48).toString("base64url");
+    process.env.OTP_HASH_SECRET = randomBytes(48).toString("base64url");
+    process.env.RESEND_API_KEY = "re_test_mock_key";
+    process.env.BITEWAY_DEV_EMAIL_MAILBOX = "false";
+    const captured: string[] = [];
+    setResendFetchOverride(async (_input, init) => {
+      const body = JSON.parse(String(init?.body)) as { to?: string[]; text?: string };
+      captured.push(`${body.to?.join(",") ?? ""}\n${body.text ?? ""}`);
+      return new Response(JSON.stringify({ id: "mock-email-id" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" }
+      });
+    });
     await mongoose.connect(process.env.MONGODB_URI!, { dbName });
     const suffix = randomBytes(5).toString("hex");
     const admin = await User.create({ name: "Rider Onboarding Admin", email: `rider-onboarding-admin-${suffix}@example.test`, role: "SUPER_ADMIN", status: "ACTIVE", emailVerified: true, tokenVersion: 0 });
@@ -379,7 +357,15 @@ async function run(): Promise<void> {
 
     console.log("Rider onboarding integration checks passed: registration, OTP, document privacy, pending restrictions, approval, suspension/reactivation, and admin access.");
   } finally {
-    if (smtpServer?.listening) await new Promise<void>((resolve) => smtpServer!.close(() => resolve()));
+    setResendFetchOverride(null);
+    if (previousJwtSecret === undefined) delete process.env.JWT_SECRET;
+    else process.env.JWT_SECRET = previousJwtSecret;
+    if (previousOtpHashSecret === undefined) delete process.env.OTP_HASH_SECRET;
+    else process.env.OTP_HASH_SECRET = previousOtpHashSecret;
+    if (previousResendApiKey === undefined) delete process.env.RESEND_API_KEY;
+    else process.env.RESEND_API_KEY = previousResendApiKey;
+    if (previousMailboxFlag === undefined) delete process.env.BITEWAY_DEV_EMAIL_MAILBOX;
+    else process.env.BITEWAY_DEV_EMAIL_MAILBOX = previousMailboxFlag;
     if (server?.listening) await new Promise<void>((resolve, reject) => server!.close((error) => error ? reject(error) : resolve()));
     if (mongoose.connection.readyState !== 0) {
       try { await mongoose.connection.dropDatabase(); } finally { await mongoose.disconnect(); }

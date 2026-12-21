@@ -1,6 +1,5 @@
 import dotenv from "dotenv";
 import mongoose from "mongoose";
-import net from "node:net";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import { randomBytes } from "node:crypto";
@@ -12,6 +11,7 @@ import { User } from "../models/User";
 import { Restaurant } from "../models/Restaurant";
 import { ACCESS_COOKIE, CSRF_COOKIE } from "../utils/authCookies";
 import { createAccessToken } from "../utils/authTokens";
+import { setResendFetchOverride } from "../services/emailService";
 
 dotenv.config();
 
@@ -26,54 +26,10 @@ async function run(): Promise<void> {
   const host = new URL(uri).hostname.toLowerCase();
   if (!["localhost", "127.0.0.1", "::1", "[::1]"].includes(host)) throw new Error("Local MongoDB required.");
 
-  process.env.JWT_SECRET = randomBytes(48).toString("base64url");
-  process.env.OTP_HASH_SECRET = randomBytes(48).toString("base64url");
-  let smtpServer: net.Server | undefined;
-  let smtpPort = 0;
-  let capturedEmails: string[] = [];
-
-  smtpServer = net.createServer((socket) => {
-    let body = "";
-    let inData = false;
-    socket.write("220 localhost ESMTP test\r\n");
-    socket.setEncoding("utf8");
-    socket.on("data", (chunk) => {
-      if (inData) {
-        body += chunk;
-        if (body.includes("\r\n.\r\n")) {
-          const raw = body.split("\r\n.\r\n")[0];
-          capturedEmails.push(raw);
-          body = "";
-          inData = false;
-          socket.write("250 2.0.0 captured\r\n");
-        }
-      } else {
-        const lines = chunk.toString().split(/\r?\n/);
-        for (const line of lines) {
-          if (/^EHLO|^HELO/i.test(line)) socket.write("250-localhost\r\n250 AUTH LOGIN\r\n");
-          else if (/^MAIL FROM|^RCPT TO/i.test(line)) socket.write("250 2.1.0 ok\r\n");
-          else if (/^DATA/i.test(line)) {
-            inData = true;
-            body = "";
-            socket.write("354 End data with <CR><LF>.<CR><LF>\r\n");
-          } else if (/^QUIT/i.test(line)) socket.end("221 2.0.0 bye\r\n");
-        }
-      }
-    });
-  });
-  await new Promise<void>((resolve, reject) => {
-    smtpServer!.once("error", reject);
-    smtpServer!.listen(0, "127.0.0.1", () => {
-      smtpPort = (smtpServer!.address() as AddressInfo).port;
-      resolve();
-    });
-  });
-  process.env.SMTP_HOST = "127.0.0.1";
-  process.env.SMTP_PORT = String(smtpPort);
-  process.env.SMTP_SECURE = "false";
-  process.env.SMTP_FROM = "test@biteway.local";
-  delete process.env.SMTP_USER;
-  delete process.env.SMTP_PASSWORD;
+  const previousJwtSecret = process.env.JWT_SECRET;
+  const previousOtpHashSecret = process.env.OTP_HASH_SECRET;
+  const previousResendApiKey = process.env.RESEND_API_KEY;
+  const previousMailboxFlag = process.env.BITEWAY_DEV_EMAIL_MAILBOX;
 
   const dbName = `food_delivery_owner_test_${process.pid}_${randomBytes(6).toString("hex")}`;
   const previousStorageRoot = process.env.PRIVATE_DOCUMENT_STORAGE_ROOT;
@@ -82,6 +38,19 @@ async function run(): Promise<void> {
   let server: Server | undefined;
 
   try {
+    process.env.JWT_SECRET = randomBytes(48).toString("base64url");
+    process.env.OTP_HASH_SECRET = randomBytes(48).toString("base64url");
+    process.env.RESEND_API_KEY = "re_test_mock_key";
+    process.env.BITEWAY_DEV_EMAIL_MAILBOX = "false";
+    const capturedEmails: string[] = [];
+    setResendFetchOverride(async (_input, init) => {
+      const body = JSON.parse(String(init?.body)) as { to?: string[]; text?: string };
+      capturedEmails.push(`${body.to?.join(",") ?? ""}\n${body.text ?? ""}`);
+      return new Response(JSON.stringify({ id: "mock-email-id" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" }
+      });
+    });
     await mongoose.connect(uri, { dbName });
     const suffix = randomBytes(5).toString("hex");
     const admin = await User.create({
@@ -162,7 +131,7 @@ async function run(): Promise<void> {
 
     await new Promise((resolve) => setTimeout(resolve, 500));
     const email = capturedEmails.find((text) => text.includes(ownerEmail));
-    assert(Boolean(email), "OTP email was not captured through the local SMTP server.");
+    assert(Boolean(email), "OTP email was not captured through the mocked Resend request.");
     const otpMatch = email!.match(/code is\s*([0-9]{6})/i) ?? email!.match(/>([0-9]{6})</);
     assert(Boolean(otpMatch), "Captured email did not contain a 6-digit OTP.");
     let otp = otpMatch![1];
@@ -411,9 +380,17 @@ async function run(): Promise<void> {
     const resubmittedRestaurant = await Restaurant.findById(secondRestaurant!._id).lean();
     assert(resubmittedOwner?.status === "PENDING" && resubmittedRestaurant?.status === "PENDING", "Rejected application did not enter pending resubmission.");
 
-    console.log("Restaurant owner onboarding integration checks passed: registration, duplicate/validation protection, local SMTP OTP, verification, application, pending dashboard, approval activation, rejection, private documents, and owner restrictions.");
+    console.log("Restaurant owner onboarding integration checks passed: registration, duplicate/validation protection, mocked Resend OTP, verification, application, pending dashboard, approval activation, rejection, private documents, and owner restrictions.");
   } finally {
-    if (smtpServer?.listening) await new Promise<void>((resolve) => smtpServer!.close(() => resolve()));
+    setResendFetchOverride(null);
+    if (previousJwtSecret === undefined) delete process.env.JWT_SECRET;
+    else process.env.JWT_SECRET = previousJwtSecret;
+    if (previousOtpHashSecret === undefined) delete process.env.OTP_HASH_SECRET;
+    else process.env.OTP_HASH_SECRET = previousOtpHashSecret;
+    if (previousResendApiKey === undefined) delete process.env.RESEND_API_KEY;
+    else process.env.RESEND_API_KEY = previousResendApiKey;
+    if (previousMailboxFlag === undefined) delete process.env.BITEWAY_DEV_EMAIL_MAILBOX;
+    else process.env.BITEWAY_DEV_EMAIL_MAILBOX = previousMailboxFlag;
     if (server?.listening) await new Promise<void>((resolve, reject) => server!.close((error) => error ? reject(error) : resolve()));
     if (mongoose.connection.readyState !== 0) {
       try { await mongoose.connection.dropDatabase(); } finally { await mongoose.disconnect(); }

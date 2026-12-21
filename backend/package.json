@@ -43,6 +43,7 @@
     "test:server-lifecycle": "tsx src/scripts/testServerLifecycle.ts",
     "test:operational-foundation": "tsx src/scripts/testOperationalFoundation.ts",
     "test:startup-config": "tsx src/scripts/testStartupConfig.ts",
+    "test:otp-email": "tsx src/scripts/testOtpEmailDelivery.ts",
     "test:private-document-storage": "tsx src/scripts/testPrivateDocumentStorage.ts",
     "test:homepage-settings": "tsx src/scripts/testHomepageSettings.ts",
     "test:dev-mailbox": "tsx src/scripts/testDevelopmentEmailMailbox.ts",
@@ -84,7 +85,6 @@
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.13.3",
     "multer": "^2.5.0",
-    "nodemailer": "^10.6.1",
     "sharp": "^0.35.6",
     "socket.io": "^4.8.4",
     "stripe": "^23.2.0"
@@ -94,7 +94,6 @@
     "@types/express": "^4.17.21",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^20.14.10",
-    "@types/nodemailer": "^8.0.2",
     "socket.io-client": "^4.8.4",
     "tsx": "^4.16.2",
     "typescript": "^5.5.4"

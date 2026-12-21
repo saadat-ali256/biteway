@@ -14,6 +14,7 @@ import { errorHandler } from "../middleware/errorHandler";
 async function run(): Promise<void> {
   const previousNodeEnv = process.env.NODE_ENV;
   const previousMailboxFlag = process.env.BITEWAY_DEV_EMAIL_MAILBOX;
+  const previousResendApiKey = process.env.RESEND_API_KEY;
   const smtpEnvironmentKeys = [
     "SMTP_HOST",
     "SMTP_PORT",
@@ -93,35 +94,19 @@ async function run(): Promise<void> {
     assert.equal(boundedMessages[99].text, "100");
 
     process.env.SMTP_HOST = "smtp.gmail.com";
-    assert.equal(isDevelopmentEmailMailboxEnabled(), false);
-    assert.throws(assertEmailDeliveryConfigured, (error: unknown) =>
-      error instanceof Error && error.message === "Email delivery is not configured. Contact the administrator."
-    );
-
-    process.env.SMTP_PORT = "465";
-    process.env.SMTP_SECURE = "true";
-    process.env.SMTP_FROM = "mailbox-test@example.test";
-    process.env.SMTP_USER = "mailbox-test@example.test";
-    process.env.SMTP_PASSWORD = "synthetic-test-app-password";
-    assert.equal(isDevelopmentEmailMailboxEnabled(), false);
+    assert.equal(isDevelopmentEmailMailboxEnabled(), true);
     assert.doesNotThrow(assertEmailDeliveryConfigured);
 
     for (const key of smtpEnvironmentKeys) delete process.env[key];
+    delete process.env.RESEND_API_KEY;
     process.env.NODE_ENV = "production";
     assert.equal(isDevelopmentEmailMailboxEnabled(), false);
     assert.throws(assertEmailDeliveryConfigured, (error: unknown) =>
       error instanceof Error && error.message === "Email delivery is not configured. Contact the administrator."
     );
-    process.env.SMTP_HOST = "smtp.example.test";
-    process.env.SMTP_PORT = "587";
-    process.env.SMTP_SECURE = "false";
-    process.env.SMTP_FROM = "mailbox-test@example.test";
+    process.env.RESEND_API_KEY = "re_test_mock_key";
     assert.doesNotThrow(assertEmailDeliveryConfigured);
-    process.env.SMTP_PORT = "25";
-    assert.throws(assertEmailDeliveryConfigured, (error: unknown) =>
-      error instanceof Error && error.message === "Email delivery is not configured. Contact the administrator."
-    );
-    console.log("Email delivery checks passed: development mailbox capture, recipient isolation, response caching and validation, expiry, bounded storage, SMTP preference, partial SMTP rejection, and production SMTP requirement.");
+    console.log("Email delivery checks passed: development mailbox capture, recipient isolation, response caching and validation, expiry, bounded storage, legacy SMTP independence, and Resend configuration.");
   } finally {
     Date.now = originalNow;
     clearDevelopmentEmails();
@@ -134,6 +119,8 @@ async function run(): Promise<void> {
     else process.env.NODE_ENV = previousNodeEnv;
     if (previousMailboxFlag === undefined) delete process.env.BITEWAY_DEV_EMAIL_MAILBOX;
     else process.env.BITEWAY_DEV_EMAIL_MAILBOX = previousMailboxFlag;
+    if (previousResendApiKey === undefined) delete process.env.RESEND_API_KEY;
+    else process.env.RESEND_API_KEY = previousResendApiKey;
     for (const [key, value] of previousSmtpValues) {
       if (value === undefined) delete process.env[key];
       else process.env[key] = value;

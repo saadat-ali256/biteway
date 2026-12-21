@@ -11,20 +11,11 @@ interface StoredDevelopmentEmail extends CapturedDevelopmentEmail {
 
 const EMAIL_TTL_MS = 10 * 60 * 1000;
 const MAX_STORED_EMAILS = 100;
-const SMTP_CONFIGURATION_VARIABLES = [
-  "SMTP_HOST",
-  "SMTP_PORT",
-  "SMTP_FROM",
-  "SMTP_USER",
-  "SMTP_PASSWORD"
-] as const;
 let storedEmails: StoredDevelopmentEmail[] = [];
 
 export function isDevelopmentEmailMailboxEnabled(): boolean {
-  const smtpConfigured = SMTP_CONFIGURATION_VARIABLES.some((name) => Boolean(process.env[name]?.trim()));
   return process.env.NODE_ENV === "development" &&
-    process.env.BITEWAY_DEV_EMAIL_MAILBOX === "true" &&
-    !smtpConfigured;
+    process.env.BITEWAY_DEV_EMAIL_MAILBOX === "true";
 }
 
 function pruneExpiredEmails(now = Date.now()): void {

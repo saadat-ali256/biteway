@@ -1,146 +1,106 @@
 import assert from "node:assert/strict";
-import nodemailer from "nodemailer";
+import mongoose from "mongoose";
 import { connectDatabase, disconnectDatabase } from "../config/database";
 import { User } from "../models/User";
-import { assertEmailDeliveryConfigured, sendOtpEmail } from "../services/emailService";
+import {
+  assertEmailDeliveryConfigured,
+  sendOtpEmail,
+  setResendFetchOverride
+} from "../services/emailService";
 import { login, register, resendOtp, verifyEmail } from "../services/authService";
 import { AuthError } from "../utils/authErrors";
 
 async function run(): Promise<void> {
-  const prevEnv = {
+  const previous = {
     NODE_ENV: process.env.NODE_ENV,
-    SMTP_HOST: process.env.SMTP_HOST,
-    SMTP_PORT: process.env.SMTP_PORT,
-    SMTP_SECURE: process.env.SMTP_SECURE,
-    SMTP_FROM: process.env.SMTP_FROM,
-    SMTP_USER: process.env.SMTP_USER,
-    SMTP_PASSWORD: process.env.SMTP_PASSWORD,
+    RESEND_API_KEY: process.env.RESEND_API_KEY,
     BITEWAY_DEV_EMAIL_MAILBOX: process.env.BITEWAY_DEV_EMAIL_MAILBOX
   };
-
-  const originalCreateTransport = nodemailer.createTransport;
-  const testEmail = `otp_fix_test_${Date.now()}@example.com`;
+  const testEmail = `otp_resend_test_${Date.now()}@example.test`;
   const testPassword = "TestPassword#1234";
 
   try {
-    process.env.BITEWAY_DEV_EMAIL_MAILBOX = "false";
-    process.env.SMTP_HOST = "smtp.gmail.com";
-    process.env.SMTP_FROM = "BiteWay <sender@example.com>";
-    process.env.SMTP_USER = "sender@example.com";
-    process.env.SMTP_PASSWORD = "test-app-password";
-
-    // 1. Production port 587 STARTTLS allowed; port 25 !secure rejected; port 465 secure preserved
     process.env.NODE_ENV = "production";
-    process.env.SMTP_PORT = "587";
-    process.env.SMTP_SECURE = "false";
+    process.env.BITEWAY_DEV_EMAIL_MAILBOX = "false";
+
+    process.env.RESEND_API_KEY = "";
+    setResendFetchOverride(async () => new Response("", { status: 200 }));
+    assert.throws(
+      () => assertEmailDeliveryConfigured(),
+      (error: unknown) => error instanceof AuthError && error.status === 503
+    );
+
+    process.env.RESEND_API_KEY = "invalid-key";
+    assert.throws(
+      () => assertEmailDeliveryConfigured(),
+      (error: unknown) => error instanceof AuthError && error.status === 503
+    );
+
+    process.env.RESEND_API_KEY = "re_test_mock_key";
+    let requestBody: Record<string, unknown> | null = null;
+    setResendFetchOverride(async (_input, init) => {
+      requestBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      return new Response(JSON.stringify({ id: "mock-email-id" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" }
+      });
+    });
     assert.doesNotThrow(assertEmailDeliveryConfigured);
+    await sendOtpEmail({ email: "recipient@example.test", name: "OTP Tester", code: "123456", purpose: "verification" });
+    const sentRequest = requestBody as unknown as Record<string, unknown>;
+    assert.equal(sentRequest.from, "BiteWay <no-reply@globaljob11.com>");
+    assert.deepEqual(sentRequest.to, ["recipient@example.test"]);
+    assert.equal(sentRequest.subject, "Verify your BiteWay email");
 
-    process.env.SMTP_PORT = "465";
-    process.env.SMTP_SECURE = "true";
-    assert.doesNotThrow(assertEmailDeliveryConfigured);
-
-    process.env.SMTP_PORT = "25";
-    process.env.SMTP_SECURE = "false";
-    assert.throws(assertEmailDeliveryConfigured, (err: unknown) => err instanceof AuthError && err.status === 503);
-
-    // Restore port 587 STARTTLS for mocked transport tests
-    process.env.SMTP_PORT = "587";
-    process.env.SMTP_SECURE = "false";
-
-    let capturedTransportOptions = {} as Record<string, unknown>;
-    let sendMailBehavior: () => Promise<unknown> = async () => ({
-      messageId: "<ok@test>",
-      accepted: [testEmail],
-      rejected: [],
-      response: "250 2.0.0 OK"
-    });
-
-    (nodemailer as unknown as { createTransport: unknown }).createTransport = (opts: Record<string, unknown>) => {
-      capturedTransportOptions = opts;
-      return {
-        sendMail: () => sendMailBehavior()
-      };
-    };
-
-    // 2. Verify STARTTLS options + successful handoff
-    await sendOtpEmail({ email: testEmail, name: "OTP Tester", code: "123456", purpose: "verification" });
-    assert.equal(capturedTransportOptions?.port, 587);
-    assert.equal(capturedTransportOptions?.secure, false);
-    assert.equal(capturedTransportOptions?.requireTLS, true);
-    assert.deepEqual(capturedTransportOptions?.tls, { rejectUnauthorized: true });
-
-    // 3. SMTP authentication failure -> 503 EMAIL_DELIVERY_UNAVAILABLE
-    sendMailBehavior = async () => {
-      const err = new Error("Invalid login") as Error & { code?: string; responseCode?: number };
-      err.code = "EAUTH";
-      err.responseCode = 535;
-      throw err;
-    };
+    setResendFetchOverride(async () => new Response(
+      JSON.stringify({ name: "validation_error", message: "mock failure" }),
+      { status: 422, headers: { "Content-Type": "application/json" } }
+    ));
     await assert.rejects(
-      () => sendOtpEmail({ email: testEmail, name: "OTP Tester", code: "123456", purpose: "verification" }),
-      (err: unknown) => err instanceof AuthError && err.status === 503 && err.code === "EMAIL_DELIVERY_UNAVAILABLE"
+      () => sendOtpEmail({ email: "recipient@example.test", name: "OTP Tester", code: "123456", purpose: "password-reset" }),
+      (error: unknown) => error instanceof AuthError && error.status === 503
     );
 
-    // 4. Rejected recipient -> 503 EMAIL_DELIVERY_UNAVAILABLE
-    sendMailBehavior = async () => ({
-      messageId: "<rej@test>",
-      accepted: [],
-      rejected: [testEmail],
-      response: "550 5.1.1 User unknown"
+    setResendFetchOverride(async () => {
+      throw new DOMException("mock timeout", "TimeoutError");
     });
     await assert.rejects(
-      () => sendOtpEmail({ email: testEmail, name: "OTP Tester", code: "123456", purpose: "verification" }),
-      (err: unknown) => err instanceof AuthError && err.status === 503 && err.code === "EMAIL_DELIVERY_UNAVAILABLE"
+      () => sendOtpEmail({ email: "recipient@example.test", name: "OTP Tester", code: "123456", purpose: "password-reset" }),
+      (error: unknown) => error instanceof AuthError && error.status === 503
     );
 
-    // 5. Empty accepted list -> 503 EMAIL_DELIVERY_UNAVAILABLE
-    sendMailBehavior = async () => ({
-      messageId: "<empty@test>",
-      accepted: [],
-      rejected: [],
-      response: "250 OK"
-    });
-    await assert.rejects(
-      () => sendOtpEmail({ email: testEmail, name: "OTP Tester", code: "123456", purpose: "verification" }),
-      (err: unknown) => err instanceof AuthError && err.status === 503 && err.code === "EMAIL_DELIVERY_UNAVAILABLE"
-    );
-
-    // DB-backed registration rollback, retry, duplicate, resend cooldown, verify & login
     await connectDatabase();
     await User.deleteMany({ email: testEmail });
 
-    // 6. Failed OTP dispatch rolls back newly created unverified user
-    sendMailBehavior = async () => {
-      throw Object.assign(new Error("SMTP down"), { code: "ECONNECTION" });
-    };
+    setResendFetchOverride(async () => {
+      throw new DOMException("mock API failure", "Error");
+    });
     await assert.rejects(
       () => register({ name: "OTP Tester", email: testEmail, phone: "+923001234567", password: testPassword }),
-      (err: unknown) => err instanceof AuthError && err.status === 503
+      (error: unknown) => error instanceof AuthError && error.status === 503
     );
-    const afterFailedReg = await User.exists({ email: testEmail });
-    assert.equal(afterFailedReg, null, "Failed registration must roll back unverified user");
+    assert.equal(await User.exists({ email: testEmail }), null, "Failed registration must roll back unverified user");
 
-    // 7. Retry registration succeeds once SMTP recovers
     let capturedCode = "";
-    (nodemailer as unknown as { createTransport: unknown }).createTransport = () => ({
-      sendMail: async (mail: { text?: string }) => {
-        const match = mail.text?.match(/code is (\d{6})/);
-        if (match) capturedCode = match[1];
-        return { messageId: "<retry-ok@test>", accepted: [testEmail], rejected: [], response: "250 OK" };
-      }
+    setResendFetchOverride(async (_input, init) => {
+      const body = JSON.parse(String(init?.body)) as { text?: string };
+      const match = body.text?.match(/code is (\d{6})/);
+      if (match) capturedCode = match[1];
+      return new Response(JSON.stringify({ id: "mock-email-id" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" }
+      });
     });
 
     const regResult = await register({ name: "OTP Tester", email: testEmail, phone: "+923001234567", password: testPassword });
     assert.equal(regResult.email, testEmail);
     assert.match(capturedCode, /^\d{6}$/);
 
-    // 8. OTP resend cooldown returns honest 429 RATE_LIMITED
     await assert.rejects(
       () => resendOtp({ email: testEmail }, "verification"),
-      (err: unknown) => err instanceof AuthError && err.status === 429 && err.code === "RATE_LIMITED"
+      (error: unknown) => error instanceof AuthError && error.status === 429 && error.code === "RATE_LIMITED"
     );
 
-    // 9. Verify email + login + duplicate registration preserves verified user
     const verifiedUser = await verifyEmail({ email: testEmail, otp: capturedCode });
     assert.equal(verifiedUser.emailVerified, true);
 
@@ -149,24 +109,29 @@ async function run(): Promise<void> {
 
     await assert.rejects(
       () => register({ name: "OTP Tester", email: testEmail, phone: "+923001234567", password: testPassword }),
-      (err: unknown) => err instanceof AuthError && err.status === 409 && err.code === "DUPLICATE_KEY"
+      (error: unknown) => error instanceof AuthError && error.status === 409 && error.code === "DUPLICATE_KEY"
     );
     const stillVerified = await User.findOne({ email: testEmail });
     assert.equal(stillVerified?.emailVerified, true, "Duplicate registration must never delete verified user");
 
     await User.deleteMany({ email: testEmail });
-    console.log("PASS: All OTP email delivery, STARTTLS, rollback, resend cooldown, and verification tests succeeded.");
+    console.log("PASS: Resend delivery tests and DB-backed OTP authentication tests succeeded.");
   } finally {
-    (nodemailer as unknown as { createTransport: unknown }).createTransport = originalCreateTransport;
-    await disconnectDatabase().catch(() => {});
-    for (const [k, v] of Object.entries(prevEnv)) {
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
+    if (mongoose.connection.readyState === 1) {
+      await User.deleteMany({ email: testEmail }).catch(() => {});
+      await disconnectDatabase().catch(() => {});
     }
+    setResendFetchOverride(null);
+    if (previous.NODE_ENV === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previous.NODE_ENV;
+    if (previous.RESEND_API_KEY === undefined) delete process.env.RESEND_API_KEY;
+    else process.env.RESEND_API_KEY = previous.RESEND_API_KEY;
+    if (previous.BITEWAY_DEV_EMAIL_MAILBOX === undefined) delete process.env.BITEWAY_DEV_EMAIL_MAILBOX;
+    else process.env.BITEWAY_DEV_EMAIL_MAILBOX = previous.BITEWAY_DEV_EMAIL_MAILBOX;
   }
 }
 
-run().catch((err) => {
-  console.error("FAIL:", err);
+run().catch((error) => {
+  console.error("FAIL:", error instanceof Error ? error.message : "Unknown error");
   process.exit(1);
 });
