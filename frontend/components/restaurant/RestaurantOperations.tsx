@@ -664,14 +664,26 @@ export function RestaurantOperations({ view, adminRestaurantId, onPendingOrdersC
         <div>
           <strong>#{order.orderReference} · {order.type}</strong>
           {order.branchName && <small className="csp-inline-b5a64b611c01">Branch: {order.branchName}{order.branchAddress ? ` (${order.branchAddress})` : ""}</small>}
-          <span>{new Date(order.createdAt).toLocaleString()} · {order.items.map((item) => {
-            const appliedOffer = order.offerSnapshots
-              ?.flatMap((offer) => offer.items.map((offerItem) => ({ offerTitle: offer.offerTitle, ...offerItem })))
-              .find((offerItem) => offerItem.menuItemId === item.menuItemId);
-            const configuredDiscount = formatConfiguredDiscountPercent(item.discountPercent);
-            return `${item.quantity} × ${item.itemName}${configuredDiscount ? ` (${configuredDiscount})` : ""}${appliedOffer?.discountCents ? ` (${appliedOffer.offerTitle}: −${price(appliedOffer.discountCents)} · ${formatPercentOff(appliedOffer.discountCents, appliedOffer.originalLineTotalCents)})` : ""}`;
-          }).join(", ")}</span>
-          {order.offerSnapshots?.map((offer) => <small key={offer.offerId} className="csp-inline-b5a64b611c01">{offer.offerTitle}: −{price(offer.discountCents)} · {formatPercentOff(offer.discountCents, offer.items.reduce((sum, item) => sum + item.originalLineTotalCents, 0) || order.subtotal)}</small>)}
+          <div className="owner-order-items">
+            <span>{new Date(order.createdAt).toLocaleString()}</span>
+            {order.items.map((item, index) => {
+              const appliedOffer = order.offerSnapshots
+                ?.flatMap((offer) => offer.items.map((offerItem) => ({ offerTitle: offer.offerTitle, ...offerItem })))
+                .find((offerItem) => offerItem.menuItemId === item.menuItemId);
+              const configuredDiscount = formatConfiguredDiscountPercent(item.discountPercent);
+              const originalLineTotal = (item.originalUnitPrice ?? item.unitPrice) * item.quantity;
+              const finalLineTotal = appliedOffer?.finalLineTotalCents ?? item.lineTotal;
+              const savingsCents = appliedOffer?.discountCents ?? item.itemDiscountCents ?? Math.max(0, originalLineTotal - finalLineTotal);
+              return <div key={`${item.itemName}-${index}`} className="owner-order-item">
+                <span>{item.quantity} × {item.itemName}{configuredDiscount ? ` · ${configuredDiscount}` : ""}</span>
+                {savingsCents > 0
+                  ? <strong><s>{price(originalLineTotal)}</s> {price(finalLineTotal)}</strong>
+                  : <strong>{price(finalLineTotal)}</strong>}
+                {savingsCents > 0 && <small>{appliedOffer?.offerTitle ? `${appliedOffer.offerTitle}: ` : ""}{price(savingsCents)} saved{appliedOffer ? ` · ${formatPercentOff(appliedOffer.discountCents, appliedOffer.originalLineTotalCents)}` : configuredDiscount ? ` · ${configuredDiscount}` : ""}</small>}
+              </div>;
+            })}
+          </div>
+          {order.offerSnapshots?.map((offer) => <small key={offer.offerId} className="csp-inline-b5a64b611c01">{offer.offerTitle}: {price(offer.discountCents)} saved · {formatPercentOff(offer.discountCents, offer.items.reduce((sum, item) => sum + item.originalLineTotalCents, 0) || order.subtotal)}</small>)}
           <div className="csp-inline-63dcad9c1e94">
             {summarizeConfiguredDiscounts(order.items.map((item) => item.discountPercent)) && <span>Configured item offers: <strong>{summarizeConfiguredDiscounts(order.items.map((item) => item.discountPercent))}</strong></span>}
             <span>Subtotal: <strong>{price(order.subtotal)}</strong></span>
@@ -680,7 +692,7 @@ export function RestaurantOperations({ view, adminRestaurantId, onPendingOrdersC
             {(order.taxCents ?? 0) > 0 && <span>Tax: <strong>{price(order.taxCents ?? 0)}</strong></span>}
             {((order.discountCents ?? 0) > 0 || order.couponCode) && (
               <span className="csp-inline-cbe15631f076">
-                Coupon{order.couponCode ? ` (${order.couponCode})` : ""}: <strong>−{price(order.discountCents ?? 0)} · {formatPercentOff(
+                Coupon{order.couponCode ? ` (${order.couponCode})` : ""}: <strong>{price(order.discountCents ?? 0)} saved · {formatPercentOff(
                   order.discountCents ?? 0,
                   order.offerSnapshots?.reduce((total, offer) => total + offer.items.reduce((sum, item) => sum + item.originalLineTotalCents, 0), 0) ||
                     order.subtotal

@@ -1322,6 +1322,25 @@ color: #fff;
   color: var(--bw-muted);
 }
 
+.owner-dashboard .owner-order-items {
+  display: grid;
+  min-width: 0;
+  gap: 7px;
+}
+
+.owner-dashboard .owner-order-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 3px 12px;
+  align-items: baseline;
+}
+
+.owner-dashboard .owner-order-item strong,
+.owner-dashboard .owner-order-item small {
+  grid-column: 2;
+  text-align: right;
+}
+
 .owner-dashboard .owner-menu-list article span.owner-menu-availability.available {
   color: #18764a;
 }

@@ -48,7 +48,16 @@ export interface AdminOrderRecord {
 
 export interface AdminOrderDetails extends AdminOrderRecord {
   customerId: string;
-  items: Array<{ menuItemId: string | null; itemName: string; quantity: number; unitPrice: number; discountPercent?: number; lineTotal: number }>;
+  items: Array<{
+    menuItemId: string | null;
+    itemName: string;
+    quantity: number;
+    unitPrice: number;
+    originalUnitPrice?: number;
+    itemDiscountCents?: number;
+    discountPercent?: number;
+    lineTotal: number;
+  }>;
   subtotal: number;
   deliveryFee?: number;
   platformFeeCents?: number;

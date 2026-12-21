@@ -232,12 +232,15 @@ export default function AdminOrdersPage() {
                   .flatMap((offer) => offer.items.map((offerItem) => ({ offerTitle: offer.offerTitle, ...offerItem })))
                   .find((offerItem) => offerItem.menuItemId === item.menuItemId);
                 const configuredDiscount = formatConfiguredDiscountPercent(item.discountPercent);
+                const originalLineTotal = (item.originalUnitPrice ?? item.unitPrice) * item.quantity;
+                const finalLineTotal = appliedItemOffer?.finalLineTotalCents ?? item.lineTotal;
+                const savingsCents = appliedItemOffer?.discountCents ?? item.itemDiscountCents ?? Math.max(0, originalLineTotal - finalLineTotal);
                 return <p key={`${item.itemName}-${index}`}>
-                  {item.quantity} × {item.itemName}{configuredDiscount ? ` · ${configuredDiscount}` : ""} · {formatMoney(appliedItemOffer?.finalLineTotalCents ?? item.lineTotal)}
-                  {appliedItemOffer && appliedItemOffer.discountCents > 0 && <small className="admin-order-item-discount"> {appliedItemOffer.offerTitle}: −{formatMoney(appliedItemOffer.discountCents)} · {formatPercentOff(appliedItemOffer.discountCents, appliedItemOffer.originalLineTotalCents)}</small>}
+                  {item.quantity} × {item.itemName}{configuredDiscount ? ` · ${configuredDiscount}` : ""} · {savingsCents > 0 ? <><s>{formatMoney(originalLineTotal)}</s> {formatMoney(finalLineTotal)}</> : formatMoney(finalLineTotal)}
+                  {savingsCents > 0 && <small className="admin-order-item-discount"> {appliedItemOffer?.offerTitle ? `${appliedItemOffer.offerTitle}: ` : ""}{formatMoney(savingsCents)} saved{appliedItemOffer ? ` · ${formatPercentOff(appliedItemOffer.discountCents, appliedItemOffer.originalLineTotalCents)}` : configuredDiscount ? ` · ${configuredDiscount}` : ""}</small>}
                 </p>;
               })}</section>
-              {details.offerSnapshots.length > 0 && <section className="admin-order-section"><h3>Applied offers</h3>{details.offerSnapshots.map((offer) => <p key={offer.offerId}>{offer.offerTitle} · −{formatMoney(offer.discountCents)} · {formatPercentOff(offer.discountCents, offer.items.reduce((sum, item) => sum + item.originalLineTotalCents, 0) || details.subtotal)}</p>)}</section>}
+              {details.offerSnapshots.length > 0 && <section className="admin-order-section"><h3>Applied offers</h3>{details.offerSnapshots.map((offer) => <p key={offer.offerId}>{offer.offerTitle} · {formatMoney(offer.discountCents)} saved · {formatPercentOff(offer.discountCents, offer.items.reduce((sum, item) => sum + item.originalLineTotalCents, 0) || details.subtotal)}</p>)}</section>}
               <section className="admin-order-section">
                 <h3>Price breakdown</h3>
                 {summarizeConfiguredDiscounts(details.items.map((item) => item.discountPercent)) && <p className="csp-inline-238c9625e404"><span>Configured item offers</span><strong>{summarizeConfiguredDiscounts(details.items.map((item) => item.discountPercent))}</strong></p>}
@@ -248,13 +251,13 @@ export default function AdminOrdersPage() {
                 {details.offerSnapshots.map((offer) => (
                   <p key={`bd-${offer.offerId}`} className="csp-inline-fa5b228c67fa">
                     <span>Offer ({offer.offerTitle})</span>
-                      <strong>−{formatMoney(offer.discountCents)} · {formatPercentOff(offer.discountCents, offer.items.reduce((sum, item) => sum + item.originalLineTotalCents, 0) || details.subtotal)}</strong>
+                      <strong>{formatMoney(offer.discountCents)} saved · {formatPercentOff(offer.discountCents, offer.items.reduce((sum, item) => sum + item.originalLineTotalCents, 0) || details.subtotal)}</strong>
                   </p>
                 ))}
                 {(details.discountCents > 0 || details.couponCode) && (
                   <p className="csp-inline-fa5b228c67fa">
                     <span>Coupon / Discount{details.couponCode ? ` (${details.couponCode})` : ""}</span>
-                      <strong>−{formatMoney(details.discountCents)} · {formatPercentOff(
+                      <strong>{formatMoney(details.discountCents)} saved · {formatPercentOff(
                         details.discountCents,
                         details.offerSnapshots.reduce((total, offer) => total + offer.items.reduce((sum, item) => sum + item.originalLineTotalCents, 0), 0) ||
                           details.subtotal

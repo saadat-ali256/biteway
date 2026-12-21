@@ -131,9 +131,9 @@ function ResumedCheckout({ order }: { order: CustomerOrder }) {
                     <div key={`${item.itemName}-${index}`}>
                       <span>
                         {item.quantity} × {item.itemName}
-                        {productDiscountCents > 0 && <small className="checkout-item-savings">−{price(productDiscountCents)} saved · {formatConfiguredDiscountPercent(item.discountPercent)}</small>}
+                        {productDiscountCents > 0 && <small className="checkout-item-savings">{price(productDiscountCents)} saved · {formatConfiguredDiscountPercent(item.discountPercent)}</small>}
                         {offerItem && offerItem.discountCents > 0 && discountPercent && (
-                          <small className="checkout-item-discount">−{price(offerItem.discountCents)} · {discountPercent}</small>
+                          <small className="checkout-item-discount">{price(offerItem.discountCents)} saved · {discountPercent}</small>
                         )}
                       </span>
                       <strong>{productDiscountCents > 0 || (offerItem?.discountCents ?? 0) > 0
@@ -145,14 +145,14 @@ function ResumedCheckout({ order }: { order: CustomerOrder }) {
               </div>
               <div className="checkout-totals">
                 <div><span>Subtotal after item discounts</span><strong>{price(order.subtotal)}</strong></div>
-                {productSavingsCents > 0 && <div><span>Product savings</span><strong>−{price(productSavingsCents)}</strong></div>}
+                {productSavingsCents > 0 && <div><span>Product savings</span><strong>{price(productSavingsCents)}</strong></div>}
                 <div><span>Delivery fee</span><strong>{order.deliveryFee > 0 ? price(order.deliveryFee) : "Free"}</strong></div>
                 {(order.platformFeeCents ?? 0) > 0 && <div><span>Platform fee</span><strong>{price(order.platformFeeCents ?? 0)}</strong></div>}
                 {(order.taxCents ?? 0) > 0 && <div><span>Tax</span><strong>{price(order.taxCents ?? 0)}</strong></div>}
                 {(order.discountCents ?? 0) > 0 && (
                   <div>
                     <span>{order.couponCode ? `Discount (${order.couponCode})` : "Discount"}</span>
-                    <strong>−{price(order.discountCents ?? 0)} · {formatPercentOff(
+                    <strong>{price(order.discountCents ?? 0)} · {formatPercentOff(
                       order.discountCents ?? 0,
                       order.offerSnapshots?.reduce(
                         (total, offer) => total + offer.items.reduce((sum, item) => sum + item.originalLineTotalCents, 0),
@@ -161,7 +161,7 @@ function ResumedCheckout({ order }: { order: CustomerOrder }) {
                     )}</strong>
                   </div>
                 )}
-                {totalSavingsCents > 0 && <div><span>Total saved</span><strong>−{price(totalSavingsCents)}</strong></div>}
+                {totalSavingsCents > 0 && <div><span>Total saved</span><strong>{price(totalSavingsCents)}</strong></div>}
                 <div className="checkout-grand-total"><span>Total due</span><strong>{price(order.total)}</strong></div>
               </div>
             </aside>
@@ -596,8 +596,8 @@ export default function CheckoutPage() {
               return <div key={item.menuItemId}>
                 <span>
                   {item.quantity} × {item.name}
-                  {productDiscount > 0 && <small className="checkout-item-savings">−{price(productDiscount)} saved · {configuredDiscount}</small>}
-                  {itemDiscount > 0 && discountPercent && <small className="checkout-item-discount">−{price(itemDiscount)} · {discountPercent}</small>}
+                  {productDiscount > 0 && <small className="checkout-item-savings">{price(productDiscount)} saved · {configuredDiscount}</small>}
+                  {itemDiscount > 0 && discountPercent && <small className="checkout-item-discount">{price(itemDiscount)} saved · {discountPercent}</small>}
                 </span>
                 <strong>{displayedLineTotal === null ? "Unavailable" : productDiscount > 0 || itemDiscount > 0
                   ? <><s>{price(originalLineTotal)}</s> {price(displayedLineTotal)}</>
@@ -647,12 +647,12 @@ export default function CheckoutPage() {
             {couponMessage && <p className="checkout-note" role="status">{couponMessage}</p>}
             <div className="checkout-totals">
               <div><span>Subtotal after item discounts</span><strong>{price(cart.subtotal)}</strong></div>
-              {productSavingsCents > 0 && <div><span>Product savings</span><strong>−{price(productSavingsCents)}</strong></div>}
+              {productSavingsCents > 0 && <div><span>Product savings</span><strong>{price(productSavingsCents)}</strong></div>}
               <div><span>Delivery fee</span><strong>{price(orderType === "DELIVERY" ? platformConfig.deliveryFeeCents : 0)}</strong></div>
               {platformConfig.platformFeePercent > 0 && <div><span>Platform fee ({platformConfig.platformFeePercent}%)</span><strong>{price(platformFeeCents)}</strong></div>}
-              {appliedCoupon && <div><span>Discount ({appliedCoupon.code})</span><strong>−{price(appliedCoupon.discountCents)} · {formatPercentOff(appliedCoupon.discountCents, cart.subtotal)}</strong></div>}
-              {!appliedCoupon && (cart.discountCents ?? 0) > 0 && <div><span>{cart.appliedOffer?.title || "Automatic offer"}</span><strong>−{price(cart.discountCents ?? 0)} · {formatPercentOff(cart.discountCents ?? 0, cart.appliedOffer?.originalSubtotalCents ?? cart.subtotal)}</strong></div>}
-              {totalSavingsCents > 0 && <div><span>Total saved</span><strong>−{price(totalSavingsCents)}</strong></div>}
+              {appliedCoupon && <div><span>Discount ({appliedCoupon.code})</span><strong>{price(appliedCoupon.discountCents)} · {formatPercentOff(appliedCoupon.discountCents, cart.subtotal)}</strong></div>}
+              {!appliedCoupon && (cart.discountCents ?? 0) > 0 && <div><span>{cart.appliedOffer?.title || "Automatic offer"}</span><strong>{price(cart.discountCents ?? 0)} · {formatPercentOff(cart.discountCents ?? 0, cart.appliedOffer?.originalSubtotalCents ?? cart.subtotal)}</strong></div>}
+              {totalSavingsCents > 0 && <div><span>Total saved</span><strong>{price(totalSavingsCents)}</strong></div>}
               <div className="checkout-grand-total"><span>Total</span><strong>{price(orderTotalCents)}</strong></div>
             </div>
             <p className="checkout-note">{orderType === "PICKUP"
