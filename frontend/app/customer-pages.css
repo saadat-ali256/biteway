@@ -893,8 +893,43 @@
 .checkout-schedule-field {
   display: grid;
   gap: 6px;
-  max-width: 300px;
+  width: 100%;
+  max-width: 420px;
   font-size: 13px;
+}
+
+.checkout-schedule-field input[type="datetime-local"] {
+  width: 100%;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 9px 12px;
+  color: #172b2a;
+  background: #fff;
+  border: 1px solid #cbd8d5;
+  border-radius: 10px;
+  color-scheme: light;
+  font: 600 14px "DM Sans", sans-serif;
+}
+
+.checkout-schedule-field input[type="datetime-local"]:focus {
+  border-color: #0d9488;
+  outline: 3px solid rgb(13 148 136 / 14%);
+  outline-offset: 1px;
+}
+
+@media (max-width: 520px) {
+  .checkout-schedule-actions {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
+  .checkout-schedule-actions .commerce-action {
+    width: 100%;
+  }
+
+  .checkout-schedule-field {
+    max-width: none;
+  }
 }
 
 .checkout-choice-group label.checkout-payment-disabled {
