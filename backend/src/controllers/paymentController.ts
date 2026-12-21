@@ -3,6 +3,12 @@ import type { AuthenticatedRequest } from "../types/auth";
 import { AuthError } from "../utils/authErrors";
 import { getCustomerPaymentDetails, confirmCodCollection } from "../services/paymentService";
 
+function authenticatedUserId(req: Request): string {
+  const authenticated = req as AuthenticatedRequest;
+  if (!authenticated.authenticatedUserId) throw new AuthError(401, "AUTHENTICATION_REQUIRED", "Authentication is required.");
+  return authenticated.authenticatedUserId.toString();
+}
+
 function authenticatedActor(req: Request, role: "CUSTOMER" | "RIDER"): string {
   const authenticated = req as AuthenticatedRequest;
   if (!authenticated.authenticatedUserId) throw new AuthError(401, "AUTHENTICATION_REQUIRED", "Authentication is required.");
@@ -14,7 +20,7 @@ function authenticatedActor(req: Request, role: "CUSTOMER" | "RIDER"): string {
 
 export async function getCustomerPayment(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const data = await getCustomerPaymentDetails(authenticatedActor(req, "CUSTOMER"), req.params.orderId);
+    const data = await getCustomerPaymentDetails(authenticatedUserId(req), req.params.orderId);
     res.json({ success: true, message: "Order payment details retrieved successfully.", data });
   } catch (error) { next(error); }
 }
