@@ -7,15 +7,16 @@ export function RestaurantCard({ restaurant }: { restaurant: Restaurant }) {
   const [imageFailed, setImageFailed] = useState(false);
   const hasRestaurantImage = Boolean(restaurant.coverImageUrl || restaurant.logoUrl);
   const imageUrl = restaurant.coverImageUrl || restaurant.logoUrl || (restaurant.catalogPreview ? restaurant.previewImageUrl : null);
+  const imageSrc = imageUrl ? apiAssetUrl(imageUrl) : null;
   const isStockImage = !hasRestaurantImage && Boolean(restaurant.catalogPreview && restaurant.previewImageUrl);
 
   return <article className="restaurantCard bw-card restaurant-discovery-card"><Link className="restaurantCardLink restaurant-discovery-link" href={`/restaurants/${encodeURIComponent(restaurant._id)}`} aria-label={`View ${restaurant.name} menu`}>
     <div
       className="foodArt restaurant-discovery-image"
-      style={imageUrl && !imageFailed ? { ["--card-bg-image" as string]: `url("${apiAssetUrl(imageUrl)}")` } : undefined}
     >
-      {imageUrl && !imageFailed
-        ? <img src={apiAssetUrl(imageUrl)} alt="" onError={() => setImageFailed(true)} />
+      {imageSrc && !imageFailed && <img className="restaurant-discovery-image-backdrop" src={imageSrc} alt="" aria-hidden="true" onError={() => setImageFailed(true)} />}
+      {imageSrc && !imageFailed
+        ? <img src={imageSrc} alt="" onError={() => setImageFailed(true)} />
         : <span aria-hidden="true">🍽️</span>}
       {isStockImage && !imageFailed && (
         <span className="restaurant-discovery-image-label">Licensed stock photo — not this branch</span>

@@ -88,7 +88,7 @@ export function AdminCommunityImagesPanel() {
           <div className="restaurant-search">
             <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search filename, key, or user…" />
           </div>
-          <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12 }}>
+          <label className="csp-inline-2d14618f8012">
             <input type="checkbox" checked={unusedOnly} onChange={(e) => setUnusedOnly(e.target.checked)} />
             Unused only
           </label>
@@ -98,32 +98,32 @@ export function AdminCommunityImagesPanel() {
         </div>
       </div>
 
-      {error && <div className="admin-error" style={{ margin: 16 }} role="alert"><span>{error}</span></div>}
+      {error && <div className="admin-error csp-inline-faced44abefe"  role="alert"><span>{error}</span></div>}
       {notice && <div className="restaurant-success"><span>✓</span> {notice} <button type="button" onClick={() => setNotice("")}>×</button></div>}
 
-      <div style={{ padding: 20, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: 14 }}>
+      <div className="csp-inline-c2bd2dc8677c">
         {loading ? (
           <p>Loading images…</p>
         ) : images.length === 0 ? (
-          <p style={{ color: "var(--bw-muted)" }}>No images matched your filter.</p>
+          <p className="csp-inline-cc2b3c70fb3d">No images matched your filter.</p>
         ) : (
           images.map((img) => (
-            <div key={img.id} style={{ border: "1px solid var(--bw-border)", borderRadius: 12, overflow: "hidden", background: "#fff", display: "grid" }}>
+            <div key={img.id} className="csp-inline-76d448f1d40e">
               {img.url ? (
-                <img src={apiAssetUrl(img.thumbnailUrl || img.url)} alt={img.originalName} style={{ width: "100%", height: 150, objectFit: "cover" }} />
+                <img src={apiAssetUrl(img.thumbnailUrl || img.url)} alt={img.originalName} className="csp-inline-1d04f7a18894" />
               ) : (
-                <div style={{ height: 150, display: "grid", placeItems: "center", background: "#f5f5f5", fontSize: 12 }}>Removed</div>
+                <div className="csp-inline-773c59c8d8d9">Removed</div>
               )}
-              <div style={{ padding: 10, display: "grid", gap: 5, fontSize: 11 }}>
+              <div className="csp-inline-0d592079c7e9">
                 <strong>{img.originalName}</strong>
-                <span style={{ color: "var(--bw-muted)" }}>
+                <span className="csp-inline-cc2b3c70fb3d">
                   {img.kind} · {img.mimeType} · {Math.round(img.sizeBytes / 1024)} KB ({img.width}×{img.height})
                 </span>
-                {img.owner && <span style={{ color: "var(--bw-muted)" }}>@{img.owner.username} ({img.owner.roleBadge})</span>}
-                <div style={{ display: "flex", gap: 6, marginTop: 4 }}>
-                  <label className="restaurant-action-secondary" style={{ padding: "5px 8px", borderRadius: 6, cursor: "pointer", fontSize: 10 }}>
+                {img.owner && <span className="csp-inline-cc2b3c70fb3d">@{img.owner.username} ({img.owner.roleBadge})</span>}
+                <div className="csp-inline-577682c018c1">
+                  <label className="restaurant-action-secondary csp-inline-552813a37e56" >
                     Replace
-                    <input type="file" accept="image/jpeg,image/png,image/webp" style={{ display: "none" }} onChange={(e) => void handleReplace(img.id, e)} />
+                    <input type="file" accept="image/jpeg,image/png,image/webp" className="csp-inline-78092e90d7aa" onChange={(e) => void handleReplace(img.id, e)} />
                   </label>
                   {img.status === "ACTIVE" && (
                     <button type="button" className="restaurant-action-reject" disabled={busy} onClick={() => void handleRemove(img.id)}>

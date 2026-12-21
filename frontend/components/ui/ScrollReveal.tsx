@@ -9,10 +9,11 @@ export function ScrollReveal({
 }: {
   children: ReactNode;
   className?: string;
-  delayMs?: number;
+  delayMs?: 0 | 60;
 }) {
   const ref = useRef<HTMLDivElement | null>(null);
   const [visible, setVisible] = useState(false);
+  const delayClass = delayMs ? " bw-reveal--delay-60" : "";
 
   useEffect(() => {
     const el = ref.current;
@@ -41,8 +42,7 @@ export function ScrollReveal({
   return (
     <div
       ref={ref}
-      className={`bw-reveal${visible ? " is-visible" : ""}${className ? ` ${className}` : ""}`}
-      style={delayMs ? { transitionDelay: `${delayMs}ms` } : undefined}
+      className={`bw-reveal${visible ? " is-visible" : ""}${delayClass}${className ? ` ${className}` : ""}`}
     >
       {children}
     </div>

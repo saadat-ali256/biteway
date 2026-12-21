@@ -94,12 +94,12 @@ export function AdminCommunityGovernancePanel() {
         </div>
       </div>
 
-      {error && <div className="admin-error" style={{ margin: 16 }} role="alert"><span>{error}</span></div>}
+      {error && <div className="admin-error csp-inline-faced44abefe"  role="alert"><span>{error}</span></div>}
       {notice && <div className="restaurant-success"><span>✓</span> {notice} <button type="button" onClick={() => setNotice("")}>×</button></div>}
 
       {subTab === "audit" && (
         <>
-          <div style={{ padding: "12px 20px" }}>
+          <div className="csp-inline-ea669c9c6d1f">
             <div className="restaurant-status-filter">
               <select value={targetTypeFilter} onChange={(e) => setTargetTypeFilter(e.target.value)}>
                 <option value="">All target types</option>
@@ -120,9 +120,9 @@ export function AdminCommunityGovernancePanel() {
               <thead><tr><th>Admin</th><th>Action & Target</th><th>Reason</th><th>Status</th><th>Timestamp</th></tr></thead>
               <tbody>
                 {loading ? (
-                  <tr><td colSpan={5} style={{ textAlign: "center" }}>Loading immutable audit logs…</td></tr>
+                  <tr><td colSpan={5} className="csp-inline-cbf894ea3d98">Loading immutable audit logs…</td></tr>
                 ) : auditLogs.length === 0 ? (
-                  <tr><td colSpan={5} style={{ textAlign: "center" }}>No audit logs recorded yet.</td></tr>
+                  <tr><td colSpan={5} className="csp-inline-cbf894ea3d98">No audit logs recorded yet.</td></tr>
                 ) : (
                   auditLogs.map((l) => (
                     <tr key={l.id}>
@@ -146,7 +146,7 @@ export function AdminCommunityGovernancePanel() {
             <thead><tr><th>Action</th><th>Target</th><th>Reason</th><th>Date</th></tr></thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={4} style={{ textAlign: "center" }}>Loading…</td></tr>
+                <tr><td colSpan={4} className="csp-inline-cbf894ea3d98">Loading…</td></tr>
               ) : modHistory.map((m) => (
                 <tr key={m.id}>
                   <td data-label="Action"><strong>{m.action}</strong></td>
@@ -161,10 +161,10 @@ export function AdminCommunityGovernancePanel() {
       )}
 
       {subTab === "recovery" && recovery && (
-        <div style={{ padding: 20, display: "grid", gap: 18 }}>
+        <div className="csp-inline-215eb076dc7c">
           <section>
             <h3>Soft-Deleted Profiles ({recovery.deletedProfiles.length})</h3>
-            {recovery.deletedProfiles.length === 0 ? <p style={{ fontSize: 12, color: "var(--bw-muted)" }}>None</p> : (
+            {recovery.deletedProfiles.length === 0 ? <p className="csp-inline-1cd0a9628f9a">None</p> : (
               <div className="restaurant-table-wrap">
                 <table className="admin-restaurant-table">
                   <thead><tr><th>Profile</th><th>Role</th><th>Actions</th></tr></thead>
@@ -189,7 +189,7 @@ export function AdminCommunityGovernancePanel() {
 
           <section>
             <h3>Soft-Deleted Posts ({recovery.deletedPosts.length})</h3>
-            {recovery.deletedPosts.length === 0 ? <p style={{ fontSize: 12, color: "var(--bw-muted)" }}>None</p> : (
+            {recovery.deletedPosts.length === 0 ? <p className="csp-inline-1cd0a9628f9a">None</p> : (
               <div className="restaurant-table-wrap">
                 <table className="admin-restaurant-table">
                   <thead><tr><th>Author</th><th>Caption</th><th>Actions</th></tr></thead>
@@ -214,7 +214,7 @@ export function AdminCommunityGovernancePanel() {
 
           <section>
             <h3>Soft-Deleted Comments ({recovery.deletedComments.length})</h3>
-            {recovery.deletedComments.length === 0 ? <p style={{ fontSize: 12, color: "var(--bw-muted)" }}>None</p> : (
+            {recovery.deletedComments.length === 0 ? <p className="csp-inline-1cd0a9628f9a">None</p> : (
               <div className="restaurant-table-wrap">
                 <table className="admin-restaurant-table">
                   <thead><tr><th>Comment</th><th>Action</th></tr></thead>

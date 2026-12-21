@@ -126,7 +126,7 @@ export function RestaurantBranchesPanel() {
   }
 
   return (
-    <section className="payout-panel" aria-label="Restaurant branches" style={{ marginTop: 16 }}>
+    <section className="payout-panel csp-inline-d1ce17b43adb" aria-label="Restaurant branches" >
       <div className="payout-panel-head">
         <div>
           <span className="payout-eyebrow">MULTI-BRANCH ROUTING</span>
@@ -151,7 +151,7 @@ export function RestaurantBranchesPanel() {
             Branch phone (optional)
             <input maxLength={30} placeholder="+92 300 1234567" value={phone} onChange={(e) => setPhone(e.target.value)} />
           </label>
-          <label style={{ gridColumn: "1 / -1" }}>
+          <label className="csp-inline-d7ae553bc555">
             Branch address
             <input required minLength={5} maxLength={300} placeholder="Street, block, area, city" value={address} onChange={(e) => setAddress(e.target.value)} />
           </label>
@@ -163,7 +163,7 @@ export function RestaurantBranchesPanel() {
             Longitude
             <input type="number" step="any" placeholder="74.3587" value={longitude} onChange={(e) => setLongitude(e.target.value)} />
           </label>
-          <div style={{ gridColumn: "1 / -1", display: "flex", gap: 10, flexWrap: "wrap" }}>
+          <div className="csp-inline-f6ae60762483">
             <button type="button" className="payout-btn-secondary" onClick={useCurrentGps}>
               Use current GPS location
             </button>
@@ -175,9 +175,9 @@ export function RestaurantBranchesPanel() {
       )}
 
       {loading ? (
-        <p style={{ margin: 0, color: "#5c7572", fontSize: 13 }}>Loading branches…</p>
+        <p className="csp-inline-e7bbc1ed139d">Loading branches…</p>
       ) : branches.length === 0 ? (
-        <p style={{ margin: 0, color: "#5c7572", fontSize: 13 }}>No additional branches added yet. Main restaurant address is used for all orders.</p>
+        <p className="csp-inline-e7bbc1ed139d">No additional branches added yet. Main restaurant address is used for all orders.</p>
       ) : (
         <div className="payout-accounts-list">
           {branches.map((b) => (

@@ -170,7 +170,7 @@ export function RestaurantAnalytics({ adminRestaurantId, section = "earnings" }:
       <article><span>COMPLETED</span><strong>{summary.today.completedCount}</strong><small>Finished today</small></article>
       <article className="sales"><span>SALES TODAY</span><strong>{formatCurrency(summary.today.salesCents)}</strong><small>Cancelled orders excluded</small></article>
     </section>}
-    {!adminRestaurantId && <div className="restaurant-payout-controls" style={{ display: "grid", gap: 16, marginBottom: 18 }}>
+    {!adminRestaurantId && <div className="restaurant-payout-controls csp-inline-0f37a9941682" >
       <PayoutMethodsPanel scope="restaurant" onAccountsChange={(list) => {
         setPayoutAccounts(list);
         if (list.length > 0 && (!selectedAccountId || !list.some((a) => a.id === selectedAccountId))) {
@@ -179,14 +179,14 @@ export function RestaurantAnalytics({ adminRestaurantId, section = "earnings" }:
       }} />
       {payoutData && <section className="owner-breakdown-panel" aria-label="Restaurant payout balance">
         <div className="owner-breakdown-heading"><h3>Earnings Wallet &amp; Cashout</h3><span>5% platform commission applied · Manual transfer mode</span></div>
-        <div className="owner-metric-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 150px), 1fr))" }}>
+        <div className="owner-metric-grid csp-inline-817d83be36a3" >
           <article><span>TOTAL EARNINGS</span><strong>{formatCurrency(payoutData.balance.grossPayableCents)}</strong><small>Online + reconciled COD</small></article>
           <article><span>AVAILABLE</span><strong>{formatCurrency(payoutData.balance.availableCents)}</strong><small>Withdrawable now</small></article>
           <article><span>PENDING</span><strong>{formatCurrency(payoutData.balance.pendingCents)}</strong><small>Pending / approved</small></article>
           <article><span>PROCESSING</span><strong>{formatCurrency(payoutData.balance.processingCents ?? 0)}</strong><small>Transfer in progress</small></article>
           <article><span>TOTAL PAID</span><strong>{formatCurrency(payoutData.balance.settledCents)}</strong><small>Confirmed payouts</small></article>
         </div>
-        <div className="owner-payout-form" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 180px), 1fr))", gap: 12, alignItems: "end", marginTop: 14 }}>
+        <div className="owner-payout-form csp-inline-7bc4dbd8a1d5" >
           <label>Payment method
             <select value={selectedAccountId} onChange={(e) => setSelectedAccountId(e.target.value)} disabled={payoutAccounts.length === 0}>
               {payoutAccounts.length === 0
@@ -204,7 +204,7 @@ export function RestaurantAnalytics({ adminRestaurantId, section = "earnings" }:
         </div>
         {payoutNotice && <p className="owner-operations-success" role="status">{payoutNotice}</p>}
         {payoutError && <p className="owner-operations-error" role="alert">{payoutError}</p>}
-        {payoutData.requests.length > 0 && <div className="owner-breakdown-grid" style={{ marginTop: 14 }}><section className="owner-breakdown-panel"><h3>Payout history</h3>{payoutData.requests.map((request) => <article className="owner-breakdown-row" key={request.id}><div><strong>{formatCurrency(request.amountCents)}</strong>{request.payoutAccountSnapshot && <small> → {request.payoutAccountSnapshot.methodType} ({request.payoutAccountSnapshot.maskedAccountNumber})</small>}<small>{new Date(request.requestedAt).toLocaleString()}</small>{request.payoutReference && <small>Ref: {request.payoutReference}</small>}{request.reviewReason && <small> · {request.reviewReason}</small>}</div><span className={`payout-status-badge ${request.status.toLowerCase()}`}>{request.status}</span></article>)}{payoutData.pagination.totalPages > 1 && <nav className="owner-payout-pagination" aria-label="Payout history pages"><button type="button" disabled={!payoutData.pagination.hasPreviousPage} onClick={() => setPayoutPage((current) => current - 1)}>Previous</button><span>Page {payoutData.pagination.page} of {payoutData.pagination.totalPages}</span><button type="button" disabled={!payoutData.pagination.hasNextPage} onClick={() => setPayoutPage((current) => current + 1)}>Next</button></nav>}</section></div>}
+        {payoutData.requests.length > 0 && <div className="owner-breakdown-grid csp-inline-6b594fb0cf7f" ><section className="owner-breakdown-panel"><h3>Payout history</h3>{payoutData.requests.map((request) => <article className="owner-breakdown-row" key={request.id}><div><strong>{formatCurrency(request.amountCents)}</strong>{request.payoutAccountSnapshot && <small> → {request.payoutAccountSnapshot.methodType} ({request.payoutAccountSnapshot.maskedAccountNumber})</small>}<small>{new Date(request.requestedAt).toLocaleString()}</small>{request.payoutReference && <small>Ref: {request.payoutReference}</small>}{request.reviewReason && <small> · {request.reviewReason}</small>}</div><span className={`payout-status-badge ${request.status.toLowerCase()}`}>{request.status}</span></article>)}{payoutData.pagination.totalPages > 1 && <nav className="owner-payout-pagination" aria-label="Payout history pages"><button type="button" disabled={!payoutData.pagination.hasPreviousPage} onClick={() => setPayoutPage((current) => current - 1)}>Previous</button><span>Page {payoutData.pagination.page} of {payoutData.pagination.totalPages}</span><button type="button" disabled={!payoutData.pagination.hasNextPage} onClick={() => setPayoutPage((current) => current + 1)}>Next</button></nav>}</section></div>}
       </section>}
     </div>}
     {error && <p className="owner-operations-error" role="alert">{error}</p>}
@@ -324,7 +324,7 @@ export function RestaurantAnalytics({ adminRestaurantId, section = "earnings" }:
       </section>
     </div>
     {!adminRestaurantId && summary?.refunds && (
-      <section className="owner-breakdown-panel" style={{ marginTop: 14 }} aria-label="Refund history">
+      <section className="owner-breakdown-panel csp-inline-6b594fb0cf7f"  aria-label="Refund history">
         <div className="owner-breakdown-heading">
           <h3>Refund history</h3>
           <span>{summary.refunds.length} requests</span>

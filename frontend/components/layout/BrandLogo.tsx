@@ -1,5 +1,3 @@
-import Image from "next/image";
-
 export function BrandLogo({
   alt = "",
   className = "",
@@ -12,13 +10,14 @@ export function BrandLogo({
   priority?: boolean;
 }) {
   return (
-    <Image
+    // Keep this small, local brand asset out of next/image's injected style attribute.
+    <img
       src="/images/biteway-logo.webp"
       width={768}
       height={512}
-      sizes="180px"
       alt={alt}
-      priority={priority}
+      loading={priority ? "eager" : "lazy"}
+      fetchPriority={priority ? "high" : undefined}
       className={`brand-logo-image${pulse ? " brand-logo-image--loading" : ""}${className ? ` ${className}` : ""}`}
     />
   );

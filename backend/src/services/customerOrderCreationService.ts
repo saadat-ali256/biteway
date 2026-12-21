@@ -234,6 +234,9 @@ export async function createOwnedCustomerOrder(customerId: string, body: unknown
   if (input.paymentMethod !== PAYMENT_METHOD.COD && input.paymentMethod !== PAYMENT_METHOD.STRIPE) {
     throw new RiderError(400, "VALIDATION_ERROR", "Payment method is invalid.", ["paymentMethod"]);
   }
+  if (input.type === "PICKUP" && input.paymentMethod !== PAYMENT_METHOD.STRIPE) {
+    throw new RiderError(400, "VALIDATION_ERROR", "Pickup orders require advance card payment.", ["paymentMethod"]);
+  }
   if (input.paymentMethod === PAYMENT_METHOD.STRIPE &&
     (!process.env.STRIPE_SECRET_KEY || !process.env.STRIPE_WEBHOOK_SECRET)) {
     throw new RiderError(503, "PAYMENT_PROVIDER_UNAVAILABLE", "Online payments are not configured.");

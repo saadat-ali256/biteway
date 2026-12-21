@@ -343,7 +343,7 @@ export default function CustomerOrderTrackingPage() {
                 ) : (
                   <section className="tracking-payment bw-track-card">
                     <h2>Waiting for rider assignment</h2>
-                    <p style={{ marginTop: 6 }}>
+                    <p className="csp-inline-2a0831c1a8c1">
                       Live tracking is disabled until a courier accepts this delivery. Once a rider is assigned, the live bike map and ETA will appear here automatically.
                     </p>
                   </section>

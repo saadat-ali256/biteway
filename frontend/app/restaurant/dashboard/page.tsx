@@ -133,16 +133,16 @@ export default function RestaurantOwnerDashboardPage() {
   const suspended = dashboard.account.status === "SUSPENDED";
 
   if (!approved && !adminRestaurantId) {
-    return <main className="owner-dashboard" style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: "32px 16px" }}>
-      <section className="owner-status-card pending" style={{ maxWidth: 560, width: "100%", background: "#ffffff", border: "1px solid #e3ece9", borderRadius: 20, padding: 28, display: "grid", gap: 16, boxShadow: "0 12px 32px rgba(23, 43, 42, 0.08)" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-          <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: "0.08em", color: "#0d9488" }}>RESTAURANT VERIFICATION</span>
+    return <main className="owner-dashboard workspace-verification-shell">
+      <section className="owner-status-card pending workspace-verification-card">
+        <div className="workspace-verification-heading">
+          <span className="workspace-verification-eyebrow">RESTAURANT VERIFICATION</span>
           <span className={`owner-status ${status.toLowerCase()}`}>{status}</span>
         </div>
-        <h1 style={{ margin: 0, fontSize: 24, color: "#172b2a" }}>
+        <h1 className="workspace-verification-title">
           {rejected ? "Application Not Approved" : suspended ? "Restaurant Account Suspended" : "Account Not Approved Yet"}
         </h1>
-        <p style={{ margin: 0, color: "#647572", lineHeight: 1.6 }}>
+        <p className="workspace-verification-copy">
           {rejected
             ? dashboard.restaurant.rejectionReason || "Your restaurant application was rejected by Admin. You can update your details below and resubmit."
             : suspended
@@ -150,11 +150,11 @@ export default function RestaurantOwnerDashboardPage() {
               : "Aap ka restaurant account abhi Admin ki taraf se approve nahi hua. Jab Admin aap ki application approve kar dega to aap ka Restaurant Dashboard yahan open ho jayega."}
         </p>
         {rejected && <RestaurantResubmissionForm dashboard={dashboard} onResubmitted={setDashboard} />}
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 4 }}>
+        <div className="workspace-verification-actions">
           <button type="button" className="owner-primary" onClick={() => void getRestaurantOwnerDashboard().then(setDashboard).catch(() => undefined)}>
             Refresh Status
           </button>
-          <Link href="/account" className="rider-availability-toggle offline-action" style={{ textDecoration: "none", display: "inline-flex", alignItems: "center" }}>
+          <Link href="/account" className="rider-availability-toggle offline-action workspace-verification-link">
             Back to Account
           </Link>
           <Link href="/" className="workspace-home-link" aria-label="Back to BiteWay home"><Home size={16} aria-hidden="true" /><span>Home</span></Link>

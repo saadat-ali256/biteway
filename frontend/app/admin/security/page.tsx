@@ -80,15 +80,15 @@ export default function AdminSecurityPage() {
                 ["Escalated tickets", data.securityAlerts.counters.escalatedTickets, "Awaiting admin reply"],
                 ["AI rate limits (24h)", data.securityAlerts.counters.aiRateLimited24h, `${data.securityAlerts.counters.aiErrors24h} AI errors (24h)`]
               ].map(([label, count, detail]) => (
-                <article key={String(label)} className="admin-stat-card" style={{ display: "grid", gap: 6, alignContent: "start" }}>
-                  <span style={{ fontSize: 12, fontWeight: 600, color: "#657079" }}>{label}</span>
-                  <strong style={{ fontSize: 24, lineHeight: 1.1 }}>{count}</strong>
-                  <small style={{ fontSize: 12, color: "#657079" }}>{detail}</small>
+                <article key={String(label)} className="admin-stat-card csp-inline-7c8cdd1ecc62" >
+                  <span className="csp-inline-d78599e79e52">{label}</span>
+                  <strong className="csp-inline-47907be12052">{count}</strong>
+                  <small className="csp-inline-7390bb525500">{detail}</small>
                 </article>
               ))}
             </section>
 
-            <section className="admin-activity" style={{ marginTop: "1.25rem" }}>
+            <section className="admin-activity csp-inline-7380a553773a" >
               <div className="admin-section-heading">
                 <div><span className="admin-eyebrow">LIVE ALERTS</span><h2>Operational Security Alerts</h2></div>
               </div>
@@ -107,10 +107,10 @@ export default function AdminSecurityPage() {
               )}
             </section>
 
-            <section className="admin-activity" style={{ marginTop: "1.25rem" }}>
-              <div className="admin-section-heading" style={{ flexWrap: "wrap", gap: 10 }}>
+            <section className="admin-activity csp-inline-7380a553773a" >
+              <div className="admin-section-heading csp-inline-51396c44e05f" >
                 <div><span className="admin-eyebrow">IMMUTABLE TRAIL</span><h2>Admin Audit Logs ({data.auditLogs.length})</h2></div>
-                <div className="admin-payment-filters" style={{ margin: 0 }}>
+                <div className="admin-payment-filters csp-inline-eeaf79207963" >
                   <select aria-label="Filter audit entity type" value={entityType} onChange={(e) => setEntityType(e.target.value)}>
                     <option value="ALL">All entities</option>
                     <option value="USER">Admin Users</option>

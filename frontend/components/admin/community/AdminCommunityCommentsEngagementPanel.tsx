@@ -76,12 +76,12 @@ export function AdminCommunityCommentsEngagementPanel() {
         </div>
       </div>
 
-      {error && <div className="admin-error" style={{ margin: 16 }} role="alert"><span>{error}</span></div>}
+      {error && <div className="admin-error csp-inline-faced44abefe"  role="alert"><span>{error}</span></div>}
       {notice && <div className="restaurant-success"><span>✓</span> {notice} <button type="button" onClick={() => setNotice("")}>×</button></div>}
 
       {subTab === "comments" && (
         <>
-          <div style={{ padding: "12px 20px", display: "flex", flexWrap: "wrap", gap: 10 }}>
+          <div className="csp-inline-f428f5a55f2b">
             <div className="restaurant-search"><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search comment text…" /></div>
             <div className="restaurant-status-filter">
               <select value={status} onChange={(e) => setStatus(e.target.value)}>
@@ -104,17 +104,17 @@ export function AdminCommunityCommentsEngagementPanel() {
               </thead>
               <tbody>
                 {loading ? (
-                  <tr><td colSpan={4} style={{ textAlign: "center" }}>Loading comments…</td></tr>
+                  <tr><td colSpan={4} className="csp-inline-cbf894ea3d98">Loading comments…</td></tr>
                 ) : comments.length === 0 ? (
-                  <tr><td colSpan={4} style={{ textAlign: "center" }}>No comments found.</td></tr>
+                  <tr><td colSpan={4} className="csp-inline-cbf894ea3d98">No comments found.</td></tr>
                 ) : (
                   comments.map((c) => (
                     <tr key={c.id}>
                       <td data-label="Author"><strong>{c.author.displayName}</strong><small>@{c.author.username} · {c.parentCommentId ? "Reply" : "Comment"}</small></td>
                       <td data-label="Comment">
                         {editingId === c.id ? (
-                          <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                            <input className="bw-input" style={{ flex: "1 1 160px" }} value={editingText} onChange={(e) => setEditingText(e.target.value)} />
+                          <div className="csp-inline-880937ed4d0c">
+                            <input className="bw-input csp-inline-9fcd31d205b4"  value={editingText} onChange={(e) => setEditingText(e.target.value)} />
                             <button type="button" className="restaurant-action-approve" onClick={() => void moderate(c.id, "EDIT", editingText)}>Save</button>
                             <button type="button" className="restaurant-action-secondary" onClick={() => setEditingId(null)}>Cancel</button>
                           </div>
@@ -144,25 +144,25 @@ export function AdminCommunityCommentsEngagementPanel() {
       )}
 
       {subTab === "engagement" && engagement && (
-        <div style={{ padding: 20, display: "grid", gap: 18 }}>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))", gap: 14 }}>
-            <section className="admin-activity" style={{ marginTop: 0 }}>
+        <div className="csp-inline-215eb076dc7c">
+          <div className="csp-inline-d6f33ecb8558">
+            <section className="admin-activity csp-inline-7498c9d56c4e" >
               <h3>Suspicious Like Velocity (24h)</h3>
               {engagement.suspiciousActivity.highVolumeLikes24h.length === 0 ? (
-                <p style={{ fontSize: 12, color: "var(--bw-muted)" }}>No suspicious like spikes detected.</p>
+                <p className="csp-inline-1cd0a9628f9a">No suspicious like spikes detected.</p>
               ) : (
                 engagement.suspiciousActivity.highVolumeLikes24h.map((s: any) => (
-                  <div key={s.userId} style={{ fontSize: 12, padding: "6px 0" }}>@{s.username}: {s.count24h} likes in 24h</div>
+                  <div key={s.userId} className="csp-inline-df5240cf1471">@{s.username}: {s.count24h} likes in 24h</div>
                 ))
               )}
             </section>
-            <section className="admin-activity" style={{ marginTop: 0 }}>
+            <section className="admin-activity csp-inline-7498c9d56c4e" >
               <h3>Suspicious Follow Velocity (24h)</h3>
               {engagement.suspiciousActivity.highVolumeFollows24h.length === 0 ? (
-                <p style={{ fontSize: 12, color: "var(--bw-muted)" }}>No suspicious follow spikes detected.</p>
+                <p className="csp-inline-1cd0a9628f9a">No suspicious follow spikes detected.</p>
               ) : (
                 engagement.suspiciousActivity.highVolumeFollows24h.map((s: any) => (
-                  <div key={s.userId} style={{ fontSize: 12, padding: "6px 0" }}>@{s.username}: {s.count24h} follows in 24h</div>
+                  <div key={s.userId} className="csp-inline-df5240cf1471">@{s.username}: {s.count24h} follows in 24h</div>
                 ))
               )}
             </section>

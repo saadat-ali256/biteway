@@ -144,17 +144,17 @@ function CommunityFeedContent() {
             aria-label="Search BiteWay Community"
           />
           {activeSearch && (
-            <button type="button" className="community-btn-secondary" style={{ minHeight: 30, padding: "0 10px", fontSize: 12 }} onClick={clearSearch}>
+            <button type="button" className="community-btn-secondary csp-inline-459d280b9128"  onClick={clearSearch}>
               Clear
             </button>
           )}
-          <button type="submit" className="community-btn-primary" style={{ minHeight: 32, padding: "0 14px", fontSize: 12 }}>
+          <button type="submit" className="community-btn-primary csp-inline-1c90829d3a7c" >
             Search
           </button>
         </form>
 
         {!activeSearch && (
-          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+          <div className="csp-inline-1fbbba58e518">
             <div className="community-tabs" role="tablist" aria-label="Feed tabs">
               {(
                 [
@@ -184,10 +184,10 @@ function CommunityFeedContent() {
               ))}
             </div>
 
-            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <div className="csp-inline-7a3bd2168cf4">
               <select
-                className="bw-input"
-                style={{ minHeight: 36, width: "auto", fontSize: 12, borderRadius: 999, padding: "0 12px" }}
+                className="bw-input csp-inline-8046aac98744"
+
                 value={roleFilter}
                 onChange={(e) => setRoleFilter(e.target.value)}
                 aria-label="Filter posts by role"
@@ -204,14 +204,14 @@ function CommunityFeedContent() {
 
       {/* Share prompt card */}
       {!activeSearch && (
-        <section className="community-card" style={{ marginBottom: 16, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <span style={{ width: 40, height: 40, borderRadius: 12, background: "#e6f7f5", color: "#087f78", display: "grid", placeItems: "center" }}>
+        <section className="community-card csp-inline-3e4d91c222e6" >
+          <div className="csp-inline-fbd04c40697d">
+            <span className="csp-inline-0a50d4aa0a70">
               <Sparkles size={20} />
             </span>
             <div>
-              <strong style={{ fontSize: 14, display: "block" }}>Share your BiteWay moment</strong>
-              <span style={{ fontSize: 12, color: "var(--bw-muted)" }}>
+              <strong className="csp-inline-1c2d64d378e7">Share your BiteWay moment</strong>
+              <span className="csp-inline-1cd0a9628f9a">
                 Customers, kitchens, and riders share real dishes and stories here.
               </span>
             </div>
@@ -223,35 +223,35 @@ function CommunityFeedContent() {
       )}
 
       {error && (
-        <div className="community-card" style={{ borderColor: "#f2c0c4", background: "#fff5f5", color: "#b81f2b", marginBottom: 16 }} role="alert">
+        <div className="community-card csp-inline-1196ad88196a"  role="alert">
           <strong>Unable to load community content</strong>
-          <p style={{ margin: "6px 0 10px", fontSize: 13 }}>{error}</p>
+          <p className="csp-inline-637d35b4a5ad">{error}</p>
           <button type="button" className="community-btn-secondary" onClick={() => void loadFeed(1, false)}>Try again</button>
         </div>
       )}
 
       {/* Search Results View */}
       {activeSearch && searchResults && !loading && (
-        <div style={{ display: "grid", gap: 16 }}>
+        <div className="csp-inline-cb61887a02bf">
           <section className="community-card">
-            <h3 style={{ margin: "0 0 10px", fontSize: 15 }}>Matching People ({searchResults.users.length})</h3>
+            <h3 className="csp-inline-34f55553b9f1">Matching People ({searchResults.users.length})</h3>
             {searchResults.users.length === 0 ? (
-              <p style={{ margin: 0, fontSize: 13, color: "var(--bw-muted)" }}>No profiles matched "{activeSearch}".</p>
+              <p className="csp-inline-d5041c2380fb">No profiles matched "{activeSearch}".</p>
             ) : (
-              <div style={{ display: "grid", gap: 10 }}>
+              <div className="csp-inline-bb1badad51b4">
                 {searchResults.users.map((p) => (
-                  <Link key={p.id} href={`/community/profile/${encodeURIComponent(p.username)}`} style={{ display: "flex", alignItems: "center", gap: 10, textDecoration: "none", color: "inherit" }}>
+                  <Link key={p.id} href={`/community/profile/${encodeURIComponent(p.username)}`} className="csp-inline-16e9c00d49ea">
                     {p.avatarUrl ? (
                       <img src={apiAssetUrl(p.avatarUrl)} alt="" className="community-avatar" />
                     ) : (
                       <span className="community-avatar-fallback">{p.displayName.slice(0, 1).toUpperCase()}</span>
                     )}
                     <div>
-                      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                        <strong style={{ fontSize: 14 }}>{p.displayName}</strong>
+                      <div className="csp-inline-7a3bd2168cf4">
+                        <strong className="csp-inline-7fced492d671">{p.displayName}</strong>
                         <span className={roleBadgeClass(p.communityRole)}>{p.roleBadge}</span>
                       </div>
-                      <div style={{ fontSize: 12, color: "var(--bw-muted)" }}>@{p.username} · {p.followersCount} followers</div>
+                      <div className="csp-inline-1cd0a9628f9a">@{p.username} · {p.followersCount} followers</div>
                     </div>
                   </Link>
                 ))}
@@ -260,9 +260,9 @@ function CommunityFeedContent() {
           </section>
 
           <section className="community-card">
-            <h3 style={{ margin: "0 0 10px", fontSize: 15 }}>Matching Hashtags ({searchResults.hashtags.length})</h3>
+            <h3 className="csp-inline-34f55553b9f1">Matching Hashtags ({searchResults.hashtags.length})</h3>
             {searchResults.hashtags.length === 0 ? (
-              <p style={{ margin: 0, fontSize: 13, color: "var(--bw-muted)" }}>No hashtags matched "{activeSearch}".</p>
+              <p className="csp-inline-d5041c2380fb">No hashtags matched "{activeSearch}".</p>
             ) : (
               <div className="community-hashtags">
                 {searchResults.hashtags.map((h) => (
@@ -275,10 +275,10 @@ function CommunityFeedContent() {
           </section>
 
           <section>
-            <h3 style={{ margin: "0 0 12px", fontSize: 15 }}>Matching Posts ({searchResults.posts.length})</h3>
+            <h3 className="csp-inline-facaef0b5908">Matching Posts ({searchResults.posts.length})</h3>
             {searchResults.posts.length === 0 ? (
-              <div className="community-card" style={{ textAlign: "center", padding: 28 }}>
-                <p style={{ margin: 0, color: "var(--bw-muted)" }}>No food posts matched "{activeSearch}".</p>
+              <div className="community-card csp-inline-e16adcdcd56e" >
+                <p className="csp-inline-e0c946afdc40">No food posts matched "{activeSearch}".</p>
               </div>
             ) : (
               searchResults.posts.map((post) => (
@@ -312,18 +312,18 @@ function CommunityFeedContent() {
 
       {/* Loading Skeletons */}
       {loading && (
-        <div style={{ display: "grid", gap: 16 }}>
+        <div className="csp-inline-cb61887a02bf">
           {[1, 2, 3].map((idx) => (
-            <div key={idx} className="community-card" style={{ display: "grid", gap: 12 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <div className="community-skeleton" style={{ width: 42, height: 42, borderRadius: "50%" }} />
-                <div style={{ display: "grid", gap: 6, flex: 1 }}>
-                  <div className="community-skeleton" style={{ width: "38%", height: 14 }} />
-                  <div className="community-skeleton" style={{ width: "24%", height: 10 }} />
+            <div key={idx} className="community-card csp-inline-c756170fb2da" >
+              <div className="csp-inline-fbd04c40697d">
+                <div className="community-skeleton csp-inline-681c5925d7a1"  />
+                <div className="csp-inline-759549102e0b">
+                  <div className="community-skeleton csp-inline-79f9459c1a48"  />
+                  <div className="community-skeleton csp-inline-829f2d86b5b8"  />
                 </div>
               </div>
-              <div className="community-skeleton" style={{ width: "100%", height: 240 }} />
-              <div className="community-skeleton" style={{ width: "70%", height: 14 }} />
+              <div className="community-skeleton csp-inline-c2e02668842e"  />
+              <div className="community-skeleton csp-inline-a919fd4149c6"  />
             </div>
           ))}
         </div>
@@ -331,12 +331,12 @@ function CommunityFeedContent() {
 
       {/* Main Feed List */}
       {!loading && !activeSearch && posts.length === 0 && (
-        <div className="community-card" style={{ textAlign: "center", padding: "40px 20px", display: "grid", gap: 10, justifyItems: "center" }}>
-          <span style={{ width: 52, height: 52, borderRadius: 16, background: "#e6f7f5", color: "#087f78", display: "grid", placeItems: "center" }}>
+        <div className="community-card csp-inline-2b72b4d95d17" >
+          <span className="csp-inline-2d372c38ef63">
             <UserRound size={24} />
           </span>
-          <h3 style={{ margin: 0, fontSize: 18 }}>No posts here yet</h3>
-          <p style={{ margin: 0, fontSize: 13, color: "var(--bw-muted)", maxWidth: 380 }}>
+          <h3 className="csp-inline-564574067766">No posts here yet</h3>
+          <p className="csp-inline-0cc087eda8f9">
             {tab === "following"
               ? "Follow customers, restaurant kitchens, or riders to fill your Following feed."
               : "Be the first to share a delicious BiteWay meal photo with the community."}
@@ -364,7 +364,7 @@ function CommunityFeedContent() {
           ))}
 
           {hasNextPage && (
-            <div style={{ textAlign: "center", marginTop: 12 }}>
+            <div className="csp-inline-a2bcf2f08659">
               <button
                 type="button"
                 className="community-btn-secondary"

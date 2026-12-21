@@ -12,6 +12,8 @@ import "./loading.css";
 import "./customer-pages.css";
 import "../components/orders/live-tracking-map.css";
 import "./dashboard-theme.css";
+import "./csp-style-migration.css";
+import "./csp-dynamic-styles.css";
 export const metadata: Metadata = { title: "BiteWay | Food delivery", description: "Discover local restaurants and order food.", icons: { icon: "/icon.png" } };
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   await connection();

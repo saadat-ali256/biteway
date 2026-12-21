@@ -397,7 +397,7 @@ export function RestaurantOverviewPanel({
                   fill={idx === (hoveredIdx ?? chartPoints.length - 1) ? "#16a34a" : "#ffffff"}
                   stroke="#16a34a"
                   strokeWidth="1.8"
-                  style={{ cursor: "pointer" }}
+                  className="rest-ov-chart-point"
                   onMouseEnter={() => setHoveredIdx(idx)}
                   onMouseLeave={() => setHoveredIdx(null)}
                 />
@@ -432,7 +432,7 @@ export function RestaurantOverviewPanel({
               <span>Delivery</span>
               <div className="rest-ov-bar-row">
                 <strong>{deliveryRow?.orderCount ?? 0}</strong>
-                <div className="rest-ov-track"><i className="orange" style={{ width: `${deliveryPct}%` }} /></div>
+                <div className="rest-ov-track"><progress className="orange" value={deliveryPct} max={100} aria-label="Delivery orders percentage" /></div>
                 <small>{deliveryPct}%</small>
               </div>
             </div>
@@ -440,7 +440,7 @@ export function RestaurantOverviewPanel({
               <span>Pickup</span>
               <div className="rest-ov-bar-row">
                 <strong>{pickupRow?.orderCount ?? 0}</strong>
-                <div className="rest-ov-track"><i className="amber" style={{ width: `${pickupPct}%` }} /></div>
+                <div className="rest-ov-track"><progress className="amber" value={pickupPct} max={100} aria-label="Pickup orders percentage" /></div>
                 <small>{pickupPct}%</small>
               </div>
             </div>
@@ -448,7 +448,7 @@ export function RestaurantOverviewPanel({
               <span>Online</span>
               <div className="rest-ov-bar-row">
                 <strong>{stripeRow?.orderCount ?? 0}</strong>
-                <div className="rest-ov-track"><i className="green" style={{ width: `${stripePct}%` }} /></div>
+                <div className="rest-ov-track"><progress className="green" value={stripePct} max={100} aria-label="Online payment orders percentage" /></div>
                 <small>{stripePct}%</small>
               </div>
             </div>

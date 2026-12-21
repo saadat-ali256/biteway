@@ -78,15 +78,15 @@ export default function CommunityNotificationsPage() {
 
   return (
     <CommunityShell>
-      <section className="community-card" style={{ marginBottom: 16 }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
+      <section className="community-card csp-inline-90441d48fe4b" >
+        <div className="csp-inline-35f6cb0311cd">
           <div>
-            <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "1.4px", color: "#087f78" }}>COMMUNITY ACTIVITY</span>
-            <h1 style={{ margin: "4px 0 0", fontSize: 22, fontWeight: 800 }}>
+            <span className="csp-inline-48b599fd7256">COMMUNITY ACTIVITY</span>
+            <h1 className="csp-inline-0d815e064d2e">
               Notifications {unreadCount > 0 ? `(${unreadCount} unread)` : ""}
             </h1>
           </div>
-          <div style={{ display: "flex", gap: 8 }}>
+          <div className="csp-inline-22e013774335">
             <button
               type="button"
               className={unreadOnly ? "community-btn-primary" : "community-btn-secondary"}
@@ -104,13 +104,13 @@ export default function CommunityNotificationsPage() {
       </section>
 
       {error && <div className="community-card" role="alert">{error}</div>}
-      {loading && <div className="community-card"><div className="community-skeleton" style={{ height: 180 }} /></div>}
+      {loading && <div className="community-card"><div className="community-skeleton csp-inline-05376cea89e6"  /></div>}
 
       {!loading && !error && items.length === 0 && (
-        <div className="community-card" style={{ textAlign: "center", padding: 36, display: "grid", gap: 10, justifyItems: "center" }}>
+        <div className="community-card csp-inline-a9282fe37563" >
           <Bell size={28} color="#13b8ac" />
-          <strong style={{ fontSize: 16 }}>You are all caught up</strong>
-          <p style={{ margin: 0, fontSize: 13, color: "var(--bw-muted)" }}>
+          <strong className="csp-inline-d4f30425a187">You are all caught up</strong>
+          <p className="csp-inline-d5041c2380fb">
             Likes, comments, replies, new followers, and community updates will appear here.
           </p>
           <Link href="/community" className="community-btn-primary">Back to feed</Link>
@@ -118,33 +118,23 @@ export default function CommunityNotificationsPage() {
       )}
 
       {!loading && items.length > 0 && (
-        <div style={{ display: "grid", gap: 10 }}>
+        <div className="csp-inline-bb1badad51b4">
           {items.map((item) => (
             <button
               key={item.id}
               type="button"
-              className="community-card"
+              className={`community-card community-notification-card${item.isRead ? "" : " is-unread"}`}
               onClick={() => void handleRead(item)}
-              style={{
-                textAlign: "left",
-                cursor: "pointer",
-                borderColor: item.isRead ? "var(--bw-border)" : "#a9e3dd",
-                background: item.isRead ? "#ffffff" : "#f2fbfa",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: 12
-              }}
             >
-              <div style={{ display: "grid", gap: 4 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  {!item.isRead && <span style={{ width: 8, height: 8, borderRadius: "50%", background: "#13b8ac" }} />}
-                  <strong style={{ fontSize: 14 }}>{item.title}</strong>
+              <div className="csp-inline-a32823d65a41">
+                <div className="csp-inline-d2084bedb355">
+                  {!item.isRead && <span className="csp-inline-ba552137ad73" />}
+                  <strong className="csp-inline-7fced492d671">{item.title}</strong>
                 </div>
-                <span style={{ fontSize: 13, color: "var(--bw-muted)" }}>{item.message}</span>
-                <small style={{ fontSize: 11, color: "var(--bw-muted)" }}>{new Date(item.createdAt).toLocaleString()}</small>
+                <span className="csp-inline-9a57bf0acea6">{item.message}</span>
+                <small className="csp-inline-cd7646a033af">{new Date(item.createdAt).toLocaleString()}</small>
               </div>
-              <span style={{ fontSize: 11, fontWeight: 700, color: "#087f78" }}>{item.isRead ? "Read" : "New"}</span>
+              <span className="csp-inline-4a6ee0a0a2fb">{item.isRead ? "Read" : "New"}</span>
             </button>
           ))}
         </div>

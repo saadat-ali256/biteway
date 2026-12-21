@@ -49,23 +49,23 @@ export function ReportModal({
   return (
     <div className="community-modal-backdrop" onClick={onClose} role="dialog" aria-modal="true" aria-label="Report content">
       <div className="community-modal" onClick={(e) => e.stopPropagation()}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
-          <h3 style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>Report {targetType.toLowerCase()}</h3>
-          <button type="button" className="community-btn-secondary" style={{ minHeight: 34, padding: "0 10px" }} onClick={onClose} aria-label="Close report dialog">
+        <div className="csp-inline-669c1fc857ab">
+          <h3 className="csp-inline-b36a4c5fa248">Report {targetType.toLowerCase()}</h3>
+          <button type="button" className="community-btn-secondary csp-inline-d6ed3d8f48cb"  onClick={onClose} aria-label="Close report dialog">
             <X size={16} />
           </button>
         </div>
 
         {done ? (
-          <div style={{ display: "grid", gap: 14 }}>
-            <p style={{ margin: 0, color: "#087f78", fontWeight: 650 }}>
+          <div className="csp-inline-988f74ac5e00">
+            <p className="csp-inline-e0a8138af561">
               Thank you. Your report has been submitted for Super Admin moderation review.
             </p>
             <button type="button" className="community-btn-primary" onClick={onClose}>Close</button>
           </div>
         ) : (
-          <form onSubmit={(e) => void submit(e)} style={{ display: "grid", gap: 14 }}>
-            <label style={{ display: "grid", gap: 6, fontSize: 13, fontWeight: 650 }}>
+          <form onSubmit={(e) => void submit(e)} className="csp-inline-988f74ac5e00">
+            <label className="csp-inline-d9a88e91eed4">
               Reason
               <select
                 className="bw-input"
@@ -78,11 +78,11 @@ export function ReportModal({
               </select>
             </label>
 
-            <label style={{ display: "grid", gap: 6, fontSize: 13, fontWeight: 650 }}>
+            <label className="csp-inline-d9a88e91eed4">
               Details (optional)
               <textarea
-                className="bw-input"
-                style={{ minHeight: 90, padding: 12, resize: "vertical" }}
+                className="bw-input csp-inline-7909d38b3c32"
+
                 maxLength={500}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
@@ -90,9 +90,9 @@ export function ReportModal({
               />
             </label>
 
-            {error && <p style={{ margin: 0, color: "#b81f2b", fontSize: 13 }} role="alert">{error}</p>}
+            {error && <p className="csp-inline-c1a569a6692d" role="alert">{error}</p>}
 
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
+            <div className="csp-inline-820872603b31">
               <button type="button" className="community-btn-secondary" onClick={onClose} disabled={busy}>Cancel</button>
               <button type="submit" className="community-btn-primary" disabled={busy}>
                 {busy ? "Submitting…" : "Submit report"}

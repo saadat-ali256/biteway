@@ -107,33 +107,33 @@ export function AdminCommunitySettingsNotificationsPanel({ initialMode = "settin
         </div>
       </div>
 
-      {error && <div className="admin-error" style={{ margin: 16 }} role="alert"><span>{error}</span></div>}
+      {error && <div className="admin-error csp-inline-faced44abefe"  role="alert"><span>{error}</span></div>}
       {notice && <div className="restaurant-success"><span>✓</span> {notice} <button type="button" onClick={() => setNotice("")}>×</button></div>}
 
       {loading ? (
-        <div style={{ padding: 20 }}>Loading…</div>
+        <div className="csp-inline-c61cfc553236">Loading…</div>
       ) : mode === "settings" && settings ? (
-        <form onSubmit={(e) => void saveSettings(e)} style={{ padding: 20, display: "grid", gap: 16 }}>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12 }}>
-            <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
+        <form onSubmit={(e) => void saveSettings(e)} className="csp-inline-e3355bd5dd70">
+          <div className="csp-inline-9e024c331b15">
+            <label className="csp-inline-751fa6b363aa">
               <input type="checkbox" checked={settings.publicFeedVisible} onChange={(e) => setSettings({ ...settings, publicFeedVisible: e.target.checked })} />
               Public feed visible to logged-out visitors
             </label>
-            <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
+            <label className="csp-inline-751fa6b363aa">
               <input type="checkbox" checked={settings.allowComments} onChange={(e) => setSettings({ ...settings, allowComments: e.target.checked })} />
               Allow comments & replies
             </label>
-            <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
+            <label className="csp-inline-751fa6b363aa">
               <input type="checkbox" checked={settings.allowFollows} onChange={(e) => setSettings({ ...settings, allowFollows: e.target.checked })} />
               Allow follow relationships
             </label>
-            <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
+            <label className="csp-inline-751fa6b363aa">
               <input type="checkbox" checked={settings.maintenanceMode} onChange={(e) => setSettings({ ...settings, maintenanceMode: e.target.checked })} />
               Community Maintenance Mode
             </label>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12 }}>
+          <div className="csp-inline-5e32c80b0561">
             <label className="restaurant-reason-field"><span>Max image size (MB)</span>
               <input className="bw-input" type="number" min={1} max={20} value={settings.maxImageSizeMb} onChange={(e) => setSettings({ ...settings, maxImageSizeMb: Number(e.target.value) })} />
             </label>
@@ -151,11 +151,11 @@ export function AdminCommunitySettingsNotificationsPanel({ initialMode = "settin
             </label>
           </div>
 
-          <div style={{ display: "grid", gap: 8 }}>
-            <strong style={{ fontSize: 12 }}>Allowed Image Formats</strong>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "10px 16px" }}>
+          <div className="csp-inline-e9ca3f045da2">
+            <strong className="csp-inline-8ae016ed5a3d">Allowed Image Formats</strong>
+            <div className="csp-inline-a81bfb500d75">
               {["image/jpeg", "image/png", "image/webp"].map((fmt) => (
-                <label key={fmt} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12 }}>
+                <label key={fmt} className="csp-inline-2d14618f8012">
                   <input type="checkbox" checked={settings.allowedImageFormats.includes(fmt)} onChange={() => toggleFormat(fmt)} />
                   {fmt}
                 </label>
@@ -163,22 +163,22 @@ export function AdminCommunitySettingsNotificationsPanel({ initialMode = "settin
             </div>
           </div>
 
-          <div style={{ display: "grid", gap: 8 }}>
-            <strong style={{ fontSize: 12 }}>Posting Permissions by Role</strong>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "10px 16px" }}>
-              <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12 }}>
+          <div className="csp-inline-e9ca3f045da2">
+            <strong className="csp-inline-8ae016ed5a3d">Posting Permissions by Role</strong>
+            <div className="csp-inline-a81bfb500d75">
+              <label className="csp-inline-2d14618f8012">
                 <input type="checkbox" checked={settings.postingPermissions.customer} onChange={(e) => setSettings({ ...settings, postingPermissions: { ...settings.postingPermissions, customer: e.target.checked } })} /> Customers
               </label>
-              <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12 }}>
+              <label className="csp-inline-2d14618f8012">
                 <input type="checkbox" checked={settings.postingPermissions.restaurantOwner} onChange={(e) => setSettings({ ...settings, postingPermissions: { ...settings.postingPermissions, restaurantOwner: e.target.checked } })} /> Restaurant Owners
               </label>
-              <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12 }}>
+              <label className="csp-inline-2d14618f8012">
                 <input type="checkbox" checked={settings.postingPermissions.rider} onChange={(e) => setSettings({ ...settings, postingPermissions: { ...settings.postingPermissions, rider: e.target.checked } })} /> Riders
               </label>
             </div>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12 }}>
+          <div className="csp-inline-ccda2c635480">
             <label className="restaurant-reason-field"><span>Posts / hour limit</span>
               <input className="bw-input" type="number" min={1} max={200} value={settings.rateLimits.postsPerHour} onChange={(e) => setSettings({ ...settings, rateLimits: { ...settings.rateLimits, postsPerHour: Number(e.target.value) } })} />
             </label>
@@ -211,21 +211,21 @@ export function AdminCommunitySettingsNotificationsPanel({ initialMode = "settin
           </div>
         </form>
       ) : notifData ? (
-        <div style={{ padding: 20, display: "grid", gap: 18 }}>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: 10 }}>
+        <div className="csp-inline-215eb076dc7c">
+          <div className="csp-inline-f18aabda52f6">
             <div className="restaurant-detail-field"><span>Total Sent</span><strong>{notifData.summary.totalSent}</strong></div>
             <div className="restaurant-detail-field"><span>Delivered</span><strong>{notifData.summary.totalDelivered}</strong></div>
             <div className="restaurant-detail-field"><span>Failed</span><strong>{notifData.summary.totalFailed}</strong></div>
             <div className="restaurant-detail-field"><span>Read</span><strong>{notifData.summary.totalRead}</strong></div>
           </div>
 
-          <form onSubmit={(e) => void sendAnnouncement(e)} className="admin-activity" style={{ marginTop: 0, display: "grid", gap: 10 }}>
-            <h3 style={{ margin: 0 }}>Send Community Announcement</h3>
+          <form onSubmit={(e) => void sendAnnouncement(e)} className="admin-activity csp-inline-f647ddb042e2" >
+            <h3 className="csp-inline-eeaf79207963">Send Community Announcement</h3>
             <input className="bw-input" value={annTitle} onChange={(e) => setAnnTitle(e.target.value)} placeholder="Announcement title" required />
-            <textarea className="bw-input" style={{ minHeight: 75, padding: 10 }} value={annMessage} onChange={(e) => setAnnMessage(e.target.value)} placeholder="Announcement message…" required />
-            <div style={{ display: "flex", gap: 14, flexWrap: "wrap" }}>
+            <textarea className="bw-input csp-inline-9496546f14d3"  value={annMessage} onChange={(e) => setAnnMessage(e.target.value)} placeholder="Announcement message…" required />
+            <div className="csp-inline-8d2fb3a9b39a">
               {["CUSTOMER", "RESTAURANT_OWNER", "RIDER"].map((r) => (
-                <label key={r} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12 }}>
+                <label key={r} className="csp-inline-2d14618f8012">
                   <input
                     type="checkbox"
                     checked={annRoles.includes(r)}

@@ -76,7 +76,7 @@ function StripePaymentForm({
         className="auth-submit checkout-submit"
         disabled={!stripe || !elements || submitting}
       >
-        <Lock size={16} aria-hidden="true" style={{ marginRight: 8 }} />
+        <Lock className="checkout-icon-spaced" size={16} aria-hidden="true" />
         {submitting && <BiteWayLoading variant="button" message="Processing payment" />}
         {submitting ? "Processing payment…" : `Pay ${price(order.total)} with Stripe`}
       </button>
@@ -187,7 +187,7 @@ function CheckoutPaymentContent() {
       <section className="tracking-shell">
         <div className="tracking-content checkout-content">
           <Link className="checkout-back-link" href={checkoutHref}>
-            <ArrowLeft size={14} aria-hidden="true" style={{ marginRight: 6 }} />
+            <ArrowLeft className="checkout-icon-spaced-small" size={14} aria-hidden="true" />
             Back to checkout
           </Link>
           <div className="checkout-heading">
@@ -202,10 +202,10 @@ function CheckoutPaymentContent() {
           <div className="checkout-layout">
             <div className="checkout-form">
               <section className="checkout-panel">
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 12 }}>
+                <div className="checkout-payment-heading">
                   <div>
                     <span className="tracking-eyebrow">CARD &amp; DIGITAL PAYMENT</span>
-                    <h2 style={{ margin: "4px 0 0" }}>Payment method</h2>
+                    <h2 className="checkout-payment-heading-title">Payment method</h2>
                   </div>
                   <CreditCard size={22} color="#0D9488" aria-hidden="true" />
                 </div>
@@ -213,22 +213,12 @@ function CheckoutPaymentContent() {
                 {paymentPhase === "confirming" && (
                   <div
                     role="status"
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 12,
-                      padding: "16px 18px",
-                      borderRadius: 14,
-                      background: "#f0fdfa",
-                      border: "1px solid #99f6e4",
-                      color: "#0f766e",
-                      marginBottom: 14
-                    }}
+                    className="checkout-payment-status checkout-payment-status--processing"
                   >
                     <BiteWayLoading variant="button" message="Finalizing payment" />
                     <div>
-                      <strong style={{ display: "block", fontSize: 15 }}>Processing payment…</strong>
-                      <span style={{ fontSize: 13 }}>Verifying your card transaction and confirming order…</span>
+                      <strong className="checkout-payment-status-title">Processing payment…</strong>
+                      <span className="checkout-payment-status-detail">Verifying your card transaction and confirming order…</span>
                     </div>
                   </div>
                 )}
@@ -236,37 +226,27 @@ function CheckoutPaymentContent() {
                 {paymentPhase === "done" && (
                   <div
                     role="status"
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 12,
-                      padding: "18px",
-                      borderRadius: 14,
-                      background: "#ecfdf5",
-                      border: "1px solid #86efac",
-                      color: "#166534",
-                      marginBottom: 14
-                    }}
+                    className="checkout-payment-status checkout-payment-status--complete"
                   >
                     <CheckCircle2 size={28} color="#16a34a" aria-hidden="true" />
                     <div>
-                      <strong style={{ display: "block", fontSize: 16 }}>Payment done! Order #{order?.orderReference} confirmed</strong>
-                      <span style={{ fontSize: 13 }}>Taking you to your confirmed order now…</span>
+                      <strong className="checkout-payment-status-title checkout-payment-status-title--complete">Payment done! Order #{order?.orderReference} confirmed</strong>
+                      <span className="checkout-payment-status-detail">Taking you to your confirmed order now…</span>
                     </div>
                   </div>
                 )}
 
                 {statusNote && paymentPhase === "idle" && (
-                  <p className="product-view-notice" role="status" style={{ marginBottom: 14 }}>
+                  <p className="product-view-notice checkout-payment-notice" role="status">
                     {statusNote}
                   </p>
                 )}
 
                 {error && (
-                  <div className="tracking-error" role="alert" style={{ marginBottom: 14 }}>
-                    <p style={{ margin: "0 0 8px" }}>{error}</p>
+                  <div className="tracking-error checkout-payment-error" role="alert">
+                    <p className="checkout-payment-error-message">{error}</p>
                     <button type="button" className="checkout-back-link" onClick={() => void initPayment()}>
-                      <RefreshCw size={14} aria-hidden="true" style={{ marginRight: 6 }} />
+                      <RefreshCw className="checkout-icon-spaced-small" size={14} aria-hidden="true" />
                       Try again
                     </button>
                   </div>
@@ -304,14 +284,14 @@ function CheckoutPaymentContent() {
                         Stripe publishable key is not configured for embedded card entry in this environment.
                         You can still review your order or switch to Cash on Delivery at checkout.
                       </p>
-                      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 12 }}>
+                      <div className="checkout-payment-fallback-actions">
                         {order && (
                           <Link className="commerce-action" href={`/orders/${encodeURIComponent(order.id)}`}>
                             View order #{order.orderReference}
                           </Link>
                         )}
                         <Link className="commerce-action secondary" href={checkoutHref}>
-                          <ArrowLeft size={14} aria-hidden="true" style={{ marginRight: 6 }} />
+                          <ArrowLeft className="checkout-icon-spaced-small" size={14} aria-hidden="true" />
                           Back to checkout
                         </Link>
                       </div>
@@ -321,7 +301,7 @@ function CheckoutPaymentContent() {
               </section>
 
               <section className="checkout-panel">
-                <p className="checkout-note" style={{ margin: 0 }}>
+                <p className="checkout-note checkout-payment-saved-card-note">
                   Saved cards appear in the secure Stripe payment form. You can save a card for future orders or remove a saved card there; BiteWay never stores card numbers or security codes.
                 </p>
               </section>
@@ -345,9 +325,9 @@ function CheckoutPaymentContent() {
                     return <div key={`${item.itemName}-${idx}`}>
                       <span>
                         {item.quantity} × {item.itemName}
-                        {productDiscountCents > 0 && <small style={{ display: "block", color: "#0f766e", fontWeight: 800 }}>−{price(productDiscountCents)} saved · {formatConfiguredDiscountPercent(item.discountPercent)}</small>}
+                        {productDiscountCents > 0 && <small className="checkout-item-savings">−{price(productDiscountCents)} saved · {formatConfiguredDiscountPercent(item.discountPercent)}</small>}
                         {offerItem && offerItem.discountCents > 0 && discountPercent && (
-                          <small style={{ display: "block" }}>
+                          <small className="checkout-item-discount">
                             −{price(offerItem.discountCents)} · {discountPercent}
                           </small>
                         )}

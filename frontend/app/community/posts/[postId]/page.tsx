@@ -39,22 +39,22 @@ export default function CommunityPostDetailPage() {
 
   return (
     <CommunityShell>
-      <div style={{ marginBottom: 12 }}>
-        <Link href="/community" className="community-btn-secondary" style={{ minHeight: 34, fontSize: 12 }}>
+      <div className="csp-inline-6e82ebe0bbb8">
+        <Link href="/community" className="community-btn-secondary csp-inline-af6a56051a05" >
           <ArrowLeft size={15} /> Back to feed
         </Link>
       </div>
 
       {loading && (
         <div className="community-card">
-          <div className="community-skeleton" style={{ height: 320 }} />
+          <div className="community-skeleton csp-inline-c106d7e782cb"  />
         </div>
       )}
 
       {!loading && error && (
         <div className="community-card" role="alert">
-          <h2 style={{ margin: "0 0 8px", fontSize: 18 }}>Post unavailable</h2>
-          <p style={{ margin: "0 0 14px", color: "var(--bw-muted)", fontSize: 13 }}>{error}</p>
+          <h2 className="csp-inline-4b360484c0ef">Post unavailable</h2>
+          <p className="csp-inline-8832150fc69f">{error}</p>
           <Link href="/community" className="community-btn-primary">Return to Community</Link>
         </div>
       )}

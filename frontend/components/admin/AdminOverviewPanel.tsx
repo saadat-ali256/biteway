@@ -390,7 +390,7 @@ export function AdminOverviewPanel({ summary, onRefreshSummary }: AdminOverviewP
                     fill={hoveredIdx === idx ? "#0f766e" : "#ffffff"}
                     stroke="#0d9488"
                     strokeWidth="2.2"
-                    style={{ cursor: "pointer" }}
+                    className="admin-ov-chart-point"
                     onMouseEnter={() => setHoveredIdx(idx)}
                     onMouseLeave={() => setHoveredIdx(null)}
                   />
@@ -435,7 +435,7 @@ export function AdminOverviewPanel({ summary, onRefreshSummary }: AdminOverviewP
               <div className="admin-ov-split-barline">
                 <strong>{windowStats.delivery}</strong>
                 <div className="admin-ov-split-track">
-                  <span className="admin-ov-split-fill delivery" style={{ width: `${windowStats.deliveryPct}%` }} />
+                  <progress className="admin-ov-split-fill delivery" value={windowStats.deliveryPct} max={100} aria-label="Delivery orders percentage" />
                 </div>
                 <small>{windowStats.deliveryPct}%</small>
               </div>
@@ -445,7 +445,7 @@ export function AdminOverviewPanel({ summary, onRefreshSummary }: AdminOverviewP
               <div className="admin-ov-split-barline">
                 <strong>{windowStats.pickup}</strong>
                 <div className="admin-ov-split-track">
-                  <span className="admin-ov-split-fill pickup" style={{ width: `${windowStats.pickupPct}%` }} />
+                  <progress className="admin-ov-split-fill pickup" value={windowStats.pickupPct} max={100} aria-label="Pickup orders percentage" />
                 </div>
                 <small>{windowStats.pickupPct}%</small>
               </div>
@@ -455,7 +455,7 @@ export function AdminOverviewPanel({ summary, onRefreshSummary }: AdminOverviewP
               <div className="admin-ov-split-barline">
                 <strong>{windowStats.cancelled}</strong>
                 <div className="admin-ov-split-track">
-                  <span className="admin-ov-split-fill cancelled" style={{ width: `${windowStats.cancelledPct}%` }} />
+                  <progress className="admin-ov-split-fill cancelled" value={windowStats.cancelledPct} max={100} aria-label="Cancelled orders percentage" />
                 </div>
                 <small>{windowStats.cancelledPct}%</small>
               </div>
@@ -587,7 +587,7 @@ export function AdminOverviewPanel({ summary, onRefreshSummary }: AdminOverviewP
               <span>Customer Accounts</span>
             </Link>
 
-            <Link href="/admin/financial-sheet" className="admin-ov-quick-card" style={{ gridColumn: "1 / -1" }}>
+            <Link href="/admin/financial-sheet" className="admin-ov-quick-card admin-ov-quick-card--full">
               <div className="admin-ov-quick-head">
                 <FileSpreadsheet size={17} />
                 <ArrowUpRight size={14} />

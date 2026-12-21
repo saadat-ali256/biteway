@@ -281,15 +281,26 @@
   overflow: hidden;
 }
 
-.rest-ov-track i {
+.rest-ov-track progress {
   display: block;
+  width: 100%;
   height: 100%;
-  border-radius: 999px;
+  border: 0;
+  appearance: none;
+  background: transparent;
 }
 
-.rest-ov-track i.orange { background: #f97316; }
-.rest-ov-track i.amber { background: #eab308; }
-.rest-ov-track i.green { background: #16a34a; }
+.rest-ov-track progress::-webkit-progress-bar { background: transparent; }
+.rest-ov-track progress.orange::-webkit-progress-value { background: #f97316; }
+.rest-ov-track progress.amber::-webkit-progress-value { background: #eab308; }
+.rest-ov-track progress.green::-webkit-progress-value { background: #16a34a; }
+.rest-ov-track progress.orange::-moz-progress-bar { background: #f97316; }
+.rest-ov-track progress.amber::-moz-progress-bar { background: #eab308; }
+.rest-ov-track progress.green::-moz-progress-bar { background: #16a34a; }
+
+.rest-ov-chart-point {
+  cursor: pointer;
+}
 
 .rest-ov-bar-row small {
   font-size: 11px;

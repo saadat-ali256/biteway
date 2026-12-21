@@ -344,13 +344,33 @@
 
 .admin-ov-split-fill {
   display: block;
+  width: 100%;
   height: 100%;
   border-radius: 999px;
+  border: 0;
+  appearance: none;
+  background: transparent;
 }
 
-.admin-ov-split-fill.delivery { background: #0d9488; }
-.admin-ov-split-fill.pickup { background: #f59e0b; }
-.admin-ov-split-fill.cancelled { background: #ef4444; }
+.admin-ov-split-fill::-webkit-progress-bar {
+  border-radius: 999px;
+  background: transparent;
+}
+
+.admin-ov-split-fill.delivery::-webkit-progress-value { background: #0d9488; border-radius: 999px; }
+.admin-ov-split-fill.pickup::-webkit-progress-value { background: #f59e0b; border-radius: 999px; }
+.admin-ov-split-fill.cancelled::-webkit-progress-value { background: #ef4444; border-radius: 999px; }
+.admin-ov-split-fill.delivery::-moz-progress-bar { background: #0d9488; border-radius: 999px; }
+.admin-ov-split-fill.pickup::-moz-progress-bar { background: #f59e0b; border-radius: 999px; }
+.admin-ov-split-fill.cancelled::-moz-progress-bar { background: #ef4444; border-radius: 999px; }
+
+.admin-ov-chart-point {
+  cursor: pointer;
+}
+
+.admin-ov-quick-card--full {
+  grid-column: 1 / -1;
+}
 
 .admin-ov-split-barline small {
   font-size: 11px;

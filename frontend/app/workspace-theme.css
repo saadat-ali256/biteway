@@ -1683,6 +1683,168 @@ color: #fff;
   overflow-x: clip;
 }
 
+.workspace-verification-shell {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 32px 16px;
+}
+
+.workspace-verification-card {
+  display: grid;
+  gap: 16px;
+  width: 100%;
+  max-width: 560px;
+  padding: 28px;
+  border: 1px solid #e3ece9;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 12px 32px rgba(23, 43, 42, 0.08);
+}
+
+.workspace-verification-heading,
+.workspace-verification-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.workspace-verification-heading {
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.workspace-verification-eyebrow {
+  color: #0d9488;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.workspace-verification-title {
+  margin: 0;
+  color: #172b2a;
+  font-size: 24px;
+}
+
+.workspace-verification-copy {
+  margin: 0;
+  color: #647572;
+  line-height: 1.6;
+}
+
+.workspace-verification-actions {
+  margin-top: 4px;
+}
+
+.workspace-verification-link {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.rider-offline-overview {
+  display: grid;
+  gap: 14px;
+}
+
+.rider-inline-actions,
+.rider-earnings-actions,
+.rider-history-actions,
+.rider-support-ticket-reply-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.rider-inline-actions {
+  gap: 10px;
+}
+
+.rider-status-message,
+.rider-support-ticket-messages {
+  display: grid;
+}
+
+.rider-status-message {
+  gap: 8px;
+}
+
+.rider-support-ticket-messages {
+  gap: 4px;
+}
+
+.rider-section-heading,
+.rider-support-ticket-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.rider-section-heading h2 {
+  margin: 0;
+}
+
+.rider-section-description {
+  margin: 4px 0 0;
+}
+
+.rider-history-actions {
+  gap: 6px;
+}
+
+.rider-history-filter {
+  padding: 5px 10px;
+  border: 1px solid #d5dfdd;
+  border-radius: 8px;
+  background: #fff;
+  color: #1b2429;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.rider-history-filter.is-active {
+  border-color: #13b8ac;
+  background: #e8f8f6;
+  color: #0b6f67;
+}
+
+.rider-cash-ledger-heading > div:last-child button.is-active {
+  border-color: #13b8ac;
+  background: #e8f8f6;
+  color: #0b6f67;
+}
+
+.rider-support-ticket-list {
+  margin-top: 14px;
+}
+
+.rider-support-ticket {
+  display: grid;
+  gap: 6px;
+}
+
+.rider-support-ticket-heading {
+  margin-bottom: 0;
+  gap: 8px;
+}
+
+.rider-support-ticket-reply-row {
+  align-items: center;
+}
+
+.rider-support-ticket-reply {
+  flex: 1 1 160px;
+  min-height: 34px;
+  padding: 4px 8px;
+  border: 1px solid #d5dfdd;
+  border-radius: 8px;
+}
+
 .owner-dashboard .owner-action-pill {
   display: inline-flex;
   align-items: center;

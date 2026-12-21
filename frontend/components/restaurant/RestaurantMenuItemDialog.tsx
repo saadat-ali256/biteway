@@ -171,7 +171,7 @@ export function RestaurantMenuItemDialog({ menu, item, onClose }: Props) {
               <button type="button" aria-label="Increase quantity" disabled={quantity >= 100 || adding} onClick={() => setQuantity((current) => Math.min(100, current + 1))}>+</button>
             </div>
             {addedQuantity === quantity
-              ? <Link className="product-view-add" href="/cart" style={{ textDecoration: "none" }}>
+              ? <Link className="product-view-add csp-inline-1ef8b7bb05dd" href="/cart" >
                 <span>{price(totalPriceForQuantity, menu.restaurant.catalogPreview)}</span>
                 <strong>View cart</strong>
               </Link>
@@ -181,7 +181,7 @@ export function RestaurantMenuItemDialog({ menu, item, onClose }: Props) {
               </button>}
           </>
         ) : (
-          <Link className="product-view-add" href="/login" style={{ textDecoration: "none", width: "100%", justifyContent: "center" }}>
+          <Link className="product-view-add csp-inline-738dfe012f54" href="/login" >
             <strong>Login to add to cart</strong>
           </Link>
         )}

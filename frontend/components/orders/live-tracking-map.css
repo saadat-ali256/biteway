@@ -257,6 +257,12 @@
   pointer-events: none;
 }
 
+.bw-bike-svg {
+  position: relative;
+  z-index: 2;
+  display: block;
+}
+
 .bw-bike-live .bw-bike-pulse {
   animation: bwBikeSonar 2s ease-out infinite;
 }
@@ -268,10 +274,8 @@
 }
 
 .bw-bike-rotor {
-  position: relative;
-  z-index: 2;
-  display: grid;
-  place-items: center;
+  transform-box: fill-box;
+  transform-origin: center;
   transition: transform 0.22s linear;
   filter: drop-shadow(0 4px 8px rgba(15, 23, 42, 0.28));
 }
@@ -318,6 +322,14 @@
   box-shadow: 0 5px 12px rgba(15, 23, 42, 0.26);
 }
 
+.bw-pin-restaurant .bw-pin-head {
+  background: #0f766e;
+}
+
+.bw-pin-customer .bw-pin-head {
+  background: #e11d48;
+}
+
 .bw-pin-stem {
   width: 0;
   height: 0;
@@ -326,6 +338,14 @@
   border-top-width: 8px;
   border-top-style: solid;
   margin-top: -2px;
+}
+
+.bw-pin-restaurant .bw-pin-stem {
+  border-top-color: #0f766e;
+}
+
+.bw-pin-customer .bw-pin-stem {
+  border-top-color: #e11d48;
 }
 
 .bw-pin-label {

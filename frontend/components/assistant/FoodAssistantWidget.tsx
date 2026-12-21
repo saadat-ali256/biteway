@@ -269,8 +269,8 @@ export function FoodAssistantWidget({ hideFab = false }: { hideFab?: boolean }) 
         >
           <header className="bw-ai-header">
             <div>
-              <strong style={{ display: "block", fontSize: 14 }}>BiteWay AI Food Assistant</strong>
-              <small style={{ opacity: 0.9, fontSize: 11 }}>English · Roman Urdu · اردو</small>
+              <strong className="bw-ai-header-title">BiteWay AI Food Assistant</strong>
+              <small className="bw-ai-header-subtitle">English · Roman Urdu · اردو</small>
             </div>
             <div className="bw-ai-header-actions">
               <button
@@ -350,23 +350,22 @@ export function FoodAssistantWidget({ hideFab = false }: { hideFab?: boolean }) 
 
           {showHistory && user ? (
             <div className="bw-ai-body">
-              <strong style={{ fontSize: 13 }}>Saved Conversations</strong>
+              <strong className="bw-ai-history-title">Saved Conversations</strong>
               {conversations.length === 0 && (
-                <p style={{ margin: 0, fontSize: 12, opacity: 0.75 }}>No saved chats yet. Ask a food question to begin.</p>
+                <p className="bw-ai-history-empty">No saved chats yet. Ask a food question to begin.</p>
               )}
               {conversations.map((conv) => (
                 <div
                   key={conv.id}
-                  className="bw-ai-rec-card"
-                  style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}
+                  className="bw-ai-rec-card bw-ai-history-card"
                 >
                   <button
                     type="button"
-                    style={{ border: 0, background: "transparent", textAlign: "left", cursor: "pointer", flex: 1, minWidth: 0 }}
+                    className="bw-ai-history-select"
                     onClick={() => void handleSelectConversation(conv.id)}
                   >
-                    <strong style={{ display: "block", fontSize: 12 }}>{conv.title}</strong>
-                    <small style={{ opacity: 0.7 }}>{conv.messageCount} messages</small>
+                    <strong className="bw-ai-history-conversation-title">{conv.title}</strong>
+                    <small className="bw-ai-muted">{conv.messageCount} messages</small>
                   </button>
                   <button
                     type="button"
@@ -384,11 +383,11 @@ export function FoodAssistantWidget({ hideFab = false }: { hideFab?: boolean }) 
               {messages.length === 0 && (
                 <div className="bw-ai-msg bw-ai-msg--assistant">
                   <strong>Assalam-o-Alaikum &amp; Welcome!</strong>
-                  <p style={{ margin: 0 }}>
+                  <p className="bw-ai-zero-margin">
                     Ask me for real BiteWay dish &amp; restaurant recommendations, budget meals, comparisons, or order/delivery FAQs in English, Roman Urdu, or اردو.
                   </p>
                   {!user && (
-                    <small style={{ opacity: 0.75 }}>
+                    <small className="bw-ai-muted">
                       Sign in to save conversation history across visits.
                     </small>
                   )}
@@ -413,10 +412,10 @@ export function FoodAssistantWidget({ hideFab = false }: { hideFab?: boolean }) 
                   dir="auto"
                   className={`bw-ai-msg ${msg.role === "user" ? "bw-ai-msg--user" : "bw-ai-msg--assistant"}`}
                 >
-                  <p style={{ margin: 0 }}>{msg.text}</p>
+                  <p className="bw-ai-zero-margin">{msg.text}</p>
 
                   {msg.actionNotice && (
-                    <small style={{ padding: "6px 8px", borderRadius: 8, background: "#fff4e5", color: "#7a4400" }}>
+                    <small className="bw-ai-action-notice">
                       {msg.actionNotice}
                     </small>
                   )}
@@ -428,14 +427,13 @@ export function FoodAssistantWidget({ hideFab = false }: { hideFab?: boolean }) 
                         <Link
                           key={item.id}
                           href={item.href}
-                          className="bw-ai-rec-card"
-                          style={{ background: "#ffffff" }}
+                          className="bw-ai-rec-card bw-ai-rec-card--white"
                         >
                           <div className="bw-ai-rec-meta">
                             <strong>{item.name}</strong>
                             <span>{item.priceCents !== null ? money(item.priceCents) : item.averageRating ? `★ ${item.averageRating}` : "View"}</span>
                           </div>
-                          <small style={{ opacity: 0.75 }}>
+                          <small className="bw-ai-muted">
                             {item.subtitle} · {item.isAvailable ? "Available" : "Unavailable"}
                           </small>
                         </Link>
@@ -476,7 +474,7 @@ export function FoodAssistantWidget({ hideFab = false }: { hideFab?: boolean }) 
                             <strong>{rest.name}</strong>
                             <span>{rest.averageRating !== null ? `★ ${rest.averageRating} (${rest.reviewCount})` : "Open"}</span>
                           </div>
-                          <small style={{ opacity: 0.75 }}>{rest.cuisineCategory ?? "Restaurant"} · {rest.address}</small>
+                          <small className="bw-ai-muted">{rest.cuisineCategory ?? "Restaurant"} · {rest.address}</small>
                         </Link>
                       ))}
                     </div>
@@ -506,7 +504,7 @@ export function FoodAssistantWidget({ hideFab = false }: { hideFab?: boolean }) 
               )}
 
               {error && (
-                <div className="bw-ai-msg bw-ai-msg--assistant" role="alert" style={{ borderColor: "#e6a7ad", color: "#9e1c28" }}>
+                <div className="bw-ai-msg bw-ai-msg--assistant bw-ai-msg--error" role="alert">
                   {error}
                 </div>
               )}

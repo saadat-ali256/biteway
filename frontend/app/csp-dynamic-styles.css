@@ -1,0 +1,158 @@
+.community-card.community-notification-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.community-card.community-notification-card.is-unread {
+  border-color: #a9e3dd;
+  background: #f2fbfa;
+}
+
+.admin-community-image-toggle {
+  padding: 2px;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+}
+
+.admin-community-image-toggle.is-marked {
+  border: 2px solid #e52e39;
+  opacity: 0.5;
+}
+
+.community-action-btn.community-save-action {
+  margin-left: auto;
+}
+
+.community-action-btn.community-save-action.is-saved {
+  color: #087f78;
+}
+
+.restaurant-rider-assignment {
+  font-weight: 600;
+}
+
+.restaurant-rider-assignment.is-assigned {
+  color: #0f766e;
+}
+
+.restaurant-rider-assignment.is-awaiting {
+  color: #92400e;
+}
+
+.restaurant-marketing-capacity {
+  font-weight: 700;
+}
+
+.restaurant-marketing-capacity.is-full {
+  color: #b91c1c;
+}
+
+.restaurant-marketing-capacity.has-space {
+  color: #0f766e;
+}
+
+.bw-global-search-icon {
+  flex: none;
+}
+
+.bw-reveal--delay-60 {
+  transition-delay: 60ms;
+}
+
+.admin-community-chart-bar {
+  flex: 0 1 10px;
+  width: 100%;
+  min-width: 4px;
+  max-width: 10px;
+  height: 100%;
+  border: 0;
+  appearance: none;
+  background: transparent;
+  writing-mode: vertical-lr;
+  direction: rtl;
+  border-radius: 4px;
+}
+
+.admin-community-chart-bar::-webkit-progress-bar {
+  background: transparent;
+}
+
+.admin-community-chart-bar.posts::-webkit-progress-value {
+  background: #13b8ac;
+  border-radius: 4px;
+}
+
+.admin-community-chart-bar.comments::-webkit-progress-value {
+  background: #2563eb;
+  border-radius: 4px;
+}
+
+.admin-community-chart-bar.likes::-webkit-progress-value {
+  background: #f59e0b;
+  border-radius: 4px;
+}
+
+.admin-community-chart-bar.posts::-moz-progress-bar {
+  background: #13b8ac;
+  border-radius: 4px;
+}
+
+.admin-community-chart-bar.comments::-moz-progress-bar {
+  background: #2563eb;
+  border-radius: 4px;
+}
+
+.admin-community-chart-bar.likes::-moz-progress-bar {
+  background: #f59e0b;
+  border-radius: 4px;
+}
+
+.bw-chat-tab-btn {
+  padding: 7px 14px;
+  border: 1px solid #e4d8ce;
+  cursor: pointer;
+  background: #fff;
+  color: #241e1f;
+}
+
+.bw-chat-tab-btn.active {
+  background: #c8212e;
+  color: #fff;
+}
+
+.bw-chat-socket-status {
+  font-weight: 700;
+}
+
+.bw-chat-socket-status.is-connected {
+  color: #149663;
+}
+
+.bw-chat-socket-status.is-reconnecting {
+  color: #9e6b20;
+}
+
+.bw-chat-attachment-button {
+  max-width: 100%;
+  border: 1px solid rgb(0 0 0 / 15%);
+  border-radius: 8px;
+  padding: 5px 9px;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.bw-chat-attachment-button.is-self {
+  background: rgb(255 255 255 / 16%);
+}
+
+.bw-chat-attachment-button.is-other {
+  background: #f9f4ef;
+}

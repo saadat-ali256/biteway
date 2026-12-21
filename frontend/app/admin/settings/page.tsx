@@ -101,11 +101,11 @@ export default function AdminSettingsPage() {
         </section>
 
         {user.role === "SUPER_ADMIN" && (
-          <section className="admin-activity" style={{ marginTop: "1.5rem" }}>
-            <div style={{ marginBottom: "1rem" }}>
+          <section className="admin-activity csp-inline-7510721446d8" >
+            <div className="csp-inline-9914947d73f5">
               <span className="admin-eyebrow">SHARED PLATFORM INFRASTRUCTURE</span>
-              <h2 style={{ margin: "0.25rem 0" }}>AI Runtime, Quotas &amp; Feature Flags</h2>
-              <p style={{ margin: 0, opacity: 0.85 }}>
+              <h2 className="csp-inline-07ccd04e0198">AI Runtime, Quotas &amp; Feature Flags</h2>
+              <p className="csp-inline-b335fe764c67">
                 Manage Gemini service limits and platform capabilities. API secrets remain server-side only.
               </p>
             </div>
@@ -114,25 +114,20 @@ export default function AdminSettingsPage() {
 
             {infra && (
               <div
-                style={{
-                  display: "grid",
-                  gap: "0.75rem",
-                  gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
-                  marginBottom: "1.25rem"
-                }}
+                className="csp-inline-2ff2b9fe5cbe"
               >
-                <div style={{ padding: "0.75rem", border: "1px solid rgba(15, 23, 42, 0.12)", borderRadius: "10px" }}>
-                  <small style={{ display: "block", opacity: 0.7 }}>AI Provider &amp; Model</small>
+                <div className="csp-inline-de1acb62e9d1">
+                  <small className="csp-inline-c990759284a5">AI Provider &amp; Model</small>
                   <strong>{infra.envStatus.provider} / {infra.envStatus.model}</strong>
                 </div>
-                <div style={{ padding: "0.75rem", border: "1px solid rgba(15, 23, 42, 0.12)", borderRadius: "10px" }}>
-                  <small style={{ display: "block", opacity: 0.7 }}>Server Env Status</small>
+                <div className="csp-inline-de1acb62e9d1">
+                  <small className="csp-inline-c990759284a5">Server Env Status</small>
                   <strong>{infra.envStatus.apiKeyConfigured ? "Key Configured" : "Key Missing"} · {infra.envStatus.envEnabled ? "Enabled" : "Disabled"}</strong>
                 </div>
-                <div style={{ padding: "0.75rem", border: "1px solid rgba(15, 23, 42, 0.12)", borderRadius: "10px" }}>
-                  <small style={{ display: "block", opacity: 0.7 }}>24h AI Requests &amp; Tokens</small>
+                <div className="csp-inline-de1acb62e9d1">
+                  <small className="csp-inline-c990759284a5">24h AI Requests &amp; Tokens</small>
                   <strong>{infra.usage24h.total} total ({infra.usage24h.cached} cached, {infra.usage24h.fallback + infra.usage24h.error} fallback/err, {infra.usage24h.rateLimited} rate-limited)</strong>
-                  <small style={{ display: "block", opacity: 0.75 }}>Tokens: {infra.usage24h.promptTokens ?? 0} in / {infra.usage24h.outputTokens ?? 0} out</small>
+                  <small className="csp-inline-2de6cf54e77e">Tokens: {infra.usage24h.promptTokens ?? 0} in / {infra.usage24h.outputTokens ?? 0} out</small>
                 </div>
               </div>
             )}
@@ -158,12 +153,7 @@ export default function AdminSettingsPage() {
                 }}
               >
                 <div
-                  style={{
-                    display: "grid",
-                    gap: "0.75rem",
-                    gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-                    marginBottom: "1rem"
-                  }}
+                  className="csp-inline-4e3a5d5fb439"
                 >
                   {(
                     [
@@ -248,8 +238,8 @@ export default function AdminSettingsPage() {
               </form>
             )}
             {infra?.recentRequests && infra.recentRequests.length > 0 && (
-              <div style={{ marginTop: "1.5rem" }}>
-                <h3 style={{ margin: "0 0 0.5rem" }}>Recent AI Request Logs ({infra.recentRequests.length})</h3>
+              <div className="csp-inline-7510721446d8">
+                <h3 className="csp-inline-968dc7c40a2f">Recent AI Request Logs ({infra.recentRequests.length})</h3>
                 <div className="restaurant-table-wrap">
                   <table className="admin-restaurant-table">
                     <thead>

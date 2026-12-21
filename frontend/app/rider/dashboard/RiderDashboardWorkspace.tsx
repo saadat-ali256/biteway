@@ -1056,16 +1056,16 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
   const availabilityStatus = availability?.availabilityStatus ?? "OFFLINE";
 
   if (!approved) {
-    return <main className="owner-dashboard" style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: "32px 16px" }}>
-      <section className="owner-status-card pending" style={{ maxWidth: 560, width: "100%", background: "#ffffff", border: "1px solid #e3ece9", borderRadius: 20, padding: 28, display: "grid", gap: 16, boxShadow: "0 12px 32px rgba(23, 43, 42, 0.08)" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-          <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: "0.08em", color: "#0d9488" }}>RIDER VERIFICATION</span>
+    return <main className="owner-dashboard workspace-verification-shell">
+      <section className="owner-status-card pending workspace-verification-card">
+        <div className="workspace-verification-heading">
+          <span className="workspace-verification-eyebrow">RIDER VERIFICATION</span>
           <span className={`owner-status ${status.toLowerCase()}`}>{status}</span>
         </div>
-        <h1 style={{ margin: 0, fontSize: 24, color: "#172b2a" }}>
+        <h1 className="workspace-verification-title">
           {rejected ? "Application Not Approved" : suspended ? "Rider Account Suspended" : "Account Not Approved Yet"}
         </h1>
-        <p style={{ margin: 0, color: "#647572", lineHeight: 1.6 }}>
+        <p className="workspace-verification-copy">
           {rejected
             ? dashboard.profile.rejectionReason || "Your rider application was rejected by Admin. You can update your details below and resubmit."
             : suspended
@@ -1106,11 +1106,11 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
             {resubmitError && <p className="rider-availability-feedback error" role="alert">{resubmitError}</p>}
           </form>
         )}
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 4 }}>
+        <div className="workspace-verification-actions">
           <button type="button" className="owner-primary" onClick={() => void getRiderDashboard().then(setDashboard).catch(() => undefined)}>
             Refresh Status
           </button>
-          <Link href="/account" className="rider-availability-toggle offline-action" style={{ textDecoration: "none", display: "inline-flex", alignItems: "center" }}>
+          <Link href="/account" className="rider-availability-toggle offline-action workspace-verification-link">
             Back to Account
           </Link>
           <Link href="/" className="workspace-home-link" aria-label="Back to BiteWay home"><Home size={16} aria-hidden="true" /><span>Home</span></Link>
@@ -1172,7 +1172,7 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
           </div>
         </section>
         {!approved ? (
-          <section className="rider-availability-card offline" id="rider-overview" style={{ display: "grid", gap: 14 }}>
+          <section className="rider-availability-card offline rider-offline-overview" id="rider-overview">
             <div className="rider-availability-copy">
               <span className="rider-availability-eyebrow">NEXT STEP</span>
               <h2>{rejected ? "Application not approved" : suspended ? "Access paused" : "Dashboard locked until approval"}</h2>
@@ -1184,11 +1184,11 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
                     : "An administrator is reviewing your profile and verification documents. Once approved, refresh this page to start accepting deliveries."}
               </p>
             </div>
-            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+            <div className="rider-inline-actions">
               <button type="button" className="rider-availability-toggle" onClick={() => void getRiderDashboard().then(setDashboard).catch(() => undefined)}>
                 Refresh approval status
               </button>
-              <Link href="/" className="rider-availability-toggle offline-action" style={{ textDecoration: "none", display: "inline-flex", alignItems: "center" }}>
+              <Link href="/" className="rider-availability-toggle offline-action workspace-verification-link">
                 Browse BiteWay
               </Link>
             </div>
@@ -1266,7 +1266,7 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
             >{availability?.availabilityLocationSharingEnabled ? "Stop availability location sharing" : "Enable availability location sharing"}</button>
           </div>}
           {locationSharingError && (
-            <div style={{ display: "grid", gap: 8 }}>
+            <div className="rider-status-message">
               <p className="rider-availability-feedback error" role="alert">{locationSharingError}</p>
               <small className="rider-gps-help">For browser GPS on a phone or LAN device, open BiteWay over HTTPS. Localhost is supported for local development.</small>
             </div>
@@ -1632,13 +1632,13 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
               <h2 id="rider-earnings-heading">Earnings summary</h2>
               <p>Delivery fee totals reflect verified delivered orders assigned to you.</p>
             </div>
-            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+            <div className="rider-earnings-actions">
               {(["7d", "30d", "all"] as const).map((p) => (
                 <button
                   key={p}
                   type="button"
                   onClick={() => setEarningsPeriod(p)}
-                  style={earningsPeriod === p ? { borderColor: "#13b8ac", background: "#e8f8f6", color: "#0b6f67" } : undefined}
+                  className={earningsPeriod === p ? "is-active" : ""}
                 >
                   {p === "7d" ? "7 days" : p === "30d" ? "30 days" : "All time"}
                 </button>
@@ -1770,23 +1770,15 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
           {documentUrl && <div className="rider-document-viewer">{documentName && <button type="button" onClick={() => setDocumentUrl("")}>Close document</button>}<img src={documentUrl} alt={documentName} /></div>}
         </section>
         <section className="owner-resubmit" id="rider-delivery-history">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 10 }}>
-            <h2 style={{ margin: 0 }}>Delivery history ({deliveryHistory.length})</h2>
-            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          <div className="rider-section-heading">
+            <h2>Delivery history ({deliveryHistory.length})</h2>
+            <div className="rider-history-actions">
               {(["ALL", "DELIVERED", "FAILED", "CANCELLED"] as const).map((statusKey) => (
                 <button
                   key={statusKey}
                   type="button"
                   onClick={() => setHistoryFilter(statusKey)}
-                  style={{
-                    padding: "5px 10px",
-                    borderRadius: 8,
-                    border: historyFilter === statusKey ? "1px solid #13b8ac" : "1px solid #d5dfdd",
-                    background: historyFilter === statusKey ? "#e8f8f6" : "#fff",
-                    color: historyFilter === statusKey ? "#0b6f67" : "#1b2429",
-                    fontSize: 12,
-                    cursor: "pointer"
-                  }}
+                  className={`rider-history-filter${historyFilter === statusKey ? " is-active" : ""}`}
                 >
                   {statusKey === "ALL" ? "All" : statusKey[0] + statusKey.slice(1).toLowerCase()}
                 </button>
@@ -1822,10 +1814,10 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
           })()}
         </section>
         <section className="owner-resubmit" id="rider-support">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 10 }}>
+          <div className="rider-section-heading">
             <div>
-              <h2 style={{ margin: 0 }}>Rider support &amp; report an issue</h2>
-              <p style={{ margin: "4px 0 0" }}>Report delivery issues, COD discrepancies, or vehicle emergencies, or escalate directly to Admin.</p>
+              <h2>Rider support &amp; report an issue</h2>
+              <p className="rider-section-description">Report delivery issues, COD discrepancies, or vehicle emergencies, or escalate directly to Admin.</p>
             </div>
             <button type="button" className="owner-action-pill" onClick={() => openLiveChatBox({ channelType: "RIDER_SUPPORT" })}>Open Rider Support Chat</button>
           </div>
@@ -1883,26 +1875,26 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
           {supportNotice && <p className="rider-availability-feedback success" role="status">{supportNotice}</p>}
           {supportError && <p className="rider-availability-feedback error" role="alert">{supportError}</p>}
           {supportTickets.length > 0 && (
-            <div className="rider-stack-list" style={{ marginTop: 14 }}>
+            <div className="rider-stack-list rider-support-ticket-list">
               {supportTickets.map((ticket) => (
-                <article key={ticket.id} style={{ display: "grid", gap: 6 }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                <article key={ticket.id} className="rider-support-ticket">
+                  <div className="rider-support-ticket-heading">
                     <strong>{ticket.subject} ({ticket.category})</strong>
                     <small>{ticket.status}</small>
                   </div>
                   {ticket.orderReference && <small>Order #{ticket.orderReference}</small>}
-                  <div style={{ display: "grid", gap: 4 }}>
+                  <div className="rider-support-ticket-messages">
                     {ticket.messages.slice(-3).map((m, idx) => (
                       <small key={idx}><strong>{m.senderRole}:</strong> {m.content}</small>
                     ))}
                   </div>
-                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+                  <div className="rider-support-ticket-reply-row">
                     <input
                       type="text"
                       placeholder="Follow-up noteâ€¦"
                       value={ticketReplies[ticket.id] ?? ""}
                       onChange={(e) => setTicketReplies((prev) => ({ ...prev, [ticket.id]: e.target.value }))}
-                      style={{ flex: "1 1 160px", minHeight: 34, padding: "4px 8px", border: "1px solid #d5dfdd", borderRadius: 8 }}
+                      className="rider-support-ticket-reply"
                     />
                     <button type="button" disabled={supportBusy || !(ticketReplies[ticket.id] ?? "").trim()} onClick={async () => {
                       const txt = (ticketReplies[ticket.id] ?? "").trim();

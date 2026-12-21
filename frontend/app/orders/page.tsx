@@ -39,7 +39,7 @@ function OrderCard({ order, onCancel, cancelling }: { order: CustomerOrder; onCa
       <div className="customer-order-facts">
         <span>{order.type === "DELIVERY" ? "Delivery" : "Pickup"}</span>
         <span>{order.paymentMethod === "COD" ? order.type === "PICKUP" ? "Cash at pickup" : "Cash on delivery" : "Online"} · {order.paymentStatus.replaceAll("_", " ")}{order.paymentCollectionStatus === "COLLECTED" ? " · Cash confirmed" : order.paymentCollectionStatus === "UNVERIFIED" ? " · Payment unverified" : ""}</span>
-        <strong>{amount(order.total)}{(order.discountCents ?? 0) > 0 && <small style={{ display: "block" }}>Saved {amount(order.discountCents ?? 0)} · {formatPercentOff(
+        <strong>{amount(order.total)}{(order.discountCents ?? 0) > 0 && <small className="csp-inline-5225ca236bd7">Saved {amount(order.discountCents ?? 0)} · {formatPercentOff(
           order.discountCents ?? 0,
           order.offerSnapshots?.reduce((total, offer) => total + offer.items.reduce((sum, item) => sum + item.originalLineTotalCents, 0), 0) ||
             order.offerSnapshots?.[0]?.originalSubtotalCents ||

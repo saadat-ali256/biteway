@@ -180,7 +180,7 @@ export function PayoutMethodsPanel({
               </label>
             </>
           )}
-          <label style={{ gridColumn: "1 / -1" }}>
+          <label className="csp-inline-d7ae553bc555">
             {methodType === "BANK_IBAN" ? "Account Number / IBAN" : `${METHOD_LABELS[methodType]} Mobile Number`}
             <input
               required
@@ -189,16 +189,16 @@ export function PayoutMethodsPanel({
               onChange={(e) => setAccountNumber(e.target.value)}
             />
           </label>
-          <label style={{ gridColumn: "1 / -1", display: "flex", alignItems: "center", gap: 8 }}>
+          <label className="csp-inline-5de987c4f2ed">
             <input
               type="checkbox"
               checked={isDefault}
               onChange={(e) => setIsDefault(e.target.checked)}
-              style={{ width: 16, height: 16 }}
+              className="csp-inline-2c6888ba5d89"
             />
             <span>Set as preferred default payout method</span>
           </label>
-          <div style={{ gridColumn: "1 / -1" }}>
+          <div className="csp-inline-d7ae553bc555">
             <button type="submit" className="payout-btn-primary" disabled={busy}>
               {busy ? "Saving…" : "Save payment method"}
             </button>
@@ -207,9 +207,9 @@ export function PayoutMethodsPanel({
       )}
 
       {loading ? (
-        <p style={{ margin: 0, color: "#5c7572", fontSize: 13 }}>Loading saved payment methods…</p>
+        <p className="csp-inline-e7bbc1ed139d">Loading saved payment methods…</p>
       ) : accounts.length === 0 ? (
-        <p style={{ margin: 0, color: "#5c7572", fontSize: 13 }}>No payment methods added yet.</p>
+        <p className="csp-inline-e7bbc1ed139d">No payment methods added yet.</p>
       ) : (
         <div className="payout-accounts-list">
           {accounts.map((acc) => (

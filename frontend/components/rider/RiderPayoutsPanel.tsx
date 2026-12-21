@@ -97,7 +97,7 @@ export function RiderPayoutsPanel() {
   }
 
   return (
-    <div style={{ display: "grid", gap: 16, marginTop: 16 }}>
+    <div className="csp-inline-84d40fd96fb5">
       <PayoutMethodsPanel scope="rider" onAccountsChange={setAccounts} />
 
       <section className="payout-panel" aria-label="Rider earnings wallet">
@@ -113,7 +113,7 @@ export function RiderPayoutsPanel() {
         {notice && <p className="payout-msg-success" role="status">{notice}</p>}
 
         {loading && !walletData ? (
-          <p style={{ margin: 0, color: "#5c7572", fontSize: 13 }}>Loading rider wallet…</p>
+          <p className="csp-inline-e7bbc1ed139d">Loading rider wallet…</p>
         ) : walletData ? (
           <>
             <div className="payout-wallet-grid">
@@ -176,11 +176,11 @@ export function RiderPayoutsPanel() {
                   onChange={(e) => setAmount(e.target.value)}
                 />
               </label>
-              <label style={{ gridColumn: "1 / -1" }}>
+              <label className="csp-inline-d7ae553bc555">
                 Note (optional)
                 <input type="text" maxLength={500} placeholder="Optional payout note" value={note} onChange={(e) => setNote(e.target.value)} />
               </label>
-              <div style={{ gridColumn: "1 / -1" }}>
+              <div className="csp-inline-d7ae553bc555">
                 <button
                   type="button"
                   className="payout-btn-primary"
@@ -194,7 +194,7 @@ export function RiderPayoutsPanel() {
 
             {walletData.requests.length > 0 && (
               <div className="payout-accounts-list">
-                <strong style={{ fontSize: 14, color: "#0f2927" }}>Cashout history</strong>
+                <strong className="csp-inline-4ef9c85b8aad">Cashout history</strong>
                 {walletData.requests.map((req) => (
                   <div key={req.id} className="payout-account-row">
                     <div className="payout-account-meta">
@@ -212,7 +212,7 @@ export function RiderPayoutsPanel() {
                   </div>
                 ))}
                 {walletData.pagination.totalPages > 1 && (
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 12 }}>
+                  <div className="csp-inline-47db6ef030f2">
                     <button type="button" className="payout-btn-secondary" disabled={!walletData.pagination.hasPreviousPage} onClick={() => setPage((p) => p - 1)}>
                       Previous
                     </button>

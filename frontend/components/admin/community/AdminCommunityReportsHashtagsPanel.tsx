@@ -117,12 +117,12 @@ export function AdminCommunityReportsHashtagsPanel({ initialMode = "reports" }: 
         </div>
       </div>
 
-      {error && <div className="admin-error" style={{ margin: 16 }} role="alert"><span>{error}</span></div>}
+      {error && <div className="admin-error csp-inline-faced44abefe"  role="alert"><span>{error}</span></div>}
       {notice && <div className="restaurant-success"><span>✓</span> {notice} <button type="button" onClick={() => setNotice("")}>×</button></div>}
 
       {mode === "reports" ? (
         <>
-          <div style={{ padding: "12px 20px", display: "flex", flexWrap: "wrap", gap: 10 }}>
+          <div className="csp-inline-f428f5a55f2b">
             <div className="restaurant-status-filter">
               <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)}>
                 <option value="">All categories</option>
@@ -149,9 +149,9 @@ export function AdminCommunityReportsHashtagsPanel({ initialMode = "reports" }: 
               <thead><tr><th>Target</th><th>Category & Reason</th><th>Reported User</th><th>Status</th><th>Action</th></tr></thead>
               <tbody>
                 {loading ? (
-                  <tr><td colSpan={5} style={{ textAlign: "center" }}>Loading reports…</td></tr>
+                  <tr><td colSpan={5} className="csp-inline-cbf894ea3d98">Loading reports…</td></tr>
                 ) : reports.length === 0 ? (
-                  <tr><td colSpan={5} style={{ textAlign: "center" }}>No reports found.</td></tr>
+                  <tr><td colSpan={5} className="csp-inline-cbf894ea3d98">No reports found.</td></tr>
                 ) : (
                   reports.map((r) => (
                     <tr key={r.id}>
@@ -169,7 +169,7 @@ export function AdminCommunityReportsHashtagsPanel({ initialMode = "reports" }: 
         </>
       ) : (
         <>
-          <div style={{ padding: "12px 20px", display: "flex", flexWrap: "wrap", gap: 10 }}>
+          <div className="csp-inline-f428f5a55f2b">
             <div className="restaurant-search"><input value={tagSearch} onChange={(e) => setTagSearch(e.target.value)} placeholder="Search hashtags…" /></div>
             <div className="restaurant-status-filter">
               <select value={tagStatus} onChange={(e) => setTagStatus(e.target.value)}>
@@ -185,9 +185,9 @@ export function AdminCommunityReportsHashtagsPanel({ initialMode = "reports" }: 
               <thead><tr><th>Hashtag</th><th>Posts</th><th>Discovery Flags</th><th>Status</th><th>Actions</th></tr></thead>
               <tbody>
                 {loading ? (
-                  <tr><td colSpan={5} style={{ textAlign: "center" }}>Loading hashtags…</td></tr>
+                  <tr><td colSpan={5} className="csp-inline-cbf894ea3d98">Loading hashtags…</td></tr>
                 ) : hashtags.length === 0 ? (
-                  <tr><td colSpan={5} style={{ textAlign: "center" }}>No hashtags found.</td></tr>
+                  <tr><td colSpan={5} className="csp-inline-cbf894ea3d98">No hashtags found.</td></tr>
                 ) : (
                   hashtags.map((h) => (
                     <tr key={h.id}>
@@ -222,11 +222,11 @@ export function AdminCommunityReportsHashtagsPanel({ initialMode = "reports" }: 
             </div>
             <div className="restaurant-details-content">
               <p><strong>Reporter note:</strong> {reportDetail.report.description || "None"}</p>
-              <div style={{ padding: 12, border: "1px solid var(--bw-border)", borderRadius: 10, margin: "10px 0", fontSize: 12 }}>
+              <div className="csp-inline-66751ca0a337">
                 <strong>Reported Content Preview:</strong>
-                <pre style={{ whiteSpace: "pre-wrap", margin: "6px 0 0", fontSize: 11 }}>{JSON.stringify(reportDetail.targetContent, null, 2)?.slice(0, 800)}</pre>
+                <pre className="csp-inline-f4bff253f079">{JSON.stringify(reportDetail.targetContent, null, 2)?.slice(0, 800)}</pre>
               </div>
-              <form onSubmit={(e) => void submitReportProcess(e)} style={{ display: "grid", gap: 10 }}>
+              <form onSubmit={(e) => void submitReportProcess(e)} className="csp-inline-bb1badad51b4">
                 <label className="restaurant-reason-field"><span>Mark Status</span>
                   <select className="bw-input" value={processStatus} onChange={(e) => setProcessStatus(e.target.value as CommunityReportStatus)}>
                     <option value="PENDING">PENDING</option>
@@ -262,22 +262,22 @@ export function AdminCommunityReportsHashtagsPanel({ initialMode = "reports" }: 
       {editingTag && (
         <div className="restaurant-modal-backdrop" onClick={() => setEditingTag(null)}>
           <div className="restaurant-modal restaurant-action-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="restaurant-modal-header" style={{ padding: "0 0 12px" }}>
+            <div className="restaurant-modal-header csp-inline-40e628719260" >
               <div><span className="admin-eyebrow">HASHTAG TOOL</span><h2>#{editingTag.tag}</h2></div>
               <button type="button" onClick={() => setEditingTag(null)}>×</button>
             </div>
-            <div style={{ display: "grid", gap: 12, marginTop: 12 }}>
-              <div style={{ display: "grid", gap: 6 }}>
-                <label style={{ fontSize: 12, fontWeight: 700 }}>Rename to:</label>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                  <input className="bw-input" style={{ flex: "1 1 160px" }} value={renameTo} onChange={(e) => setRenameTo(e.target.value)} />
+            <div className="csp-inline-48c2a145073a">
+              <div className="csp-inline-6ccaf7291f78">
+                <label className="csp-inline-51291124c8b1">Rename to:</label>
+                <div className="csp-inline-a3acb25bf282">
+                  <input className="bw-input csp-inline-9fcd31d205b4"  value={renameTo} onChange={(e) => setRenameTo(e.target.value)} />
                   <button type="button" className="restaurant-action-approve" disabled={busy} onClick={() => void updateHashtag(editingTag.id, { renameTo }, `Rename #${editingTag.tag} to #${renameTo}`)}>Rename</button>
                 </div>
               </div>
-              <div style={{ display: "grid", gap: 6 }}>
-                <label style={{ fontSize: 12, fontWeight: 700 }}>Or merge into existing tag:</label>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                  <input className="bw-input" style={{ flex: "1 1 160px" }} value={mergeInto} onChange={(e) => setMergeInto(e.target.value)} placeholder="target_tag" />
+              <div className="csp-inline-6ccaf7291f78">
+                <label className="csp-inline-51291124c8b1">Or merge into existing tag:</label>
+                <div className="csp-inline-a3acb25bf282">
+                  <input className="bw-input csp-inline-9fcd31d205b4"  value={mergeInto} onChange={(e) => setMergeInto(e.target.value)} placeholder="target_tag" />
                   <button type="button" className="restaurant-action-approve" disabled={busy || !mergeInto.trim()} onClick={() => void updateHashtag(editingTag.id, { mergeIntoTag: mergeInto }, `Merge #${editingTag.tag} into #${mergeInto}`)}>Merge</button>
                 </div>
               </div>

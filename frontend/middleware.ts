@@ -67,7 +67,7 @@ function securityPolicy(nonce: string, api: string, routing: string, isHttps: bo
   const scriptSources = ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'", "https://js.stripe.com"];
   const styleSources = [
     "'self'",
-    process.env.NODE_ENV === "production" ? `'nonce-${nonce}'` : "'unsafe-inline'",
+    `'nonce-${nonce}'`,
     "https://fonts.googleapis.com"
   ];
   const imageSources = ["'self'", "data:", "blob:", api, "https://*.stripe.com", "https://*.tile.openstreetmap.org"];
@@ -77,6 +77,7 @@ function securityPolicy(nonce: string, api: string, routing: string, isHttps: bo
     "default-src 'self'",
     `script-src ${scriptSources.join(" ")}`,
     `style-src ${styleSources.join(" ")}`,
+    "style-src-attr 'none'",
     "font-src 'self' https://fonts.gstatic.com data:",
     `img-src ${imageSources.join(" ")}`,
     `media-src 'self' ${api}`,

@@ -39,20 +39,20 @@ export default function MyLikedPostsPage() {
 
   return (
     <CommunityShell>
-      <section className="community-card" style={{ marginBottom: 16 }}>
-        <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "1.4px", color: "#087f78" }}>PRIVATE COLLECTION</span>
-        <h1 style={{ margin: "4px 0 4px", fontSize: 22, fontWeight: 800 }}>Posts you liked</h1>
-        <p style={{ margin: 0, fontSize: 13, color: "var(--bw-muted)" }}>Only you can view your liked posts list.</p>
+      <section className="community-card csp-inline-90441d48fe4b" >
+        <span className="csp-inline-48b599fd7256">PRIVATE COLLECTION</span>
+        <h1 className="csp-inline-6837a8523922">Posts you liked</h1>
+        <p className="csp-inline-d5041c2380fb">Only you can view your liked posts list.</p>
       </section>
 
       {error && <div className="community-card" role="alert">{error}</div>}
-      {loading && <div className="community-card"><div className="community-skeleton" style={{ height: 220 }} /></div>}
+      {loading && <div className="community-card"><div className="community-skeleton csp-inline-16ae6890cd1a"  /></div>}
 
       {!loading && !error && posts.length === 0 && (
-        <div className="community-card" style={{ textAlign: "center", padding: 36, display: "grid", gap: 10, justifyItems: "center" }}>
+        <div className="community-card csp-inline-a9282fe37563" >
           <Heart size={28} color="#13b8ac" />
-          <strong style={{ fontSize: 16 }}>No liked posts yet</strong>
-          <p style={{ margin: 0, fontSize: 13, color: "var(--bw-muted)" }}>Tap the heart on posts in the feed to save your favorites here.</p>
+          <strong className="csp-inline-d4f30425a187">No liked posts yet</strong>
+          <p className="csp-inline-d5041c2380fb">Tap the heart on posts in the feed to save your favorites here.</p>
           <Link href="/community" className="community-btn-primary">Explore feed</Link>
         </div>
       )}

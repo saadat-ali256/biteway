@@ -378,10 +378,12 @@ export function RiderOverviewPanel({
                   <div className="rider-ov-bar-col" key={bucket.key}>
                     <span className="rider-ov-bar-val">{bucket.deliveries}</span>
                     <div className="rider-ov-bar-track">
-                      <div
+                      <progress
                         className={`rider-ov-bar-fill${bucket.deliveries === 0 ? " is-zero" : ""}`}
-                        style={{ height: `${heightPct}%` }}
+                        value={heightPct}
+                        max={100}
                         title={`${bucket.label}: ${bucket.deliveries} delivery(s)`}
+                        aria-label={`${bucket.label}: ${bucket.deliveries} deliveries`}
                       />
                     </div>
                     <span className="rider-ov-bar-day">{bucket.label}</span>
@@ -512,10 +514,7 @@ export function RiderOverviewPanel({
           <div className="rider-ov-line-wrap">
             {focusPoint && (
               <div
-                className="rider-ov-chart-tooltip"
-                style={{
-                  left: `${Math.min(86, Math.max(14, (focusPoint.x / chartW) * 100)).toFixed(1)}%`
-                }}
+                className={`rider-ov-chart-tooltip rider-ov-chart-tooltip--point-${focusEarnIdx}`}
               >
                 {formatUsdCents(focusPoint.bucket.earningsCents)}
               </div>
@@ -538,7 +537,7 @@ export function RiderOverviewPanel({
                   fill={idx === focusEarnIdx ? "#0f766e" : "#ffffff"}
                   stroke="#0d9488"
                   strokeWidth="2.5"
-                  style={{ cursor: "pointer" }}
+                  className="rider-ov-chart-point"
                   onClick={() => setHoveredEarnIdx(idx)}
                   onMouseEnter={() => setHoveredEarnIdx(idx)}
                   onMouseLeave={() => setHoveredEarnIdx(null)}

@@ -267,15 +267,15 @@ export function CommunityProfileView({ identifier }: { identifier?: string }) {
     >
       {loading && (
         <div className="community-card">
-          <div className="community-skeleton" style={{ height: 220, marginBottom: 14 }} />
-          <div className="community-skeleton" style={{ height: 24, width: "45%" }} />
+          <div className="community-skeleton csp-inline-5ca4783f8b32"  />
+          <div className="community-skeleton csp-inline-c3d3d11079ff"  />
         </div>
       )}
 
       {!loading && error && (
         <div className="community-card" role="alert">
-          <h2 style={{ margin: "0 0 8px", fontSize: 18 }}>Profile unavailable</h2>
-          <p style={{ margin: "0 0 14px", color: "var(--bw-muted)", fontSize: 13 }}>{error}</p>
+          <h2 className="csp-inline-4b360484c0ef">Profile unavailable</h2>
+          <p className="csp-inline-8832150fc69f">{error}</p>
           <Link href="/community" className="community-btn-primary">Back to Community</Link>
         </div>
       )}
@@ -300,7 +300,7 @@ export function CommunityProfileView({ identifier }: { identifier?: string }) {
                   <span className="community-profile-avatar-fallback">{profile.displayName.slice(0, 1).toUpperCase()}</span>
                 )}
 
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                <div className="csp-inline-a3acb25bf282">
                   {profile.isOwnProfile ? (
                     <>
                       <button type="button" className="community-btn-secondary" onClick={() => setEditOpen(true)}>
@@ -361,24 +361,24 @@ export function CommunityProfileView({ identifier }: { identifier?: string }) {
                 </div>
               </div>
 
-              <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-                <h1 style={{ margin: 0, fontSize: 24, fontWeight: 800 }}>{profile.displayName}</h1>
+              <div className="csp-inline-ff1741cbddcd">
+                <h1 className="csp-inline-3bed8bd90550">{profile.displayName}</h1>
                 <span className={roleBadgeClass(profile.communityRole)}>{profile.roleBadge}</span>
                 {profile.status === "RESTRICTED" && (
-                  <span className="bw-badge" style={{ background: "#fff4e5", color: "#9a5b00", borderColor: "#f5d09b" }}>
+                  <span className="bw-badge csp-inline-136f9b13a87c" >
                     Restricted
                   </span>
                 )}
               </div>
 
-              <div style={{ fontSize: 13, color: "var(--bw-muted)", marginTop: 2 }}>@{profile.username}</div>
+              <div className="csp-inline-e040e3ff39ee">@{profile.username}</div>
 
               {profile.bio && (
-                <p style={{ margin: "10px 0 0", fontSize: 14, lineHeight: 1.55, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{profile.bio}</p>
+                <p className="csp-inline-8a4c96cdc281">{profile.bio}</p>
               )}
 
-              <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 14, marginTop: 10, fontSize: 12, color: "var(--bw-muted)" }}>
-                <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+              <div className="csp-inline-a32e64837e06">
+                <span className="csp-inline-146b3484e22a">
                   <Calendar size={14} /> Joined {new Date(profile.createdAt).toLocaleDateString()}
                 </span>
                 {profile.linkedRestaurant && (
@@ -392,7 +392,7 @@ export function CommunityProfileView({ identifier }: { identifier?: string }) {
               </div>
 
               <div className="community-profile-stats">
-                <div className="community-profile-stat" style={{ cursor: "default" }}>
+                <div className="community-profile-stat csp-inline-fe4456fbd2e0" >
                   <strong>{profile.postsCount}</strong>
                   <span>Posts</span>
                 </div>
@@ -404,11 +404,11 @@ export function CommunityProfileView({ identifier }: { identifier?: string }) {
                   <strong>{profile.followingCount}</strong>
                   <span>Following</span>
                 </button>
-                <div className="community-profile-stat" style={{ cursor: "default" }}>
+                <div className="community-profile-stat csp-inline-fe4456fbd2e0" >
                   <strong>{profile.likesReceivedCount}</strong>
                   <span>Likes received</span>
                 </div>
-                <div className="community-profile-stat" style={{ cursor: "default" }}>
+                <div className="community-profile-stat csp-inline-fe4456fbd2e0" >
                   <strong>{profile.commentsReceivedCount}</strong>
                   <span>Comments received</span>
                 </div>
@@ -417,12 +417,12 @@ export function CommunityProfileView({ identifier }: { identifier?: string }) {
           </section>
 
           <section>
-            <h2 style={{ margin: "0 0 12px", fontSize: 17, fontWeight: 800 }}>Posts</h2>
+            <h2 className="csp-inline-0d1f3653ef3e">Posts</h2>
             {profile.isBlocked ? (
-              <div className="community-card" style={{ textAlign: "center", padding: 32, display: "grid", gap: 10, justifyItems: "center" }}>
+              <div className="community-card csp-inline-f059b438dffe" >
                 <Ban size={24} color="#b81f2b" />
                 <strong>You have blocked @{profile.username}</strong>
-                <p style={{ margin: 0, fontSize: 13, color: "var(--bw-muted)" }}>
+                <p className="csp-inline-d5041c2380fb">
                   Their posts and comments are hidden from your feed.
                 </p>
                 <button type="button" className="community-btn-secondary" disabled={blockBusy} onClick={() => void handleBlockToggle()}>
@@ -430,7 +430,7 @@ export function CommunityProfileView({ identifier }: { identifier?: string }) {
                 </button>
               </div>
             ) : posts.length === 0 ? (
-              <div className="community-card" style={{ textAlign: "center", padding: 32, color: "var(--bw-muted)" }}>
+              <div className="community-card csp-inline-4686e56abe1c" >
                 No posts published yet.
               </div>
             ) : (
@@ -457,27 +457,27 @@ export function CommunityProfileView({ identifier }: { identifier?: string }) {
       {/* Edit Profile Modal */}
       {editOpen && profile && (
         <div className="community-modal-backdrop" onClick={() => setEditOpen(false)} role="dialog" aria-modal="true" aria-label="Edit community profile">
-          <div className="community-modal" onClick={(e) => e.stopPropagation()} style={{ width: "min(100%, 560px)" }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
-              <h2 style={{ margin: 0, fontSize: 19, fontWeight: 800 }}>Edit community profile</h2>
-              <button type="button" className="community-btn-secondary" style={{ minHeight: 34, padding: "0 10px" }} onClick={() => setEditOpen(false)}>
+          <div className="community-modal csp-inline-7d5c9d2daa3c" onClick={(e) => e.stopPropagation()} >
+            <div className="csp-inline-669c1fc857ab">
+              <h2 className="csp-inline-452e091dfb9c">Edit community profile</h2>
+              <button type="button" className="community-btn-secondary csp-inline-d6ed3d8f48cb"  onClick={() => setEditOpen(false)}>
                 <X size={16} />
               </button>
             </div>
 
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10, marginBottom: 16 }}>
-              <label className="community-btn-secondary" style={{ cursor: "pointer", fontSize: 12 }}>
+            <div className="csp-inline-a129e92afdfe">
+              <label className="community-btn-secondary csp-inline-4232e40c2562" >
                 <Camera size={15} /> {avatarProgress !== null ? `Uploading ${avatarProgress}%` : "Change profile picture"}
-                <input type="file" accept="image/jpeg,image/png,image/webp" style={{ display: "none" }} onChange={(e) => void handleAvatarUpload(e)} />
+                <input type="file" accept="image/jpeg,image/png,image/webp" className="csp-inline-78092e90d7aa" onChange={(e) => void handleAvatarUpload(e)} />
               </label>
-              <label className="community-btn-secondary" style={{ cursor: "pointer", fontSize: 12 }}>
+              <label className="community-btn-secondary csp-inline-4232e40c2562" >
                 <Camera size={15} /> {coverProgress !== null ? `Uploading ${coverProgress}%` : "Change cover image"}
-                <input type="file" accept="image/jpeg,image/png,image/webp" style={{ display: "none" }} onChange={(e) => void handleCoverUpload(e)} />
+                <input type="file" accept="image/jpeg,image/png,image/webp" className="csp-inline-78092e90d7aa" onChange={(e) => void handleCoverUpload(e)} />
               </label>
             </div>
 
-            <form onSubmit={(e) => void handleSaveProfile(e)} style={{ display: "grid", gap: 13 }}>
-              <label style={{ display: "grid", gap: 6, fontSize: 13, fontWeight: 700 }}>
+            <form onSubmit={(e) => void handleSaveProfile(e)} className="csp-inline-09832fa45fe0">
+              <label className="csp-inline-5c8ad433eeae">
                 Display name
                 <input
                   className="bw-input"
@@ -489,7 +489,7 @@ export function CommunityProfileView({ identifier }: { identifier?: string }) {
                 />
               </label>
 
-              <label style={{ display: "grid", gap: 6, fontSize: 13, fontWeight: 700 }}>
+              <label className="csp-inline-5c8ad433eeae">
                 Unique username
                 <input
                   className="bw-input"
@@ -499,20 +499,20 @@ export function CommunityProfileView({ identifier }: { identifier?: string }) {
                   maxLength={30}
                   required
                 />
-                {usernameStatus.checking && <small style={{ color: "var(--bw-muted)" }}>Checking availability…</small>}
+                {usernameStatus.checking && <small className="csp-inline-cc2b3c70fb3d">Checking availability…</small>}
                 {!usernameStatus.checking && usernameStatus.available === false && (
-                  <small style={{ color: "#b81f2b" }}>{usernameStatus.reason}</small>
+                  <small className="csp-inline-cf69cca4dfc2">{usernameStatus.reason}</small>
                 )}
                 {!usernameStatus.checking && usernameStatus.available === true && username !== profile.username && (
-                  <small style={{ color: "#087f78" }}>Username is available!</small>
+                  <small className="csp-inline-141ce0eb08eb">Username is available!</small>
                 )}
               </label>
 
-              <label style={{ display: "grid", gap: 6, fontSize: 13, fontWeight: 700 }}>
+              <label className="csp-inline-5c8ad433eeae">
                 Bio ({bio.length}/300)
                 <textarea
-                  className="bw-input"
-                  style={{ minHeight: 84, padding: 12, resize: "vertical" }}
+                  className="bw-input csp-inline-c64b4fbaebf8"
+
                   maxLength={300}
                   value={bio}
                   onChange={(e) => setBio(e.target.value)}
@@ -520,9 +520,9 @@ export function CommunityProfileView({ identifier }: { identifier?: string }) {
                 />
               </label>
 
-              {editError && <p style={{ margin: 0, color: "#b81f2b", fontSize: 13 }} role="alert">{editError}</p>}
+              {editError && <p className="csp-inline-c1a569a6692d" role="alert">{editError}</p>}
 
-              <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
+              <div className="csp-inline-820872603b31">
                 <button type="button" className="community-btn-secondary" onClick={() => setEditOpen(false)}>Cancel</button>
                 <button type="submit" className="community-btn-primary" disabled={editBusy || usernameStatus.available === false}>
                   {editBusy ? "Saving…" : "Save changes"}
@@ -536,44 +536,44 @@ export function CommunityProfileView({ identifier }: { identifier?: string }) {
       {/* Followers / Following Modal */}
       {connectionsModal && profile && (
         <div className="community-modal-backdrop" onClick={() => setConnectionsModal(null)}>
-          <div className="community-modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 460 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-              <h3 style={{ margin: 0, fontSize: 18, textTransform: "capitalize" }}>{connectionsModal}</h3>
-              <button type="button" className="community-btn-secondary" style={{ minHeight: 32, padding: "0 9px" }} onClick={() => setConnectionsModal(null)}>
+          <div className="community-modal csp-inline-d37a8ce21232" onClick={(e) => e.stopPropagation()} >
+            <div className="csp-inline-153e5efd33e3">
+              <h3 className="csp-inline-3d44166b601b">{connectionsModal}</h3>
+              <button type="button" className="community-btn-secondary csp-inline-d0a62023211f"  onClick={() => setConnectionsModal(null)}>
                 <X size={15} />
               </button>
             </div>
             {connectionsLoading ? (
-              <p style={{ fontSize: 13, color: "var(--bw-muted)" }}>Loading…</p>
+              <p className="csp-inline-9a57bf0acea6">Loading…</p>
             ) : connections.length === 0 ? (
-              <p style={{ fontSize: 13, color: "var(--bw-muted)" }}>No users in this list yet.</p>
+              <p className="csp-inline-9a57bf0acea6">No users in this list yet.</p>
             ) : (
-              <div style={{ display: "grid", gap: 10 }}>
+              <div className="csp-inline-bb1badad51b4">
                 {connections.map((u) => (
-                  <div key={u.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+                  <div key={u.id} className="csp-inline-7565850f4ccf">
                     <Link
                       href={`/community/profile/${encodeURIComponent(u.username)}`}
-                      style={{ display: "flex", alignItems: "center", gap: 10, textDecoration: "none", color: "inherit", minWidth: 0 }}
+                      className="csp-inline-13805b0a0ef2"
                       onClick={() => setConnectionsModal(null)}
                     >
                       {u.avatarUrl ? (
-                        <img src={apiAssetUrl(u.avatarUrl)} alt="" className="community-avatar" style={{ width: 38, height: 38 }} />
+                        <img src={apiAssetUrl(u.avatarUrl)} alt="" className="community-avatar csp-inline-7e714443d03b"  />
                       ) : (
-                        <span className="community-avatar-fallback" style={{ width: 38, height: 38, fontSize: 14 }}>
+                        <span className="community-avatar-fallback csp-inline-e3177c91c7b7" >
                           {u.displayName.slice(0, 1).toUpperCase()}
                         </span>
                       )}
-                      <div style={{ minWidth: 0 }}>
-                        <div style={{ fontWeight: 700, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{u.displayName}</div>
-                        <div style={{ fontSize: 12, color: "var(--bw-muted)" }}>@{u.username} · {u.roleBadge}</div>
+                      <div className="csp-inline-9bf27b2fcfde">
+                        <div className="csp-inline-297a96827887">{u.displayName}</div>
+                        <div className="csp-inline-1cd0a9628f9a">@{u.username} · {u.roleBadge}</div>
                       </div>
                     </Link>
 
                     {profile.isOwnProfile && connectionsModal === "followers" && (
                       <button
                         type="button"
-                        className="community-btn-danger"
-                        style={{ minHeight: 30, padding: "0 10px", fontSize: 11 }}
+                        className="community-btn-danger csp-inline-762201070892"
+
                         onClick={() => void handleRemoveFollower(u.userId)}
                       >
                         <UserMinus size={13} /> Remove
@@ -613,29 +613,29 @@ export function CommunityProfileView({ identifier }: { identifier?: string }) {
 
       {blockedModalOpen && (
         <div className="community-modal-backdrop" onClick={() => setBlockedModalOpen(false)}>
-          <div className="community-modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 460 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-              <h3 style={{ margin: 0, fontSize: 18 }}>Blocked Users</h3>
-              <button type="button" className="community-btn-secondary" style={{ minHeight: 32, padding: "0 9px" }} onClick={() => setBlockedModalOpen(false)}>
+          <div className="community-modal csp-inline-d37a8ce21232" onClick={(e) => e.stopPropagation()} >
+            <div className="csp-inline-153e5efd33e3">
+              <h3 className="csp-inline-564574067766">Blocked Users</h3>
+              <button type="button" className="community-btn-secondary csp-inline-d0a62023211f"  onClick={() => setBlockedModalOpen(false)}>
                 <X size={15} />
               </button>
             </div>
             {blockedLoading ? (
-              <p style={{ fontSize: 13, color: "var(--bw-muted)" }}>Loading…</p>
+              <p className="csp-inline-9a57bf0acea6">Loading…</p>
             ) : blockedList.length === 0 ? (
-              <p style={{ fontSize: 13, color: "var(--bw-muted)" }}>You have not blocked any users.</p>
+              <p className="csp-inline-9a57bf0acea6">You have not blocked any users.</p>
             ) : (
-              <div style={{ display: "grid", gap: 10 }}>
+              <div className="csp-inline-bb1badad51b4">
                 {blockedList.map((u) => (
-                  <div key={u.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontWeight: 700, fontSize: 13 }}>{u.displayName}</div>
-                      <div style={{ fontSize: 12, color: "var(--bw-muted)" }}>@{u.username} · {u.roleBadge}</div>
+                  <div key={u.id} className="csp-inline-7565850f4ccf">
+                    <div className="csp-inline-9bf27b2fcfde">
+                      <div className="csp-inline-2cd718bfc5b6">{u.displayName}</div>
+                      <div className="csp-inline-1cd0a9628f9a">@{u.username} · {u.roleBadge}</div>
                     </div>
                     <button
                       type="button"
-                      className="community-btn-secondary"
-                      style={{ minHeight: 30, padding: "0 10px", fontSize: 12 }}
+                      className="community-btn-secondary csp-inline-459d280b9128"
+
                       onClick={async () => {
                         await unblockUser(u.userId);
                         setBlockedList((prev) => prev.filter((item) => item.userId !== u.userId));

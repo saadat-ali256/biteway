@@ -255,9 +255,9 @@ export function RestaurantProfileEditor({ dashboard, adminRestaurantId, onUpdate
         <label>Delivery coverage (km)<input type="number" min="1" max="100" value={deliveryCoverageKm} onChange={(event) => setDeliveryCoverageKm(event.target.value)} /></label>
         <label>Default prep time (mins)<input type="number" min="5" max="180" value={defaultPrepMinutes} onChange={(event) => setDefaultPrepMinutes(event.target.value)} /></label>
         <label className="wide">Delivery area / zones<input maxLength={200} placeholder="e.g. Downtown, Gulberg, Model Town" value={deliveryArea} onChange={(event) => setDeliveryArea(event.target.value)} /></label>
-        <div className="wide" style={{ display: "grid", gap: 6 }}>
-          <span style={{ fontSize: 13, fontWeight: 700 }}>Restaurant GPS location (for nearest rider matching)</span>
-          <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+        <div className="wide csp-inline-6ccaf7291f78" >
+          <span className="csp-inline-1d1309a7972b">Restaurant GPS location (for nearest rider matching)</span>
+          <div className="csp-inline-f4c64a14fb6e">
             <small>{restaurantLocation ? `${restaurantLocation.latitude.toFixed(4)}, ${restaurantLocation.longitude.toFixed(4)}` : "Not set"}</small>
             <button
               type="button"
@@ -284,7 +284,7 @@ export function RestaurantProfileEditor({ dashboard, adminRestaurantId, onUpdate
               Update restaurant location
             </button>
           </div>
-          {locationStatus && <small style={{ color: "#075e59" }}>{locationStatus}</small>}
+          {locationStatus && <small className="csp-inline-bf3d7955a1b6">{locationStatus}</small>}
         </div>
       </div>
       {!adminRestaurantId && (
@@ -293,14 +293,14 @@ export function RestaurantProfileEditor({ dashboard, adminRestaurantId, onUpdate
             <h3>Restaurant photo gallery ({dashboard.restaurant.galleryImages?.length ?? 0}/8)</h3>
             <p>Upload interior or dish showcase photos for your restaurant listing.</p>
           </div>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
+          <div className="csp-inline-337a95ab2507">
             {(dashboard.restaurant.galleryImages ?? []).map((img) => (
-              <div key={img.documentId} style={{ display: "grid", gap: 4, width: 110 }}>
+              <div key={img.documentId} className="csp-inline-5ed0959b9bc5">
                 <AssetImage
                   path={img.url}
                   alt={img.originalName}
-                  style={{ width: 110, height: 76, objectFit: "cover", borderRadius: 10, border: "1px solid #e6dfd7" }}
-                  fallback={<div style={{ width: 110, height: 76, borderRadius: 10, border: "1px dashed #c8bbae", display: "grid", placeItems: "center", fontSize: 11, color: "#6e655f" }}>Image unavailable</div>}
+                  className="csp-inline-82c8b2532d29"
+                  fallback={<div className="csp-inline-0a7d2e3c23da">Image unavailable</div>}
                 />
                 <button
                   type="button"
@@ -322,12 +322,12 @@ export function RestaurantProfileEditor({ dashboard, adminRestaurantId, onUpdate
               </div>
             ))}
             {(dashboard.restaurant.galleryImages?.length ?? 0) < 8 && (
-              <label className="owner-image-select" style={{ cursor: "pointer", padding: "8px 14px", border: "1px dashed #c8bbae", borderRadius: 10 }}>
+              <label className="owner-image-select csp-inline-36d3dfc32203" >
                 + Add gallery photo
                 <input
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
-                  style={{ display: "none" }}
+                  className="csp-inline-78092e90d7aa"
                   disabled={busy}
                   onChange={async (event) => {
                     const file = event.target.files?.[0];

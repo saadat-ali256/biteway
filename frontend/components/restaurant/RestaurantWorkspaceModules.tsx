@@ -248,7 +248,7 @@ export function RestaurantWorkspaceModules({
             <strong>{deal.title} ({deal.discountPercent}% off)</strong>
             <small>{deal.status === "ACTIVE" ? "Shown on #deals" : deal.status} · {deal.paymentStatus} · {deal.durationWeeks ?? 1} week{(deal.durationWeeks ?? 1) === 1 ? "" : "s"} (${(deal.budgetCents / 100).toFixed(2)}) · Impressions: {deal.impressions} · Clicks: {deal.clicks} · CTR: {deal.ctrPercent}%</small>
           </div>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <div className="csp-inline-6ea6e5bc9267">
             <button
               type="button"
               className={deal.status === "ACTIVE" ? undefined : "owner-primary"}
@@ -280,7 +280,7 @@ export function RestaurantWorkspaceModules({
           </div>
         </article>
       ))}
-      <div className="owner-breakdown-heading" style={{ marginTop: 24 }}>
+      <div className="owner-breakdown-heading csp-inline-52b9c292b77a" >
         <h3>Restaurant Coupon Codes</h3>
         <span>Valid only at your restaurant when customer enters code</span>
       </div>
@@ -349,7 +349,7 @@ export function RestaurantWorkspaceModules({
     return <section className="owner-breakdown-panel">
       <div className="owner-breakdown-heading">
         <h3>Homepage Marketing &amp; Highlights ($10 / week)</h3>
-        <span style={{ color: isFull ? "#b91c1c" : "#0f766e", fontWeight: 700 }}>
+        <span className={`restaurant-marketing-capacity${isFull ? " is-full" : " has-space"}`}>
           {isFull ? `Slot is full (${activeCount}/${maxSlots} active)` : `${activeCount}/${maxSlots} slots active · ${maxSlots - activeCount} free`}
         </span>
       </div>
@@ -421,7 +421,7 @@ export function RestaurantWorkspaceModules({
                 {slot.endsAt ? ` · Ends ${new Date(slot.endsAt).toLocaleDateString()}` : ""}
               </small>
             </div>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <div className="csp-inline-6ea6e5bc9267">
               {slot.paymentStatus === "PAID" && (
                 <button
                   type="button"
@@ -503,7 +503,7 @@ export function RestaurantWorkspaceModules({
           )}
         </article>
       ))}
-      <div className="owner-breakdown-heading" style={{ marginTop: 20 }}>
+      <div className="owner-breakdown-heading csp-inline-fdc870e16426" >
         <h3>Restaurant Coupon Codes</h3>
         <span>Valid only at your restaurant</span>
       </div>

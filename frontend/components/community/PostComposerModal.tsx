@@ -180,35 +180,35 @@ export function PostComposerModal({
 
   return (
     <div className="community-modal-backdrop" onClick={onClose} role="dialog" aria-modal="true" aria-label={isEdit ? "Edit post" : "Create post"}>
-      <div className="community-modal" onClick={(e) => e.stopPropagation()} style={{ width: "min(100%, 640px)" }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
+      <div className="community-modal csp-inline-56b644f75882" onClick={(e) => e.stopPropagation()} >
+        <div className="csp-inline-0894d515e723">
           <div>
-            <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "1.4px", color: "#087f78" }}>
+            <span className="csp-inline-48b599fd7256">
               {isEdit ? "EDIT POST" : "SHARE A BITE"}
             </span>
-            <h2 style={{ margin: "2px 0 0", fontSize: 20, fontWeight: 800 }}>
+            <h2 className="csp-inline-a0b31c7a39b2">
               {isEdit ? "Update your food post" : "Create a community post"}
             </h2>
           </div>
-          <button type="button" className="community-btn-secondary" style={{ minHeight: 34, padding: "0 10px" }} onClick={onClose} aria-label="Close composer">
+          <button type="button" className="community-btn-secondary csp-inline-d6ed3d8f48cb"  onClick={onClose} aria-label="Close composer">
             <X size={16} />
           </button>
         </div>
 
-        <form onSubmit={(e) => void submit(e)} style={{ display: "grid", gap: 14 }}>
+        <form onSubmit={(e) => void submit(e)} className="csp-inline-988f74ac5e00">
           {/* Images Upload & Reorder */}
           <div>
-            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 8 }}>
-              <span style={{ fontSize: 13, fontWeight: 700 }}>
+            <div className="csp-inline-06a2d1ed8812">
+              <span className="csp-inline-1d1309a7972b">
                 Food Photos ({photos.length}/{maxImages})
               </span>
-              <label className="community-btn-secondary" style={{ minHeight: 34, fontSize: 12, cursor: "pointer" }}>
+              <label className="community-btn-secondary csp-inline-08a8e8f5ac13" >
                 <ImagePlus size={15} /> Add photos
                 <input
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
                   multiple
-                  style={{ display: "none" }}
+                  className="csp-inline-78092e90d7aa"
                   onChange={(e) => void handleFileSelect(e)}
                   disabled={photos.length >= maxImages || busy}
                 />
@@ -216,43 +216,37 @@ export function PostComposerModal({
             </div>
 
             {photos.length > 0 && (
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 110px), 1fr))", gap: 10 }}>
+              <div className="csp-inline-393125727701">
                 {photos.map((photo, index) => (
                   <div
                     key={photo.localId}
-                    style={{
-                      position: "relative",
-                      border: "1px solid var(--bw-border)",
-                      borderRadius: 12,
-                      overflow: "hidden",
-                      background: "#f5faf9"
-                    }}
+                    className="csp-inline-07fd943d99d2"
                   >
                     <img
                       src={photo.previewUrl}
                       alt={`Upload preview ${index + 1}`}
-                      style={{ width: "100%", height: 110, objectFit: "cover", display: "block" }}
+                      className="csp-inline-97742fae182f"
                     />
                     {photo.uploading && (
-                      <div style={{ position: "absolute", inset: "auto 0 0 0", background: "rgb(0 0 0 / 65%)", color: "#fff", fontSize: 11, padding: "4px 6px", textAlign: "center" }}>
+                      <div className="csp-inline-724c9f8a5cbd">
                         Uploading {photo.progress}%
                       </div>
                     )}
                     {photo.error && (
-                      <div style={{ padding: 6, background: "#fff5f5", color: "#b81f2b", fontSize: 11 }}>
+                      <div className="csp-inline-7039900e4666">
                         {photo.error}
                       </div>
                     )}
-                    <div style={{ display: "flex", justifyContent: "space-between", padding: 4, background: "#fff" }}>
-                      <div style={{ display: "flex", gap: 2 }}>
-                        <button type="button" className="community-btn-secondary" style={{ minHeight: 26, padding: "0 6px" }} onClick={() => movePhoto(index, -1)} disabled={index === 0} aria-label="Move image left">
+                    <div className="csp-inline-5162489444c8">
+                      <div className="csp-inline-8a0d73d3cd87">
+                        <button type="button" className="community-btn-secondary csp-inline-28a4b36b7cdc"  onClick={() => movePhoto(index, -1)} disabled={index === 0} aria-label="Move image left">
                           <ArrowLeft size={12} />
                         </button>
-                        <button type="button" className="community-btn-secondary" style={{ minHeight: 26, padding: "0 6px" }} onClick={() => movePhoto(index, 1)} disabled={index === photos.length - 1} aria-label="Move image right">
+                        <button type="button" className="community-btn-secondary csp-inline-28a4b36b7cdc"  onClick={() => movePhoto(index, 1)} disabled={index === photos.length - 1} aria-label="Move image right">
                           <ArrowRight size={12} />
                         </button>
                       </div>
-                      <button type="button" className="community-btn-danger" style={{ minHeight: 26, padding: "0 6px" }} onClick={() => removePhoto(photo.localId)} aria-label="Remove image">
+                      <button type="button" className="community-btn-danger csp-inline-28a4b36b7cdc"  onClick={() => removePhoto(photo.localId)} aria-label="Remove image">
                         <Trash2 size={12} />
                       </button>
                     </div>
@@ -262,11 +256,11 @@ export function PostComposerModal({
             )}
           </div>
 
-          <label style={{ display: "grid", gap: 6, fontSize: 13, fontWeight: 700 }}>
-            <span>Caption <small style={{ fontWeight: 500, color: "var(--bw-muted)" }}>({caption.length}/{maxCaptionLength})</small></span>
+          <label className="csp-inline-5c8ad433eeae">
+            <span>Caption <small className="csp-inline-f0eabb0031fe">({caption.length}/{maxCaptionLength})</small></span>
             <textarea
-              className="bw-input"
-              style={{ minHeight: 110, padding: 12, resize: "vertical" }}
+              className="bw-input csp-inline-f534f66bfcd6"
+
               maxLength={maxCaptionLength}
               value={caption}
               onChange={(e) => setCaption(e.target.value)}
@@ -274,7 +268,7 @@ export function PostComposerModal({
             />
           </label>
 
-          <label style={{ display: "grid", gap: 6, fontSize: 13, fontWeight: 700 }}>
+          <label className="csp-inline-5c8ad433eeae">
             Hashtags (space or comma separated)
             <input
               className="bw-input"
@@ -284,8 +278,8 @@ export function PostComposerModal({
             />
           </label>
 
-          <label style={{ display: "grid", gap: 6, fontSize: 13, fontWeight: 700 }}>
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+          <label className="csp-inline-5c8ad433eeae">
+            <span className="csp-inline-545df6bcbfd7">
               <Store size={15} color="#087f78" /> Tag an approved restaurant (optional)
             </span>
             <select
@@ -302,9 +296,9 @@ export function PostComposerModal({
             </select>
           </label>
 
-          {error && <p style={{ margin: 0, color: "#b81f2b", fontSize: 13, fontWeight: 600 }} role="alert">{error}</p>}
+          {error && <p className="csp-inline-a6805cd0d5fa" role="alert">{error}</p>}
 
-          <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
+          <div className="csp-inline-820872603b31">
             <button type="button" className="community-btn-secondary" onClick={onClose} disabled={busy}>
               Cancel
             </button>

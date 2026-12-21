@@ -413,8 +413,19 @@ export default function HomePage() {
       return <article
         className={styles.promotionCard}
         key={`${duplicate ? "copy" : "slide"}-${slide.id}`}
-        style={{ ["--promo-bg-image" as string]: `url("${imageUrl}")` }}
       >
+        <img
+          className={styles.promotionCardBackdrop}
+          src={imageUrl}
+          alt=""
+          aria-hidden="true"
+          loading={duplicate ? "lazy" : slide.isLocal || index < 2 ? "eager" : "lazy"}
+          decoding="async"
+          draggable={false}
+          onError={() => {
+            if (!duplicate) setCarouselImageError("A homepage promotional image could not be loaded.");
+          }}
+        />
         {!duplicate && slide.linkUrl
           ? <Link href={slide.linkUrl} aria-label={slide.altText}>{image}</Link>
           : image}

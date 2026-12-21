@@ -122,6 +122,79 @@
   color: #ffffff;
 }
 
+.bw-ai-header-title,
+.bw-ai-header-subtitle,
+.bw-ai-history-conversation-title {
+  display: block;
+}
+
+.bw-ai-header-title {
+  font-size: 14px;
+}
+
+.bw-ai-header-subtitle {
+  font-size: 11px;
+  opacity: 0.9;
+}
+
+.bw-ai-history-title {
+  font-size: 13px;
+}
+
+.bw-ai-history-empty {
+  margin: 0;
+  font-size: 12px;
+  opacity: 0.75;
+}
+
+.bw-ai-history-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.bw-ai-history-select {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bw-ai-history-conversation-title {
+  font-size: 12px;
+}
+
+.bw-ai-muted {
+  opacity: 0.75;
+}
+
+.bw-ai-history-select .bw-ai-muted {
+  opacity: 0.7;
+}
+
+.bw-ai-zero-margin {
+  margin: 0;
+}
+
+.bw-ai-action-notice {
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: #fff4e5;
+  color: #7a4400;
+}
+
+.bw-ai-rec-card--white {
+  background: #ffffff;
+}
+
+.bw-ai-msg--error {
+  border-color: #e6a7ad;
+  color: #9e1c28;
+}
+
 .bw-ai-header-actions {
   display: flex;
   align-items: center;

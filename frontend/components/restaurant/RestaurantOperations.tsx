@@ -528,7 +528,7 @@ export function RestaurantOperations({ view, adminRestaurantId, onPendingOrdersC
           </label>
           <label>Price (USD)<input required type="number" min="0" step="0.01" value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value })} /></label>
           <label>Discount %<input type="number" min="0" max="90" value={form.discountPercent} onChange={(event) => setForm({ ...form, discountPercent: event.target.value })} /></label>
-          <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
+          <label className="csp-inline-3488d66a50ce">
             <input
               type="checkbox"
               checked={form.isDeal}
@@ -570,14 +570,14 @@ export function RestaurantOperations({ view, adminRestaurantId, onPendingOrdersC
       </section>
       <section className="owner-operations-panel"><h3>Current menu <small>{items.length}</small></h3>
         {!adminRestaurantId && items.length > 0 && (
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 10 }}>
+          <div className="csp-inline-564bf109db18">
             <small>{selectedMenuIds.length} selected</small>
             <button type="button" disabled={busy || selectedMenuIds.length === 0} onClick={() => void runBulkAvailability(true)}>Bulk Available</button>
             <button type="button" disabled={busy || selectedMenuIds.length === 0} onClick={() => void runBulkAvailability(false)}>Bulk Unavailable</button>
           </div>
         )}
         {!items.length ? <p>No menu items have been added.</p> : <div className="owner-menu-list">{items.map((item) => <article key={item.id}>
-          <div style={{ display: "flex", gap: 10, alignItems: "center", minWidth: 0 }}>
+          <div className="csp-inline-392cb916c800">
             {!adminRestaurantId && (
               <input
                 type="checkbox"
@@ -587,18 +587,18 @@ export function RestaurantOperations({ view, adminRestaurantId, onPendingOrdersC
               />
             )}
             {item.imageUrl && <AssetImage path={item.imageUrl} alt="" fallback={<span aria-hidden="true">🍽️</span>} />}
-            <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
+            <div className="csp-inline-9830b8685812">
               <strong>{item.name}{formatConfiguredDiscountPercent(item.discountPercent) ? ` · ${formatConfiguredDiscountPercent(item.discountPercent)}` : ""}{item.isDeal ? " · Deal" : ""}</strong>
               <span>{item.category || "Uncategorized"} · {price(item.price)}{item.spiceLevel && item.spiceLevel !== "NONE" ? ` · ${item.spiceLevel}` : ""}</span>
               {(item.allergens?.length || item.dietaryTags?.length) ? (
-                <small style={{ display: "block", opacity: 0.75 }}>
+                <small className="csp-inline-2de6cf54e77e">
                   {[...(item.dietaryTags ?? []), ...(item.allergens ?? []).map((a) => `Allergen: ${a}`)].join(" · ")}
                 </small>
               ) : null}
               <span className={`owner-menu-availability ${item.isAvailable ? "available" : "unavailable"}`}>{item.isAvailable ? "Available" : "Unavailable"}</span>
             </div>
           </div>
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          <div className="csp-inline-9665653b98de">
             <button type="button" className="owner-action-pill" disabled={busy} onClick={() => editItem(item)}>Edit</button>
             <button type="button" className={`owner-action-pill ${item.isAvailable ? "deactivate" : "activate"}`} aria-label={`${item.isAvailable ? "Deactivate" : "Activate"} ${item.name}`} disabled={busy} onClick={() => void toggleItemAvailability(item)}>{item.isAvailable ? "Deactivate" : "Activate"}</button>
             {!adminRestaurantId && (
@@ -610,22 +610,22 @@ export function RestaurantOperations({ view, adminRestaurantId, onPendingOrdersC
       </div>
     </>}
     {view !== "menu" && <section id="restaurant-orders" className="owner-operations-panel owner-orders-panel">
-      <div className="owner-operations-heading" style={{ flexWrap: "wrap", gap: 10 }}>
+      <div className="owner-operations-heading csp-inline-51396c44e05f" >
         <h3>Incoming orders <small>{orders.length}</small></h3>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", width: "100%" }}>
+        <div className="csp-inline-3da19ad58f2e">
           <input
             type="search"
             placeholder="Search order # or item…"
             aria-label="Search incoming orders"
             value={orderSearch}
             onChange={(e) => setOrderSearch(e.target.value)}
-            style={{ flex: "1 1 180px", minWidth: 0, minHeight: 38, padding: "0 10px", border: "1px solid #dfd5cb", borderRadius: 8 }}
+            className="csp-inline-7fe87eb122ac"
           />
           <select
             aria-label="Filter orders by status"
             value={orderStatusFilter}
             onChange={(e) => setOrderStatusFilter(e.target.value)}
-            style={{ flex: "1 1 140px", minWidth: 0, minHeight: 38, padding: "0 8px", border: "1px solid #dfd5cb", borderRadius: 8 }}
+            className="csp-inline-3e2ad38bcc19"
           >
             <option value="ALL">All statuses</option>
             <option value="PLACED">Placed</option>
@@ -663,7 +663,7 @@ export function RestaurantOperations({ view, adminRestaurantId, onPendingOrdersC
         return <div className="owner-order-list">{filteredOrders.map((order) => <article key={order.id}>
         <div>
           <strong>#{order.orderReference} · {order.type}</strong>
-          {order.branchName && <small style={{ display: "block", color: "#0f766e", fontWeight: 700 }}>Branch: {order.branchName}{order.branchAddress ? ` (${order.branchAddress})` : ""}</small>}
+          {order.branchName && <small className="csp-inline-b5a64b611c01">Branch: {order.branchName}{order.branchAddress ? ` (${order.branchAddress})` : ""}</small>}
           <span>{new Date(order.createdAt).toLocaleString()} · {order.items.map((item) => {
             const appliedOffer = order.offerSnapshots
               ?.flatMap((offer) => offer.items.map((offerItem) => ({ offerTitle: offer.offerTitle, ...offerItem })))
@@ -671,15 +671,15 @@ export function RestaurantOperations({ view, adminRestaurantId, onPendingOrdersC
             const configuredDiscount = formatConfiguredDiscountPercent(item.discountPercent);
             return `${item.quantity} × ${item.itemName}${configuredDiscount ? ` (${configuredDiscount})` : ""}${appliedOffer?.discountCents ? ` (${appliedOffer.offerTitle}: −${price(appliedOffer.discountCents)} · ${formatPercentOff(appliedOffer.discountCents, appliedOffer.originalLineTotalCents)})` : ""}`;
           }).join(", ")}</span>
-          {order.offerSnapshots?.map((offer) => <small key={offer.offerId} style={{ display: "block", color: "#0f766e", fontWeight: 700 }}>{offer.offerTitle}: −{price(offer.discountCents)} · {formatPercentOff(offer.discountCents, offer.items.reduce((sum, item) => sum + item.originalLineTotalCents, 0) || order.subtotal)}</small>)}
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 12px", marginTop: 6, padding: "6px 10px", borderRadius: 8, background: "#f8fafc", border: "1px solid #e2ecea", fontSize: 11.5, color: "#334155" }}>
+          {order.offerSnapshots?.map((offer) => <small key={offer.offerId} className="csp-inline-b5a64b611c01">{offer.offerTitle}: −{price(offer.discountCents)} · {formatPercentOff(offer.discountCents, offer.items.reduce((sum, item) => sum + item.originalLineTotalCents, 0) || order.subtotal)}</small>)}
+          <div className="csp-inline-63dcad9c1e94">
             {summarizeConfiguredDiscounts(order.items.map((item) => item.discountPercent)) && <span>Configured item offers: <strong>{summarizeConfiguredDiscounts(order.items.map((item) => item.discountPercent))}</strong></span>}
             <span>Subtotal: <strong>{price(order.subtotal)}</strong></span>
             <span>Delivery: <strong>{order.deliveryFee > 0 ? price(order.deliveryFee) : "Free"}</strong></span>
             {(order.platformFeeCents ?? 0) > 0 && <span>Platform fee: <strong>{price(order.platformFeeCents ?? 0)}</strong></span>}
             {(order.taxCents ?? 0) > 0 && <span>Tax: <strong>{price(order.taxCents ?? 0)}</strong></span>}
             {((order.discountCents ?? 0) > 0 || order.couponCode) && (
-              <span style={{ color: "#0f766e", fontWeight: 700 }}>
+              <span className="csp-inline-cbe15631f076">
                 Coupon{order.couponCode ? ` (${order.couponCode})` : ""}: <strong>−{price(order.discountCents ?? 0)} · {formatPercentOff(
                   order.discountCents ?? 0,
                   order.offerSnapshots?.reduce((total, offer) => total + offer.items.reduce((sum, item) => sum + item.originalLineTotalCents, 0), 0) ||
@@ -689,16 +689,16 @@ export function RestaurantOperations({ view, adminRestaurantId, onPendingOrdersC
             )}
             <span>Total: <strong>{price(order.total)}</strong></span>
           </div>
-          {order.deliveryInstructions && <small style={{ display: "block", color: "#8a4b00" }}>Customer note: {order.deliveryInstructions}</small>}
-          {order.scheduledFor && <small style={{ display: "block", color: "#0f766e", fontWeight: 600 }}>Scheduled for: {new Date(order.scheduledFor).toLocaleString()}</small>}
-          {order.estimatedPrepMinutes && <small style={{ display: "block" }}>Prep time: {order.estimatedPrepMinutes} mins</small>}
+          {order.deliveryInstructions && <small className="csp-inline-ebefd92e4f98">Customer note: {order.deliveryInstructions}</small>}
+          {order.scheduledFor && <small className="csp-inline-09a267a0c22c">Scheduled for: {new Date(order.scheduledFor).toLocaleString()}</small>}
+          {order.estimatedPrepMinutes && <small className="csp-inline-5225ca236bd7">Prep time: {order.estimatedPrepMinutes} mins</small>}
           <div className="owner-stage-times" aria-label="Order stage timestamps">{order.stageTimes.map((stage) => <small key={stage.key}>{stage.label}: {stage.at ? new Date(stage.at).toLocaleString() : "Time unavailable"}</small>)}</div>
         </div>
         <div className="owner-order-state">
           <strong>{order.status}</strong><span>{price(order.total)}</span>
           <small>{order.type === "PICKUP" ? "PICKUP" : "DELIVERY"} · {order.paymentMethod === "COD" ? "COD" : "Online"} · {order.collectionStatus === "COLLECTED" ? "PAID" : order.paymentStatus.replaceAll("_", " ")}</small>
           {order.type === "DELIVERY" && (order.deliveryStatus || order.hasAssignedRider) && (
-            <small style={{ color: order.hasAssignedRider ? "#0f766e" : "#92400e", fontWeight: 600 }}>
+            <small className={`restaurant-rider-assignment${order.hasAssignedRider ? " is-assigned" : " is-awaiting"}`}>
               {order.hasAssignedRider ? "Rider assigned" : "Awaiting rider"}
               {order.deliveryStatus ? ` · ${order.deliveryStatus.replaceAll("_", " ")}` : ""}
             </small>
@@ -706,7 +706,7 @@ export function RestaurantOperations({ view, adminRestaurantId, onPendingOrdersC
           {order.collectionStatus === "COLLECTED" && <small className="owner-payment-confirmed">Cash recorded{order.collectedAt ? ` · ${new Date(order.collectedAt).toLocaleString()}` : ""}</small>}
           {order.cancellation && <small className="owner-operations-error">Cancelled {new Date(order.cancellation.occurredAt).toLocaleString()}: {order.cancellation.reason}</small>}
           {NEXT_ORDER_STATUS[order.status] && (
-            <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+            <div className="csp-inline-28b49518cb84">
               {!adminRestaurantId && ["PLACED", "ACCEPTED"].includes(order.status) && (
                 <input
                   type="number"
@@ -716,7 +716,7 @@ export function RestaurantOperations({ view, adminRestaurantId, onPendingOrdersC
                   aria-label={`Prep minutes for order ${order.orderReference}`}
                   value={prepMinutesDrafts[order.id] ?? (order.estimatedPrepMinutes ? String(order.estimatedPrepMinutes) : "")}
                   onChange={(e) => setPrepMinutesDrafts((prev) => ({ ...prev, [order.id]: e.target.value }))}
-                  style={{ width: 82, height: 32, padding: "0 8px", border: "1px solid #dfd5cb", borderRadius: 8 }}
+                  className="csp-inline-47f91a43de34"
                 />
               )}
               <button disabled={busy} onClick={() => void moveOrder(order, NEXT_ORDER_STATUS[order.status])}>{order.status === "PREPARING" ? "Mark ready" : order.status === "PLACED" ? "Accept order" : "Start preparing"}</button>
@@ -725,7 +725,7 @@ export function RestaurantOperations({ view, adminRestaurantId, onPendingOrdersC
           {!adminRestaurantId && order.type === "PICKUP" && order.status === "READY" && order.paymentMethod === "COD" && order.collectionStatus === "OUTSTANDING" && <button className="owner-collect-payment" disabled={busy} onClick={() => void collectPickupCash(order)}>{busy ? "Recording…" : `Confirm ${price(order.total)} cash received`}</button>}
           {(order.canCancel || Boolean(adminRestaurantId && order.type === "PICKUP" && order.status === "READY")) && <button type="button" className="owner-collect-payment" disabled={busy} onClick={() => { setError(""); setCancellationTarget(order); }}>Cancel order</button>}
           {!adminRestaurantId && (
-            <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 4 }}>
+            <div className="csp-inline-3b2488dea997">
               <button
                 type="button"
                 className="owner-action-pill"

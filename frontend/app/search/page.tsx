@@ -196,8 +196,8 @@ export default function GlobalSearchPage() {
         <div className="bw-search-hero">
           <div>
             <span className="commerce-eyebrow">SMART GLOBAL SEARCH</span>
-            <h1 style={{ margin: "4px 0 6px" }}>Search everything on BiteWay</h1>
-            <p style={{ margin: 0, opacity: 0.8 }}>
+            <h1 className="csp-inline-ec69c77fcd0e">Search everything on BiteWay</h1>
+            <p className="csp-inline-35313124a01a">
               Find restaurants, dishes, cuisines, ingredients, community posts, profiles, hashtags, and active offers in English, Roman Urdu, or Urdu.
             </p>
           </div>
@@ -209,7 +209,7 @@ export default function GlobalSearchPage() {
           />
 
           <div className="bw-search-chip-row" aria-label="Example multilingual searches">
-            <span style={{ fontSize: 12, fontWeight: 700, opacity: 0.7, alignSelf: "center" }}>Try:</span>
+            <span className="csp-inline-50bf2eb37306">Try:</span>
             {QUICK_SAMPLE_SEARCHES.map((sample) => (
               <button
                 key={sample}
@@ -345,7 +345,7 @@ export default function GlobalSearchPage() {
             </select>
           </label>
 
-          <label className="bw-search-filter-field" style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 38 }}>
+          <label className="bw-search-filter-field csp-inline-aef3718d1e35" >
             <input
               type="checkbox"
               checked={availableOnly}
@@ -400,9 +400,9 @@ export default function GlobalSearchPage() {
                 </div>
                 <div className="bw-search-card-grid">
                   {results.restaurants.map((rest) => (
-                    <div key={rest._id} style={{ display: "grid", gap: 6 }}>
+                    <div key={rest._id} className="csp-inline-6ccaf7291f78">
                       <RestaurantCard restaurant={rest} />
-                      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, padding: "0 4px", opacity: 0.85 }}>
+                      <div className="csp-inline-673cff6bbc55">
                         <span>{rest.reviewCount > 0 && rest.averageRating !== null ? `★ ${rest.averageRating} (${rest.reviewCount})` : "No reviews yet"}</span>
                         <button
                           type="button"
@@ -461,8 +461,8 @@ export default function GlobalSearchPage() {
                     <button
                       key={cat.id}
                       type="button"
-                      className="bw-search-mini-card"
-                      style={{ textAlign: "left", cursor: "pointer" }}
+                      className="bw-search-mini-card csp-inline-35c4957a26f9"
+
                       onClick={() => {
                         if (cat.kind === "CUISINE") setCuisine(cat.name);
                         else setCategory(cat.name);
@@ -470,9 +470,9 @@ export default function GlobalSearchPage() {
                         setPage(1);
                       }}
                     >
-                      <span className="bw-search-suggestion-badge" style={{ justifySelf: "start" }}>{cat.kind}</span>
+                      <span className="bw-search-suggestion-badge csp-inline-2f297b7d6bd1" >{cat.kind}</span>
                       <strong>{cat.name}</strong>
-                      <small style={{ opacity: 0.75 }}>{cat.restaurantCount} restaurants · {cat.dishCount} dishes</small>
+                      <small className="csp-inline-808db196de03">{cat.restaurantCount} restaurants · {cat.dishCount} dishes</small>
                     </button>
                   ))}
                 </div>
@@ -489,8 +489,8 @@ export default function GlobalSearchPage() {
                     <button
                       key={ing.id}
                       type="button"
-                      className="bw-search-mini-card"
-                      style={{ textAlign: "left", cursor: "pointer" }}
+                      className="bw-search-mini-card csp-inline-35c4957a26f9"
+
                       onClick={() => {
                         if (ing.kind === "DIETARY") {
                           setDietary(ing.name);
@@ -501,9 +501,9 @@ export default function GlobalSearchPage() {
                         }
                       }}
                     >
-                      <span className="bw-search-suggestion-badge" style={{ justifySelf: "start" }}>{ing.kind}</span>
+                      <span className="bw-search-suggestion-badge csp-inline-2f297b7d6bd1" >{ing.kind}</span>
                       <strong>{ing.name}</strong>
-                      <small style={{ opacity: 0.75 }}>
+                      <small className="csp-inline-808db196de03">
                         {ing.dishCount} dishes{ing.sampleDishes.length ? ` · ${ing.sampleDishes.join(", ")}` : ""}
                       </small>
                     </button>
@@ -520,12 +520,12 @@ export default function GlobalSearchPage() {
                 <div className="bw-search-card-grid">
                   {results.offers.map((offer) => (
                     <Link key={offer.id} href={offer.linkUrl} className="bw-search-mini-card">
-                      <span className="bw-search-suggestion-badge" style={{ justifySelf: "start" }}>
+                      <span className="bw-search-suggestion-badge csp-inline-2f297b7d6bd1" >
                         {offer.badgeText}{offer.discountPercent > 0 ? ` · ${offer.discountPercent}% OFF` : ""}
                       </span>
                       <strong>{offer.title}</strong>
-                      {offer.restaurantName && <small style={{ fontWeight: 700 }}>{offer.restaurantName}</small>}
-                      {offer.description && <small style={{ opacity: 0.8 }}>{offer.description}</small>}
+                      {offer.restaurantName && <small className="csp-inline-13710b864e39">{offer.restaurantName}</small>}
+                      {offer.description && <small className="csp-inline-ecc9d6c63545">{offer.description}</small>}
                     </Link>
                   ))}
                 </div>
@@ -544,16 +544,16 @@ export default function GlobalSearchPage() {
                         <img
                           src={apiAssetUrl(post.images[0].thumbnailUrl || post.images[0].url)}
                           alt=""
-                          style={{ width: "100%", height: 140, objectFit: "cover", borderRadius: 10 }}
+                          className="csp-inline-466e27bfe68f"
                         />
                       )}
                       {post.author && (
-                        <small style={{ fontWeight: 700 }}>
+                        <small className="csp-inline-13710b864e39">
                           {post.author.displayName} (@{post.author.username})
                         </small>
                       )}
-                      <p style={{ margin: 0, fontSize: 13 }}>{post.caption.slice(0, 160)}{post.caption.length > 160 ? "…" : ""}</p>
-                      <small style={{ opacity: 0.75 }}>
+                      <p className="csp-inline-3d2ec158056f">{post.caption.slice(0, 160)}{post.caption.length > 160 ? "…" : ""}</p>
+                      <small className="csp-inline-808db196de03">
                         ♥ {post.likesCount} · 💬 {post.commentsCount}
                         {post.taggedRestaurantName ? ` · @ ${post.taggedRestaurantName}` : ""}
                       </small>
@@ -575,10 +575,10 @@ export default function GlobalSearchPage() {
                       href={`/community/profile/${encodeURIComponent(profile.username)}`}
                       className="bw-search-mini-card"
                     >
-                      <span className="bw-search-suggestion-badge" style={{ justifySelf: "start" }}>{profile.communityRole}</span>
+                      <span className="bw-search-suggestion-badge csp-inline-2f297b7d6bd1" >{profile.communityRole}</span>
                       <strong>{profile.displayName} (@{profile.username})</strong>
-                      {profile.bio && <small style={{ opacity: 0.8 }}>{profile.bio}</small>}
-                      <small style={{ opacity: 0.7 }}>{profile.followersCount} followers · {profile.postsCount} posts</small>
+                      {profile.bio && <small className="csp-inline-ecc9d6c63545">{profile.bio}</small>}
+                      <small className="csp-inline-0c7cdf9dbf9f">{profile.followersCount} followers · {profile.postsCount} posts</small>
                     </Link>
                   ))}
                 </div>

@@ -849,6 +849,151 @@
   background: var(--bw-canvas);
 }
 
+.checkout-item-savings,
+.checkout-item-discount {
+  display: block;
+}
+
+.checkout-item-savings {
+  color: #0f766e;
+  font-weight: 800;
+}
+
+.checkout-pickup-note {
+  margin-top: 10px;
+}
+
+.checkout-schedule {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid #e2ece9;
+}
+
+.checkout-schedule-title {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 14px;
+}
+
+.checkout-schedule-actions,
+.checkout-payment-fallback-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.checkout-schedule-actions {
+  margin-bottom: 0;
+}
+
+.checkout-schedule-actions--later {
+  margin-bottom: 10px;
+}
+
+.checkout-schedule-field {
+  display: grid;
+  gap: 6px;
+  max-width: 300px;
+  font-size: 13px;
+}
+
+.checkout-choice-group label.checkout-payment-disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.checkout-coupon-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.75rem 0;
+}
+
+.checkout-coupon-input {
+  flex: 1 1 160px;
+  min-width: 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #d5d2ca;
+  border-radius: 8px;
+}
+
+.checkout-payment-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.checkout-panel .checkout-payment-heading-title {
+  margin: 4px 0 0;
+}
+
+.checkout-payment-status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+  border: 1px solid;
+  border-radius: 14px;
+}
+
+.checkout-payment-status--processing {
+  padding: 16px 18px;
+  border-color: #99f6e4;
+  background: #f0fdfa;
+  color: #0f766e;
+}
+
+.checkout-payment-status--complete {
+  padding: 18px;
+  border-color: #86efac;
+  background: #ecfdf5;
+  color: #166534;
+}
+
+.checkout-payment-status-title,
+.checkout-payment-status-detail {
+  display: block;
+}
+
+.checkout-payment-status-title {
+  font-size: 15px;
+}
+
+.checkout-payment-status-title--complete {
+  font-size: 16px;
+}
+
+.checkout-payment-status-detail {
+  font-size: 13px;
+}
+
+.checkout-payment-notice,
+.checkout-payment-error {
+  margin-bottom: 14px;
+}
+
+.checkout-payment-error-message {
+  margin: 0 0 8px;
+}
+
+.checkout-payment-fallback-actions {
+  margin-top: 12px;
+}
+
+.checkout-payment-saved-card-note {
+  margin: 0;
+}
+
+.checkout-icon-spaced {
+  margin-right: 8px;
+}
+
+.checkout-icon-spaced-small {
+  margin-right: 6px;
+}
+
 .checkout-resume-address strong {
   color: var(--bw-ink);
   font-size: 12px;
@@ -1938,18 +2083,20 @@
   background: #f4f8f7;
 }
 
-.restaurant-discovery-page .restaurant-discovery-image::before {
-  content: "";
+.restaurant-discovery-page .restaurant-discovery-image-backdrop {
   position: absolute;
   inset: 0;
-  background-image: var(--card-bg-image);
-  background-size: cover;
-  background-position: center;
+  z-index: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
   filter: blur(18px) brightness(0.92);
   transform: scale(1.16);
 }
 
-.restaurant-discovery-page .restaurant-discovery-image > img {
+.restaurant-discovery-page .restaurant-discovery-image > img:not(.restaurant-discovery-image-backdrop) {
   position: relative;
   z-index: 1;
   display: block;
@@ -1960,7 +2107,7 @@
   transition: transform 180ms ease;
 }
 
-.restaurant-discovery-page .restaurant-discovery-card:hover .restaurant-discovery-image > img {
+.restaurant-discovery-page .restaurant-discovery-card:hover .restaurant-discovery-image > img:not(.restaurant-discovery-image-backdrop) {
   transform: scale(1.025);
 }
 

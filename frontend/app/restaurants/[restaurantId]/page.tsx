@@ -214,7 +214,7 @@ export default function RestaurantMenuPage() {
 
   return <main className="commerce-page restaurant-menu-page"><Header /><section className="commerce-shell restaurant-menu-shell">
     {menu.restaurant.catalogPreview && (
-      <section role="status" style={{ background:"#fff7df", border:"1px solid #d9bd72", borderRadius:12, padding:"12px 16px", marginBottom:16, color:"#5d4700" }}>
+      <section role="status" className="csp-inline-0fa59ec2e51a">
         <strong>Preview only — orders are not being accepted</strong>
         <div>Restaurant participation is unconfirmed. Suggested menu items and estimated PKR prices are not confirmed by this restaurant.</div>
       </section>
@@ -234,7 +234,7 @@ export default function RestaurantMenuPage() {
       )}
       <div className="restaurant-profile-hero-actions">
         <Link className="restaurant-profile-icon-link" href="/restaurants" aria-label="Back to restaurants">←</Link>
-        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+        <div className="csp-inline-a2a02c650cfb">
           {user?.role === "CUSTOMER" && !menu.restaurant.catalogPreview && (
             <button
               type="button"
@@ -247,7 +247,7 @@ export default function RestaurantMenuPage() {
                 size={15}
                 fill={favoriteRestaurantIds.includes(restaurantId) ? "currentColor" : "none"}
                 aria-hidden="true"
-                style={{ marginRight: 5, verticalAlign: "text-bottom" }}
+                className="csp-inline-7a18d59b6f12"
               />
               {favoriteRestaurantIds.includes(restaurantId) ? "Saved" : "Save"}
             </button>
@@ -287,15 +287,15 @@ export default function RestaurantMenuPage() {
       </div>
     </section>
     {(menu.restaurant.galleryImages ?? []).length > 0 && (
-      <section className="commerce-category restaurant-menu-category" aria-label="Restaurant gallery" style={{ marginBottom: 20 }}>
-        <h3 style={{ color: "#1b2429", marginBottom: 10 }}>Gallery</h3>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))", gap: 10 }}>
+      <section className="commerce-category restaurant-menu-category csp-inline-3d4e930ca5ea" aria-label="Restaurant gallery" >
+        <h3 className="csp-inline-0bf71d0a184a">Gallery</h3>
+        <div className="csp-inline-b0c34b3ff4e1">
           {(menu.restaurant.galleryImages ?? []).map((img) => (
             <img
               key={img.documentId}
               src={apiAssetUrl(img.url)}
               alt={img.originalName || `${menu.restaurant.name} gallery photo`}
-              style={{ width: "100%", height: 110, objectFit: "cover", borderRadius: 12, border: "1px solid #d9e3e1" }}
+              className="csp-inline-193e5ac3f8c0"
             />
           ))}
         </div>
@@ -382,11 +382,11 @@ export default function RestaurantMenuPage() {
                         : item.isEstimated ? `Estimated Price: ${price(item.price, menu.restaurant.catalogPreview)}` : price(item.price, menu.restaurant.catalogPreview)}
                   </strong></div>
                     <p>{item.description || "No description provided."}</p>
-                    {priceBreakdown.itemDiscountCents > 0 && <small style={{ display: "block", color: "#0f766e", fontWeight: 700, marginTop: 4 }}>Save {price(priceBreakdown.itemDiscountCents, menu.restaurant.catalogPreview)} per item · {item.discountPercent}% off</small>}
-                    {priceBreakdown.dealDiscountCents > 0 && <small style={{ display: "block", color: "#0f766e", fontWeight: 700, marginTop: 4 }}>Additional offer saves {price(priceBreakdown.dealDiscountCents, menu.restaurant.catalogPreview)} per item</small>}
-                    {item.previewLabel && <small style={{ display:"block", color:"#8a5a00", fontWeight:700, marginTop:4 }}>{item.previewLabel}</small>}
+                    {priceBreakdown.itemDiscountCents > 0 && <small className="csp-inline-a94820835629">Save {price(priceBreakdown.itemDiscountCents, menu.restaurant.catalogPreview)} per item · {item.discountPercent}% off</small>}
+                    {priceBreakdown.dealDiscountCents > 0 && <small className="csp-inline-a94820835629">Additional offer saves {price(priceBreakdown.dealDiscountCents, menu.restaurant.catalogPreview)} per item</small>}
+                    {item.previewLabel && <small className="csp-inline-86979e1976c1">{item.previewLabel}</small>}
                     {((item.dietaryTags?.length ?? 0) > 0 || (item.allergens?.length ?? 0) > 0 || (item.spiceLevel && item.spiceLevel !== "NONE") || (item.addons?.length ?? 0) > 0) && (
-                      <small style={{ display: "block", color: "#53646c", fontSize: 12, marginTop: 4 }}>
+                      <small className="csp-inline-761093c4dd58">
                         {[
                           ...(item.dietaryTags ?? []),
                           ...(item.spiceLevel && item.spiceLevel !== "NONE" ? [`Spice: ${item.spiceLevel}`] : []),

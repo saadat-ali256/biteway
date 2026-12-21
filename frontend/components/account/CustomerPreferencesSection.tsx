@@ -139,7 +139,7 @@ export function CustomerPreferencesSection() {
     <section className="account-addresses" aria-label="Favorites, preferences and recommendations">
       <div className="account-address-heading">
         <h2>Taste, Favorites &amp; Discovery</h2>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <div className="csp-inline-6ea6e5bc9267">
           <Link className="commerce-action secondary" href="/chat">Live chat</Link>
           <Link className="commerce-action secondary" href="/community">Food community</Link>
         </div>
@@ -150,11 +150,11 @@ export function CustomerPreferencesSection() {
       {success && <p className="account-order-success" role="status">{success}</p>}
 
       {!loading && data && (
-        <div style={{ display: "grid", gap: 18 }}>
+        <div className="csp-inline-62ede0c82bf5">
           {/* Dietary, Budget & Privacy Preferences */}
           <div className="account-address-form">
             <h3>Dietary, Budget &amp; Privacy Preferences</h3>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
+            <div className="csp-inline-8549b3ba0b3c">
               {DIETARY_OPTIONS.map((tag) => {
                 const active = selectedDietary.includes(tag);
                 return (
@@ -162,8 +162,8 @@ export function CustomerPreferencesSection() {
                     key={tag}
                     type="button"
                     onClick={() => toggleDietary(tag)}
-                    className={active ? "commerce-action" : "commerce-action secondary"}
-                    style={{ padding: "6px 12px", fontSize: 12 }}
+                    className={[(active ? "commerce-action" : "commerce-action secondary"), "csp-inline-a38cbddbf139"].filter(Boolean).join(" ")}
+
                   >
                     {active ? `✓ ${tag}` : tag}
                   </button>
@@ -191,7 +191,7 @@ export function CustomerPreferencesSection() {
                 />
               </label>
             </div>
-            <div style={{ display: "flex", gap: 16, flexWrap: "wrap", margin: "10px 0" }}>
+            <div className="csp-inline-1c97501d11be">
               <label className="account-address-default">
                 <input type="checkbox" checked={trackRecent} onChange={(e) => setTrackRecent(e.target.checked)} />
                 Save recently viewed history
@@ -209,7 +209,7 @@ export function CustomerPreferencesSection() {
           {/* Personalized Recommendations */}
           {allowPersonalization && (
             <div>
-              <h3 style={{ margin: "0 0 8px" }}>Recommended for you</h3>
+              <h3 className="csp-inline-9600574cfbc6">Recommended for you</h3>
               {data.recommendedDishes.length === 0 ? (
                 <p className="account-address-empty">Explore the menu to unlock personalized dish picks.</p>
               ) : (
@@ -235,7 +235,7 @@ export function CustomerPreferencesSection() {
 
           {/* Favorite Restaurants */}
           <div>
-            <h3 style={{ margin: "0 0 8px" }}>Favorite restaurants ({data.favoriteRestaurants.length})</h3>
+            <h3 className="csp-inline-9600574cfbc6">Favorite restaurants ({data.favoriteRestaurants.length})</h3>
             {data.favoriteRestaurants.length === 0 ? (
               <p className="account-address-empty">No favorite restaurants yet. Tap the heart on any restaurant page to save it.</p>
             ) : (
@@ -258,7 +258,7 @@ export function CustomerPreferencesSection() {
 
           {/* Favorite Dishes */}
           <div>
-            <h3 style={{ margin: "0 0 8px" }}>Favorite dishes ({data.favoriteMenuItems.length})</h3>
+            <h3 className="csp-inline-9600574cfbc6">Favorite dishes ({data.favoriteMenuItems.length})</h3>
             {data.favoriteMenuItems.length === 0 ? (
               <p className="account-address-empty">No favorite dishes yet. Save your go-to meals from any restaurant menu.</p>
             ) : (
@@ -281,8 +281,8 @@ export function CustomerPreferencesSection() {
 
           {/* Recently Viewed */}
           <div>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-              <h3 style={{ margin: 0 }}>Recently viewed ({data.recentlyViewed.length})</h3>
+            <div className="csp-inline-b148c3fe7418">
+              <h3 className="csp-inline-eeaf79207963">Recently viewed ({data.recentlyViewed.length})</h3>
               {data.recentlyViewed.length > 0 && (
                 <button type="button" className="auth-text-button" disabled={busy} onClick={() => void handleClearRecent()}>
                   Clear history

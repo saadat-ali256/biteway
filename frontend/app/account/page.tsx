@@ -304,7 +304,7 @@ export default function AccountPage() {
         <span className="commerce-eyebrow">YOUR BITEWAY ACCOUNT</span>
         <div>
           <div><h1>Hello, {user.name.split(" ")[0]}</h1><p>Your profile, orders, saved addresses and payment cards in one place.</p></div>
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+          <div className="csp-inline-b0b86e4d7575">
             {dashboardHref && <Link className="commerce-action" href={dashboardHref}>{dashboardButtonLabel}</Link>}
             <Link className="commerce-action secondary" href="/restaurants">Explore restaurants</Link>
           </div>
@@ -322,7 +322,7 @@ export default function AccountPage() {
             <div><dt>Email verified</dt><dd>{user.emailVerified ? "Verified" : "Not verified"}</dd></div>
           </dl>
           {error && <p className="auth-message error" role="alert">{error}</p>}
-          {dashboardHref && <Link className="auth-submit" href={dashboardHref} style={{ textAlign: "center", textDecoration: "none", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 10 }}>{dashboardButtonLabel}</Link>}
+          {dashboardHref && <Link className="auth-submit csp-inline-f40a61309510" href={dashboardHref} >{dashboardButtonLabel}</Link>}
           <button className="auth-submit account-signout" type="button" onClick={signOut} disabled={busy}>{busy ? "Signing out…" : "Sign out"}</button>
         </section>
         <section className="account-rewards" aria-label="Loyalty rewards">
@@ -336,7 +336,7 @@ export default function AccountPage() {
               <div><strong>{loyalty.lifetimeRedeemed}</strong><span>Redeemed</span></div>
               <div><strong>{loyalty.transactions.filter((entry) => entry.type === "EARN").length}</strong><span>Earning entries</span></div>
             </div>
-            <p style={{ margin: "0 0 12px", fontSize: 12, color: "var(--bw-muted, #647572)" }}>
+            <p className="csp-inline-5222bf9f6b8d">
               Earn <strong>20 pts</strong> per order · <strong>20 pts</strong> per friend referral · Redeem at <strong>5,000 pts = 200 bonus</strong>
             </p>
             <button type="button" className="commerce-action secondary" disabled={loyalty.balance < 5000} onClick={() => void redeemPoints()}>Redeem 5,000 points (200 bonus)</button>

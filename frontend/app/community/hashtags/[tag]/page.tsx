@@ -37,20 +37,20 @@ export default function CommunityHashtagTagPage() {
 
   return (
     <CommunityShell>
-      <div style={{ marginBottom: 14, display: "flex", alignItems: "center", gap: 10 }}>
-        <Link href="/community/hashtags" className="community-btn-secondary" style={{ minHeight: 34, fontSize: 12 }}>
+      <div className="csp-inline-3c8ec6dcb750">
+        <Link href="/community/hashtags" className="community-btn-secondary csp-inline-af6a56051a05" >
           <ArrowLeft size={15} /> Explore
         </Link>
       </div>
 
-      <section className="community-card" style={{ marginBottom: 16 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <span style={{ width: 44, height: 44, borderRadius: 14, background: "#e6f7f5", color: "#087f78", display: "grid", placeItems: "center" }}>
+      <section className="community-card csp-inline-90441d48fe4b" >
+        <div className="csp-inline-fbd04c40697d">
+          <span className="csp-inline-679b2e9ec5e7">
             <Hash size={22} />
           </span>
           <div>
-            <h1 style={{ margin: 0, fontSize: 22, fontWeight: 800 }}>#{tag}</h1>
-            <p style={{ margin: "2px 0 0", fontSize: 13, color: "var(--bw-muted)" }}>
+            <h1 className="csp-inline-5c82cf12b0ca">#{tag}</h1>
+            <p className="csp-inline-893d9cd12897">
               {loading ? "Loading posts…" : `${posts.length} ${posts.length === 1 ? "post" : "posts"} found`}
             </p>
           </div>
@@ -59,7 +59,7 @@ export default function CommunityHashtagTagPage() {
 
       {error && <div className="community-card" role="alert">{error}</div>}
       {!loading && !error && posts.length === 0 && (
-        <div className="community-card" style={{ textAlign: "center", padding: 32, color: "var(--bw-muted)" }}>
+        <div className="community-card csp-inline-4686e56abe1c" >
           No published posts for #{tag} yet.
         </div>
       )}

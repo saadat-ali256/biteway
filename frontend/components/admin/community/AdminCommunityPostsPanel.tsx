@@ -151,7 +151,7 @@ export function AdminCommunityPostsPanel() {
         </div>
       </div>
 
-      {error && <div className="admin-error" style={{ margin: 16 }} role="alert"><span>{error}</span></div>}
+      {error && <div className="admin-error csp-inline-faced44abefe"  role="alert"><span>{error}</span></div>}
       {notice && <div className="restaurant-success"><span>✓</span> {notice} <button type="button" onClick={() => setNotice("")}>×</button></div>}
 
       <div className="restaurant-table-wrap">
@@ -167,16 +167,16 @@ export function AdminCommunityPostsPanel() {
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={5} style={{ textAlign: "center" }}>Loading posts…</td></tr>
+              <tr><td colSpan={5} className="csp-inline-cbf894ea3d98">Loading posts…</td></tr>
             ) : posts.length === 0 ? (
-              <tr><td colSpan={5} style={{ textAlign: "center" }}>No posts found.</td></tr>
+              <tr><td colSpan={5} className="csp-inline-cbf894ea3d98">No posts found.</td></tr>
             ) : (
               posts.map((p) => (
                 <tr key={p.id}>
                   <td data-label="Author & Caption">
                     <div>
                       <strong>{p.author.displayName} (@{p.author.username})</strong>
-                      <small style={{ display: "block" }}>{p.caption ? p.caption.slice(0, 80) : "(No caption)"}</small>
+                      <small className="csp-inline-5225ca236bd7">{p.caption ? p.caption.slice(0, 80) : "(No caption)"}</small>
                     </div>
                   </td>
                   <td data-label="Media & Tags">
@@ -187,8 +187,8 @@ export function AdminCommunityPostsPanel() {
                   </td>
                   <td data-label="Status">
                     <span className={`restaurant-status-badge ${p.status.toLowerCase()}`}>{p.status}</span>
-                    {p.isPinned && <small style={{ display: "block" }}>Pinned</small>}
-                    {p.isFeatured && <small style={{ display: "block" }}>Featured</small>}
+                    {p.isPinned && <small className="csp-inline-5225ca236bd7">Pinned</small>}
+                    {p.isFeatured && <small className="csp-inline-5225ca236bd7">Featured</small>}
                   </td>
                   <td data-label="Actions">
                     <div className="restaurant-row-actions">
@@ -219,9 +219,9 @@ export function AdminCommunityPostsPanel() {
             </div>
             <div className="restaurant-details-content">
               <p>{detail.post.caption}</p>
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
+              <div className="csp-inline-8549b3ba0b3c">
                 {detail.post.images.map((img: any) => (
-                  <img key={img.imageId} src={apiAssetUrl(img.thumbnailUrl || img.url)} alt="" style={{ width: 90, height: 90, objectFit: "cover", borderRadius: 8 }} />
+                  <img key={img.imageId} src={apiAssetUrl(img.thumbnailUrl || img.url)} alt="" className="csp-inline-b90f0c76ef3c" />
                 ))}
               </div>
               <div className="restaurant-detail-grid">
@@ -238,11 +238,11 @@ export function AdminCommunityPostsPanel() {
       {editTarget && (
         <div className="restaurant-modal-backdrop" onClick={() => setEditTarget(null)}>
           <div className="restaurant-modal restaurant-action-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="restaurant-modal-header" style={{ padding: "0 0 14px" }}>
+            <div className="restaurant-modal-header csp-inline-da5a7ac5799e" >
               <div><span className="admin-eyebrow">EDIT / MODERATE POST</span><h2>@{editTarget.author.username}</h2></div>
               <button type="button" onClick={() => setEditTarget(null)}>×</button>
             </div>
-            <form onSubmit={(e) => void saveEdit(e)} style={{ display: "grid", gap: 10, marginTop: 10 }}>
+            <form onSubmit={(e) => void saveEdit(e)} className="csp-inline-f0a804abac9e">
               <label className="restaurant-reason-field"><span>Caption</span>
                 <textarea value={caption} onChange={(e) => setCaption(e.target.value)} />
               </label>
@@ -257,18 +257,18 @@ export function AdminCommunityPostsPanel() {
                   <option value="DELETED">DELETED</option>
                 </select>
               </label>
-              <div style={{ display: "flex", gap: 16 }}>
-                <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12 }}>
+              <div className="csp-inline-d74959b582d7">
+                <label className="csp-inline-2d14618f8012">
                   <input type="checkbox" checked={isPinned} onChange={(e) => setIsPinned(e.target.checked)} /> Pinned
                 </label>
-                <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12 }}>
+                <label className="csp-inline-2d14618f8012">
                   <input type="checkbox" checked={isFeatured} onChange={(e) => setIsFeatured(e.target.checked)} /> Featured
                 </label>
               </div>
               {editTarget.images.length > 0 && (
                 <div>
-                  <span style={{ fontSize: 11, fontWeight: 700 }}>Remove Images:</span>
-                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 6 }}>
+                  <span className="csp-inline-47b7b863d807">Remove Images:</span>
+                  <div className="csp-inline-be341f8c11d7">
                     {editTarget.images.map((img) => {
                       const marked = removeImageIds.includes(img.imageId);
                       return (
@@ -276,9 +276,9 @@ export function AdminCommunityPostsPanel() {
                           key={img.imageId}
                           type="button"
                           onClick={() => setRemoveImageIds((prev) => marked ? prev.filter((id) => id !== img.imageId) : [...prev, img.imageId])}
-                          style={{ border: marked ? "2px solid #e52e39" : "1px solid #ccc", borderRadius: 8, padding: 2, opacity: marked ? 0.5 : 1 }}
+                          className={`admin-community-image-toggle${marked ? " is-marked" : ""}`}
                         >
-                          <img src={apiAssetUrl(img.thumbnailUrl || img.url)} alt="" style={{ width: 60, height: 60, objectFit: "cover", borderRadius: 6 }} />
+                          <img src={apiAssetUrl(img.thumbnailUrl || img.url)} alt="" className="csp-inline-354ede4c670a" />
                         </button>
                       );
                     })}
@@ -300,11 +300,11 @@ export function AdminCommunityPostsPanel() {
       {permDeleteTarget && (
         <div className="restaurant-modal-backdrop" onClick={() => setPermDeleteTarget(null)}>
           <div className="restaurant-modal restaurant-action-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="restaurant-modal-header" style={{ padding: "0 0 14px" }}>
+            <div className="restaurant-modal-header csp-inline-da5a7ac5799e" >
               <div><span className="admin-eyebrow">PERMANENT POST DELETION</span><h2>Confirm deletion</h2></div>
               <button type="button" onClick={() => setPermDeleteTarget(null)}>×</button>
             </div>
-            <form onSubmit={(e) => void confirmPermDelete(e)} style={{ display: "grid", gap: 10, marginTop: 10 }}>
+            <form onSubmit={(e) => void confirmPermDelete(e)} className="csp-inline-f0a804abac9e">
               <label className="restaurant-reason-field"><span>Type DELETE to confirm</span>
                 <input className="bw-input" value={confirmText} onChange={(e) => setConfirmText(e.target.value)} required />
               </label>

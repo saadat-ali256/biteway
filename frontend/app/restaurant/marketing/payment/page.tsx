@@ -128,12 +128,12 @@ function MarketingPaymentContent() {
 
   if (!slot) {
     return (
-      <main className="tracking-page" style={{ background: "#ffffff", color: "#0f172a", minHeight: "100vh" }}>
+      <main className="tracking-page csp-inline-48cc02fb7da0" >
         <Header />
-        <section className="tracking-shell" style={{ background: "#ffffff", padding: "28px 16px" }}>
+        <section className="tracking-shell csp-inline-50d3e03d8db8" >
           <div className="tracking-content checkout-content">
-            <Link className="checkout-back-link" href="/restaurant/dashboard" style={{ color: "#0f766e" }}>← Back to restaurant dashboard</Link>
-            <h1 style={{ color: "#0f172a" }}>Marketing slot unavailable</h1>
+            <Link className="checkout-back-link csp-inline-53bddaf1e89e" href="/restaurant/dashboard" >← Back to restaurant dashboard</Link>
+            <h1 className="csp-inline-af12975d0662">Marketing slot unavailable</h1>
             <p className="tracking-error" role="alert">{error || "We could not find this marketing slot."}</p>
           </div>
         </section>
@@ -143,32 +143,22 @@ function MarketingPaymentContent() {
 
   if (paidSlot) {
     return (
-      <main className="tracking-page" style={{ background: "#ffffff", color: "#0f172a", minHeight: "100vh" }}>
+      <main className="tracking-page csp-inline-48cc02fb7da0" >
         <Header />
-        <section className="tracking-shell" style={{ background: "#ffffff", padding: "32px 16px" }}>
+        <section className="tracking-shell csp-inline-d3320fed3bb9" >
           <div className="tracking-content checkout-content">
             <div
-              className="checkout-panel"
-              style={{
-                maxWidth: 620,
-                margin: "24px auto",
-                textAlign: "center",
-                padding: "36px 28px",
-                background: "#ffffff",
-                color: "#0f172a",
-                border: "1px solid #e2e8f0",
-                borderRadius: 20,
-                boxShadow: "0 16px 40px rgba(15, 23, 42, 0.08)"
-              }}
+              className="checkout-panel csp-inline-ab5f4a25d639"
+
             >
-              <CheckCircle2 size={46} color="#0f766e" style={{ margin: "0 auto 12px" }} aria-hidden="true" />
-              <span className="tracking-eyebrow" style={{ color: "#0f766e" }}>MARKETING SLOT LIVE</span>
-              <h1 style={{ marginBottom: 8, color: "#0f172a" }}>{paidSlot.title} is now live!</h1>
-              <p className="checkout-note" style={{ marginBottom: 20, color: "#475569" }}>
+              <CheckCircle2 size={46} color="#0f766e" className="csp-inline-acf9e311d19a" aria-hidden="true" />
+              <span className="tracking-eyebrow csp-inline-53bddaf1e89e" >MARKETING SLOT LIVE</span>
+              <h1 className="csp-inline-d65880e487fd">{paidSlot.title} is now live!</h1>
+              <p className="checkout-note csp-inline-3681b1883386" >
                 Your {paidSlot.mediaType === "VIDEO" ? "homepage ad video" : "Promotions & highlights banner"} is now live for{" "}
                 <strong>{paidSlot.durationWeeks} week{paidSlot.durationWeeks === 1 ? "" : "s"}</strong>.
               </p>
-              <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
+              <div className="csp-inline-a7926db47516">
                 <Link className="commerce-action" href="/#promotions-highlights">View on Homepage</Link>
                 <Link className="commerce-action secondary" href="/restaurant/dashboard">Back to Restaurant Dashboard</Link>
               </div>
@@ -180,39 +170,32 @@ function MarketingPaymentContent() {
   }
 
   return (
-    <main className="tracking-page" style={{ background: "#ffffff", color: "#0f172a", minHeight: "100vh" }}>
+    <main className="tracking-page csp-inline-48cc02fb7da0" >
       <Header />
-      <section className="tracking-shell" style={{ background: "#ffffff", padding: "28px 16px 48px" }}>
+      <section className="tracking-shell csp-inline-4c1c83a5328d" >
         <div className="tracking-content checkout-content">
-          <Link className="checkout-back-link" href="/restaurant/dashboard" style={{ color: "#0f766e" }}>← Back to restaurant dashboard</Link>
+          <Link className="checkout-back-link csp-inline-53bddaf1e89e" href="/restaurant/dashboard" >← Back to restaurant dashboard</Link>
           <div className="checkout-heading">
             <div>
-              <span className="tracking-eyebrow" style={{ color: "#0f766e" }}>MARKETING SLOT PAYMENT</span>
-              <h1 style={{ color: "#0f172a" }}>Pay &amp; activate homepage highlight</h1>
-              <p style={{ color: "#475569" }}>Complete card payment to publish your {slot.mediaType === "VIDEO" ? "homepage ad video" : "Promotions & highlights banner"} immediately.</p>
+              <span className="tracking-eyebrow csp-inline-53bddaf1e89e" >MARKETING SLOT PAYMENT</span>
+              <h1 className="csp-inline-af12975d0662">Pay &amp; activate homepage highlight</h1>
+              <p className="csp-inline-25d16bd82e33">Complete card payment to publish your {slot.mediaType === "VIDEO" ? "homepage ad video" : "Promotions & highlights banner"} immediately.</p>
             </div>
           </div>
 
           <div className="checkout-layout">
             <div className="checkout-form">
               <section
-                className="checkout-panel"
-                style={{
-                  background: "#ffffff",
-                  color: "#0f172a",
-                  border: "1px solid #e2e8f0",
-                  borderRadius: 18,
-                  padding: 24,
-                  boxShadow: "0 12px 30px rgba(15, 23, 42, 0.06)"
-                }}
+                className="checkout-panel csp-inline-fee2acb08693"
+
               >
-                <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 14, color: "#0f172a" }}>
+                <div className="csp-inline-647e09dfc90a">
                   <CreditCard size={18} aria-hidden="true" />
-                  <h2 style={{ margin: 0, color: "#0f172a" }}>Card details</h2>
+                  <h2 className="csp-inline-6bdae62edf4d">Card details</h2>
                 </div>
                 <form className="bw-stripe-form" onSubmit={(e) => void handleSubmit(e)}>
                   <div className="checkout-address-fields">
-                    <label className="checkout-address-field--wide" style={{ color: "#334155" }}>
+                    <label className="checkout-address-field--wide csp-inline-f651dadeec7e" >
                       Cardholder name
                       <input
                         required
@@ -220,10 +203,10 @@ function MarketingPaymentContent() {
                         onChange={(e) => setCardholderName(e.target.value)}
                         placeholder="Name on card"
                         autoComplete="cc-name"
-                        style={{ background: "#ffffff", color: "#0f172a", border: "1px solid #cbd5e1" }}
+                        className="csp-inline-014e38217962"
                       />
                     </label>
-                    <label className="checkout-address-field--wide" style={{ color: "#334155" }}>
+                    <label className="checkout-address-field--wide csp-inline-f651dadeec7e" >
                       Card number
                       <input
                         required
@@ -232,10 +215,10 @@ function MarketingPaymentContent() {
                         onChange={(e) => setCardNumber(formatCardNumber(e.target.value))}
                         placeholder="1234 5678 9012 3456"
                         autoComplete="cc-number"
-                        style={{ background: "#ffffff", color: "#0f172a", border: "1px solid #cbd5e1" }}
+                        className="csp-inline-014e38217962"
                       />
                     </label>
-                    <label style={{ color: "#334155" }}>
+                    <label className="csp-inline-f651dadeec7e">
                       Expiry (MM/YY)
                       <input
                         required
@@ -244,10 +227,10 @@ function MarketingPaymentContent() {
                         onChange={(e) => setExpiry(formatExpiry(e.target.value))}
                         placeholder="MM/YY"
                         autoComplete="cc-exp"
-                        style={{ background: "#ffffff", color: "#0f172a", border: "1px solid #cbd5e1" }}
+                        className="csp-inline-014e38217962"
                       />
                     </label>
-                    <label style={{ color: "#334155" }}>
+                    <label className="csp-inline-f651dadeec7e">
                       CVC
                       <input
                         required
@@ -257,22 +240,22 @@ function MarketingPaymentContent() {
                         onChange={(e) => setCvc(e.target.value.replace(/\D/g, "").slice(0, 4))}
                         placeholder="123"
                         autoComplete="cc-csc"
-                        style={{ background: "#ffffff", color: "#0f172a", border: "1px solid #cbd5e1" }}
+                        className="csp-inline-014e38217962"
                       />
                     </label>
                   </div>
-                  <div className="bw-payment-security-note" style={{ marginTop: 12, background: "#f8fafc", color: "#475569", border: "1px solid #e2e8f0" }}>
+                  <div className="bw-payment-security-note csp-inline-487070b73b38" >
                     <ShieldCheck size={16} aria-hidden="true" />
                     <span>Encrypted marketing billing. BiteWay never stores raw card numbers or CVC.</span>
                   </div>
-                  {error && <p className="tracking-error" role="alert" style={{ marginTop: 10 }}>{error}</p>}
+                  {error && <p className="tracking-error csp-inline-c2082e775903" role="alert" >{error}</p>}
                   <button
                     type="submit"
-                    className="auth-submit checkout-submit"
+                    className="auth-submit checkout-submit csp-inline-6b594fb0cf7f"
                     disabled={submitting}
-                    style={{ marginTop: 14 }}
+
                   >
-                    <Lock size={16} aria-hidden="true" style={{ marginRight: 8 }} />
+                    <Lock size={16} aria-hidden="true" className="csp-inline-a86e7bee5271" />
                     {submitting && <BiteWayLoading variant="button" message="Activating slot" />}
                     {submitting ? "Processing payment…" : `Pay ${price(slot.feeCents)} & Activate Slot`}
                   </button>
@@ -281,28 +264,21 @@ function MarketingPaymentContent() {
             </div>
 
             <aside
-              className="checkout-order-summary"
-              style={{
-                background: "#ffffff",
-                color: "#0f172a",
-                border: "1px solid #e2e8f0",
-                borderRadius: 18,
-                padding: 24,
-                boxShadow: "0 12px 30px rgba(15, 23, 42, 0.06)"
-              }}
+              className="checkout-order-summary csp-inline-fee2acb08693"
+
             >
-              <span className="tracking-eyebrow" style={{ color: "#0f766e" }}>SLOT SUMMARY</span>
-              <h2 style={{ color: "#0f172a" }}>{slot.restaurantName || "Your Restaurant"}</h2>
+              <span className="tracking-eyebrow csp-inline-53bddaf1e89e" >SLOT SUMMARY</span>
+              <h2 className="csp-inline-af12975d0662">{slot.restaurantName || "Your Restaurant"}</h2>
               <div className="checkout-items">
-                <div className="checkout-item" style={{ color: "#334155" }}>
+                <div className="checkout-item csp-inline-f651dadeec7e" >
                   <span>{slot.title}</span>
                   <strong>{slot.mediaType}</strong>
                 </div>
               </div>
-              <div className="checkout-totals" style={{ color: "#334155" }}>
+              <div className="checkout-totals csp-inline-f651dadeec7e" >
                 <div><span>Placement</span><strong>{slot.mediaType === "VIDEO" ? "Homepage Ad Video" : "Promotions & Highlights"}</strong></div>
                 <div><span>Duration</span><strong>{slot.durationWeeks} week{slot.durationWeeks === 1 ? "" : "s"} ($10/week)</strong></div>
-                <div className="checkout-grand-total" style={{ color: "#0f172a" }}><span>Total due</span><strong>{price(slot.feeCents)}</strong></div>
+                <div className="checkout-grand-total csp-inline-af12975d0662" ><span>Total due</span><strong>{price(slot.feeCents)}</strong></div>
               </div>
             </aside>
           </div>

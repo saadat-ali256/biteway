@@ -378,12 +378,12 @@ export function CommunityPostCard({
               <strong>{post.author.displayName}</strong>
               <span className={roleBadgeClass(post.author.communityRole)}>{post.author.roleBadge}</span>
               {post.isPinned && (
-                <span className="bw-badge" style={{ background: "#eef4ff", color: "#1d4ed8", borderColor: "#c7d9ff" }}>
+                <span className="bw-badge csp-inline-bc1a351e1cc5" >
                   <Pin size={10} /> Pinned
                 </span>
               )}
               {post.isFeatured && (
-                <span className="bw-badge" style={{ background: "#fff7e6", color: "#b45309", borderColor: "#fde0a6" }}>
+                <span className="bw-badge csp-inline-355b755c5e7a" >
                   <Sparkles size={10} /> Featured
                 </span>
               )}
@@ -402,12 +402,12 @@ export function CommunityPostCard({
           </div>
         </Link>
 
-        <div style={{ display: "flex", alignItems: "center", gap: 6, position: "relative" }}>
+        <div className="csp-inline-9df102c3d313">
           {!post.isOwnPost && (
             <button
               type="button"
-              className={following ? "community-btn-secondary" : "community-btn-primary"}
-              style={{ minHeight: 32, padding: "0 12px", fontSize: 12 }}
+              className={[(following ? "community-btn-secondary" : "community-btn-primary"), "csp-inline-281f36b5819b"].filter(Boolean).join(" ")}
+
               disabled={followBusy}
               onClick={() => void handleFollowToggle()}
             >
@@ -416,8 +416,8 @@ export function CommunityPostCard({
           )}
           <button
             type="button"
-            className="community-btn-secondary"
-            style={{ minHeight: 32, padding: "0 9px" }}
+            className="community-btn-secondary csp-inline-d0a62023211f"
+
             aria-label="More post options"
             onClick={() => setMenuOpen((o) => !o)}
           >
@@ -426,25 +426,12 @@ export function CommunityPostCard({
 
           {menuOpen && (
             <div
-              style={{
-                position: "absolute",
-                top: "calc(100% + 6px)",
-                right: 0,
-                zIndex: 20,
-                minWidth: 170,
-                background: "#fff",
-                border: "1px solid var(--bw-border)",
-                borderRadius: 14,
-                boxShadow: "var(--bw-shadow-md)",
-                padding: 6,
-                display: "grid",
-                gap: 4
-              }}
+              className="csp-inline-5287207938cf"
             >
               <Link
                 href={`/community/posts/${encodeURIComponent(post.id)}`}
-                className="community-nav-item"
-                style={{ fontSize: 13, padding: "8px 10px" }}
+                className="community-nav-item csp-inline-06d626fd023e"
+
                 onClick={() => setMenuOpen(false)}
               >
                 Open post page
@@ -452,8 +439,8 @@ export function CommunityPostCard({
               {post.isOwnPost && onEditClick && (
                 <button
                   type="button"
-                  className="community-nav-item"
-                  style={{ fontSize: 13, padding: "8px 10px" }}
+                  className="community-nav-item csp-inline-06d626fd023e"
+
                   onClick={() => {
                     setMenuOpen(false);
                     onEditClick(post);
@@ -465,8 +452,8 @@ export function CommunityPostCard({
               {post.isOwnPost && (
                 <button
                   type="button"
-                  className="community-nav-item"
-                  style={{ fontSize: 13, padding: "8px 10px", color: "#b81f2b" }}
+                  className="community-nav-item csp-inline-e0ca19783a5a"
+
                   onClick={() => {
                     setMenuOpen(false);
                     setDeleteConfirm(true);
@@ -479,8 +466,8 @@ export function CommunityPostCard({
                 <>
                   <button
                     type="button"
-                    className="community-nav-item"
-                    style={{ fontSize: 13, padding: "8px 10px", color: "#b81f2b" }}
+                    className="community-nav-item csp-inline-e0ca19783a5a"
+
                     onClick={() => {
                       setMenuOpen(false);
                       if (!user) redirectToLogin();
@@ -491,8 +478,8 @@ export function CommunityPostCard({
                   </button>
                   <button
                     type="button"
-                    className="community-nav-item"
-                    style={{ fontSize: 13, padding: "8px 10px", color: "#b81f2b" }}
+                    className="community-nav-item csp-inline-e0ca19783a5a"
+
                     onClick={() => void handleBlockAuthor()}
                   >
                     <Ban size={14} /> Block @{post.author.username}
@@ -520,7 +507,7 @@ export function CommunityPostCard({
                   path={img.url}
                   alt={post.caption ? post.caption.slice(0, 80) : "Food post image"}
                   loading="lazy"
-                  fallback={<span style={{ display: "grid", placeItems: "center", width: "100%", height: "100%", minHeight: 140, background: "#f5f2ee", color: "#6e655f", fontSize: 12 }}>Photo unavailable</span>}
+                  fallback={<span className="csp-inline-19bf6429ecb0">Photo unavailable</span>}
                 />
                 {idx === 3 && extraCount > 0 && (
                   <span className="community-gallery-more">+{extraCount}</span>
@@ -548,8 +535,8 @@ export function CommunityPostCard({
           {likesCount > 0 && (
             <button
               type="button"
-              className="community-action-btn"
-              style={{ fontSize: 12, padding: "6px 10px", color: "var(--bw-muted)" }}
+              className="community-action-btn csp-inline-b5c792d95c29"
+
               onClick={() => void openLikesModal()}
             >
               Likes
@@ -568,8 +555,7 @@ export function CommunityPostCard({
 
           <button
             type="button"
-            className="community-action-btn"
-            style={{ marginLeft: "auto", color: saved ? "#087f78" : undefined }}
+            className={`community-action-btn community-save-action${saved ? " is-saved" : ""}`}
             onClick={() => void handleSaveToggle()}
             disabled={saveBusy}
             aria-pressed={saved}
@@ -580,7 +566,7 @@ export function CommunityPostCard({
           </button>
         </div>
 
-        {actionError && <p style={{ margin: 0, color: "#b81f2b", fontSize: 12 }} role="alert">{actionError}</p>}
+        {actionError && <p className="csp-inline-dca8c48b8d1c" role="alert">{actionError}</p>}
 
         {post.taggedRestaurant && (
           <Link href={`/restaurants/${encodeURIComponent(post.taggedRestaurant.id)}`} className="community-restaurant-tag">
@@ -602,32 +588,32 @@ export function CommunityPostCard({
 
         {/* Inline Comments & Replies */}
         {showComments && (
-          <div style={{ marginTop: 6, paddingTop: 12, borderTop: "1px solid var(--bw-border)", display: "grid", gap: 10 }}>
-            {commentsLoading && <p style={{ margin: 0, fontSize: 12, color: "var(--bw-muted)" }}>Loading comments…</p>}
-            {commentError && <p style={{ margin: 0, fontSize: 12, color: "#b81f2b" }} role="alert">{commentError}</p>}
+          <div className="csp-inline-0a58dd790ca8">
+            {commentsLoading && <p className="csp-inline-b7185fde9d4d">Loading comments…</p>}
+            {commentError && <p className="csp-inline-01184cfca522" role="alert">{commentError}</p>}
 
             {!commentsLoading && comments.length === 0 && (
-              <p style={{ margin: 0, fontSize: 12, color: "var(--bw-muted)" }}>No comments yet. Start the conversation!</p>
+              <p className="csp-inline-b7185fde9d4d">No comments yet. Start the conversation!</p>
             )}
 
             {comments.map((c) => (
-              <div key={c.id} style={{ display: "grid", gap: 6, padding: "8px 10px", borderRadius: 12, background: "#f8fbfa" }}>
-                <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                    <Link href={`/community/profile/${encodeURIComponent(c.author.username)}`} style={{ fontWeight: 750, fontSize: 13, color: "var(--bw-ink)", textDecoration: "none" }}>
+              <div key={c.id} className="csp-inline-e15aa285c8e3">
+                <div className="csp-inline-1e0d00116d4c">
+                  <div className="csp-inline-fc8d145baac3">
+                    <Link href={`/community/profile/${encodeURIComponent(c.author.username)}`} className="csp-inline-c69579bd978f">
                       {c.author.displayName}
                     </Link>
-                    <span className={roleBadgeClass(c.author.communityRole)} style={{ fontSize: 10, padding: "2px 7px" }}>
+                    <span className={[(roleBadgeClass(c.author.communityRole)), "csp-inline-9ef598c2295c"].filter(Boolean).join(" ")} >
                       {c.author.roleBadge}
                     </span>
-                    <small style={{ color: "var(--bw-muted)", fontSize: 11 }}>
+                    <small className="csp-inline-876771c0229b">
                       {formatRelativeDate(c.createdAt)}{c.isEdited ? " (edited)" : ""}
                     </small>
                   </div>
-                  <div style={{ display: "flex", gap: 8, fontSize: 11 }}>
+                  <div className="csp-inline-8baca3d85c73">
                     <button
                       type="button"
-                      style={{ border: 0, background: "none", color: "#087f78", fontWeight: 700, cursor: "pointer" }}
+                      className="csp-inline-9ec033b476cf"
                       onClick={() => {
                         if (!user) redirectToLogin();
                         else setReplyTarget({ id: c.id, username: c.author.username });
@@ -639,7 +625,7 @@ export function CommunityPostCard({
                       <>
                         <button
                           type="button"
-                          style={{ border: 0, background: "none", color: "var(--bw-muted)", fontWeight: 650, cursor: "pointer" }}
+                          className="csp-inline-a16ae01b915a"
                           onClick={() => {
                             setEditingCommentId(c.id);
                             setEditingCommentText(c.content);
@@ -649,7 +635,7 @@ export function CommunityPostCard({
                         </button>
                         <button
                           type="button"
-                          style={{ border: 0, background: "none", color: "#b81f2b", fontWeight: 650, cursor: "pointer" }}
+                          className="csp-inline-7b98fbfeccfe"
                           onClick={() => void handleDeleteComment(c.id)}
                         >
                           Delete
@@ -658,7 +644,7 @@ export function CommunityPostCard({
                     ) : (
                       <button
                         type="button"
-                        style={{ border: 0, background: "none", color: "var(--bw-muted)", fontWeight: 650, cursor: "pointer" }}
+                        className="csp-inline-a16ae01b915a"
                         onClick={() => {
                           if (!user) redirectToLogin();
                           else setReportTarget({ type: "COMMENT", id: c.id });
@@ -671,38 +657,38 @@ export function CommunityPostCard({
                 </div>
 
                 {editingCommentId === c.id ? (
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                  <div className="csp-inline-880937ed4d0c">
                     <input
-                      className="bw-input"
-                      style={{ flex: "1 1 160px", minHeight: 34, fontSize: 13 }}
+                      className="bw-input csp-inline-e9bb91d26424"
+
                       value={editingCommentText}
                       onChange={(e) => setEditingCommentText(e.target.value)}
                     />
-                    <button type="button" className="community-btn-primary" style={{ minHeight: 34 }} onClick={() => void handleSaveEditedComment(c.id)}>Save</button>
-                    <button type="button" className="community-btn-secondary" style={{ minHeight: 34 }} onClick={() => setEditingCommentId(null)}>Cancel</button>
+                    <button type="button" className="community-btn-primary csp-inline-3cb217e04556"  onClick={() => void handleSaveEditedComment(c.id)}>Save</button>
+                    <button type="button" className="community-btn-secondary csp-inline-3cb217e04556"  onClick={() => setEditingCommentId(null)}>Cancel</button>
                   </div>
                 ) : (
-                  <p style={{ margin: 0, fontSize: 13, lineHeight: 1.45, overflowWrap: "anywhere", wordBreak: "break-word" }}>{c.content}</p>
+                  <p className="csp-inline-2641aaff0d0a">{c.content}</p>
                 )}
 
                 {/* Replies */}
                 {c.replies && c.replies.length > 0 && (
-                  <div style={{ marginLeft: 14, paddingLeft: 10, borderLeft: "2px solid var(--bw-primary-border)", display: "grid", gap: 6 }}>
+                  <div className="csp-inline-f2c42642d4a0">
                     {c.replies.map((r) => (
-                      <div key={r.id} style={{ display: "grid", gap: 3 }}>
-                        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
-                          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
-                            <Link href={`/community/profile/${encodeURIComponent(r.author.username)}`} style={{ fontWeight: 750, fontSize: 12, color: "var(--bw-ink)", textDecoration: "none" }}>
+                      <div key={r.id} className="csp-inline-ba0a800983df">
+                        <div className="csp-inline-1e0d00116d4c">
+                          <div className="csp-inline-589aa364a3f0">
+                            <Link href={`/community/profile/${encodeURIComponent(r.author.username)}`} className="csp-inline-baa64143c171">
                               {r.author.displayName}
                             </Link>
-                            <small style={{ color: "var(--bw-muted)", fontSize: 10 }}>{formatRelativeDate(r.createdAt)}{r.isEdited ? " (edited)" : ""}</small>
+                            <small className="csp-inline-49879ddca3f2">{formatRelativeDate(r.createdAt)}{r.isEdited ? " (edited)" : ""}</small>
                           </div>
-                          <div style={{ display: "flex", gap: 6, fontSize: 11 }}>
+                          <div className="csp-inline-ebac5526c490">
                             {r.isOwnComment ? (
                               <>
                                 <button
                                   type="button"
-                                  style={{ border: 0, background: "none", color: "var(--bw-muted)", cursor: "pointer" }}
+                                  className="csp-inline-e320f0a9bd2c"
                                   onClick={() => {
                                     setEditingCommentId(r.id);
                                     setEditingCommentText(r.content);
@@ -712,7 +698,7 @@ export function CommunityPostCard({
                                 </button>
                                 <button
                                   type="button"
-                                  style={{ border: 0, background: "none", color: "#b81f2b", cursor: "pointer" }}
+                                  className="csp-inline-593d0465ff82"
                                   onClick={() => void handleDeleteComment(r.id)}
                                 >
                                   Delete
@@ -721,7 +707,7 @@ export function CommunityPostCard({
                             ) : (
                               <button
                                 type="button"
-                                style={{ border: 0, background: "none", color: "var(--bw-muted)", cursor: "pointer" }}
+                                className="csp-inline-e320f0a9bd2c"
                                 onClick={() => {
                                   if (!user) redirectToLogin();
                                   else setReportTarget({ type: "COMMENT", id: r.id });
@@ -733,13 +719,13 @@ export function CommunityPostCard({
                           </div>
                         </div>
                         {editingCommentId === r.id ? (
-                          <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                            <input className="bw-input" style={{ flex: "1 1 150px", minHeight: 32, fontSize: 12 }} value={editingCommentText} onChange={(e) => setEditingCommentText(e.target.value)} />
-                            <button type="button" className="community-btn-primary" style={{ minHeight: 32 }} onClick={() => void handleSaveEditedComment(r.id)}>Save</button>
-                            <button type="button" className="community-btn-secondary" style={{ minHeight: 32 }} onClick={() => setEditingCommentId(null)}>Cancel</button>
+                          <div className="csp-inline-880937ed4d0c">
+                            <input className="bw-input csp-inline-d6fa899b5fc4"  value={editingCommentText} onChange={(e) => setEditingCommentText(e.target.value)} />
+                            <button type="button" className="community-btn-primary csp-inline-73687ff58b14"  onClick={() => void handleSaveEditedComment(r.id)}>Save</button>
+                            <button type="button" className="community-btn-secondary csp-inline-73687ff58b14"  onClick={() => setEditingCommentId(null)}>Cancel</button>
                           </div>
                         ) : (
-                          <p style={{ margin: 0, fontSize: 12.5, overflowWrap: "anywhere", wordBreak: "break-word" }}>{r.content}</p>
+                          <p className="csp-inline-d1e9c1e05b16">{r.content}</p>
                         )}
                       </div>
                     ))}
@@ -748,17 +734,17 @@ export function CommunityPostCard({
               </div>
             ))}
 
-            <form onSubmit={(e) => void handleAddComment(e)} style={{ display: "grid", gap: 6 }}>
+            <form onSubmit={(e) => void handleAddComment(e)} className="csp-inline-6ccaf7291f78">
               {replyTarget && (
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 12, color: "#087f78", background: "#e6f7f5", padding: "4px 10px", borderRadius: 8 }}>
+                <div className="csp-inline-76707087fd37">
                   <span>Replying to @{replyTarget.username}</span>
-                  <button type="button" style={{ border: 0, background: "none", cursor: "pointer" }} onClick={() => setReplyTarget(null)}>Cancel</button>
+                  <button type="button" className="csp-inline-da33d7706a15" onClick={() => setReplyTarget(null)}>Cancel</button>
                 </div>
               )}
-              <div style={{ display: "flex", gap: 8 }}>
+              <div className="csp-inline-22e013774335">
                 <input
-                  className="bw-input"
-                  style={{ minHeight: 38, fontSize: 13 }}
+                  className="bw-input csp-inline-7f19992a6112"
+
                   maxLength={1000}
                   value={commentText}
                   onChange={(e) => setCommentText(e.target.value)}
@@ -767,7 +753,7 @@ export function CommunityPostCard({
                     if (!user) redirectToLogin();
                   }}
                 />
-                <button type="submit" className="community-btn-primary" style={{ minHeight: 38 }} disabled={commentBusy || !commentText.trim()}>
+                <button type="submit" className="community-btn-primary csp-inline-4ed8895c081d"  disabled={commentBusy || !commentText.trim()}>
                   {commentBusy ? "…" : "Post"}
                 </button>
               </div>
@@ -779,12 +765,12 @@ export function CommunityPostCard({
       {/* Delete Confirmation Modal */}
       {deleteConfirm && (
         <div className="community-modal-backdrop" onClick={() => setDeleteConfirm(false)}>
-          <div className="community-modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 420 }}>
-            <h3 style={{ margin: "0 0 8px", fontSize: 18 }}>Delete post?</h3>
-            <p style={{ margin: "0 0 16px", fontSize: 13, color: "var(--bw-muted)" }}>
+          <div className="community-modal csp-inline-6f1e50582221" onClick={(e) => e.stopPropagation()} >
+            <h3 className="csp-inline-4b360484c0ef">Delete post?</h3>
+            <p className="csp-inline-efc5e1f82f7d">
               This will remove your post from the BiteWay community feed.
             </p>
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
+            <div className="csp-inline-820872603b31">
               <button type="button" className="community-btn-secondary" onClick={() => setDeleteConfirm(false)}>Cancel</button>
               <button type="button" className="community-btn-danger" disabled={deleting} onClick={() => void confirmDeletePost()}>
                 {deleting ? "Deleting…" : "Delete post"}
@@ -797,11 +783,11 @@ export function CommunityPostCard({
       {/* Lightbox Modal */}
       {lightboxIndex !== null && post.images[lightboxIndex] && (
         <div className="community-modal-backdrop" onClick={() => setLightboxIndex(null)}>
-          <div style={{ position: "relative", maxWidth: "min(92vw, 900px)", maxHeight: "90vh" }} onClick={(e) => e.stopPropagation()}>
+          <div className="csp-inline-b6021e82f6cb" onClick={(e) => e.stopPropagation()}>
             <button
               type="button"
-              className="community-btn-secondary"
-              style={{ position: "absolute", top: 10, right: 10, zIndex: 2, minHeight: 34, padding: "0 10px" }}
+              className="community-btn-secondary csp-inline-4c0147eecb1d"
+
               onClick={() => setLightboxIndex(null)}
               aria-label="Close photo viewer"
             >
@@ -810,11 +796,11 @@ export function CommunityPostCard({
             <AssetImage
               path={post.images[lightboxIndex].url}
               alt="Full post image"
-              style={{ maxWidth: "100%", maxHeight: "85vh", borderRadius: 16, display: "block", background: "#fff" }}
-              fallback={<div style={{ width: "min(320px, 85vw)", height: 220, borderRadius: 16, background: "#fff", display: "grid", placeItems: "center", color: "#6e655f", fontSize: 13 }}>Full image unavailable</div>}
+              className="csp-inline-94fbf9561e98"
+              fallback={<div className="csp-inline-026443dae51b">Full image unavailable</div>}
             />
             {post.images.length > 1 && (
-              <div style={{ display: "flex", justifyContent: "space-between", marginTop: 10 }}>
+              <div className="csp-inline-218ee2ce9d90">
                 <button
                   type="button"
                   className="community-btn-secondary"
@@ -823,7 +809,7 @@ export function CommunityPostCard({
                 >
                   <ChevronLeft size={16} /> Prev
                 </button>
-                <span style={{ color: "#fff", fontSize: 13, alignSelf: "center" }}>
+                <span className="csp-inline-7e55dbb31ae5">
                   {lightboxIndex + 1} / {post.images.length}
                 </span>
                 <button
@@ -843,46 +829,46 @@ export function CommunityPostCard({
       {/* Likes Viewer Modal */}
       {showLikesModal && (
         <div className="community-modal-backdrop" onClick={() => setShowLikesModal(false)}>
-          <div className="community-modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 420 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-              <h3 style={{ margin: 0, fontSize: 17 }}>Liked by</h3>
-              <button type="button" className="community-btn-secondary" style={{ minHeight: 32, padding: "0 9px" }} onClick={() => setShowLikesModal(false)}>
+          <div className="community-modal csp-inline-6f1e50582221" onClick={(e) => e.stopPropagation()} >
+            <div className="csp-inline-586d38a32705">
+              <h3 className="csp-inline-f83cf8b68eaa">Liked by</h3>
+              <button type="button" className="community-btn-secondary csp-inline-d0a62023211f"  onClick={() => setShowLikesModal(false)}>
                 <X size={15} />
               </button>
             </div>
             {likesLoading ? (
-              <p style={{ fontSize: 13, color: "var(--bw-muted)" }}>Loading likes…</p>
+              <p className="csp-inline-9a57bf0acea6">Loading likes…</p>
             ) : likesUsers.length === 0 ? (
-              <p style={{ fontSize: 13, color: "var(--bw-muted)" }}>No likes yet.</p>
+              <p className="csp-inline-9a57bf0acea6">No likes yet.</p>
             ) : (
-              <div style={{ display: "grid", gap: 10 }}>
+              <div className="csp-inline-bb1badad51b4">
                 {likesUsers.map((entry) => (
                   <Link
                     key={entry.profile.id}
                     href={`/community/profile/${encodeURIComponent(entry.profile.username)}`}
-                    style={{ display: "flex", alignItems: "center", gap: 10, textDecoration: "none", color: "inherit" }}
+                    className="csp-inline-16e9c00d49ea"
                     onClick={() => setShowLikesModal(false)}
                   >
                     {entry.profile.avatarUrl ? (
                       <AssetImage
                         path={entry.profile.avatarUrl}
                         alt=""
-                        className="community-avatar"
-                        style={{ width: 36, height: 36 }}
+                        className="community-avatar csp-inline-b4aa71dbc46f"
+
                         fallback={
-                          <span className="community-avatar-fallback" style={{ width: 36, height: 36, fontSize: 13 }}>
+                          <span className="community-avatar-fallback csp-inline-9f6d71ab1d48" >
                             {entry.profile.displayName.slice(0, 1).toUpperCase()}
                           </span>
                         }
                       />
                     ) : (
-                      <span className="community-avatar-fallback" style={{ width: 36, height: 36, fontSize: 13 }}>
+                      <span className="community-avatar-fallback csp-inline-9f6d71ab1d48" >
                         {entry.profile.displayName.slice(0, 1).toUpperCase()}
                       </span>
                     )}
                     <div>
-                      <div style={{ fontWeight: 700, fontSize: 13 }}>{entry.profile.displayName}</div>
-                      <div style={{ fontSize: 12, color: "var(--bw-muted)" }}>@{entry.profile.username} · {entry.profile.roleBadge}</div>
+                      <div className="csp-inline-2cd718bfc5b6">{entry.profile.displayName}</div>
+                      <div className="csp-inline-1cd0a9628f9a">@{entry.profile.username} · {entry.profile.roleBadge}</div>
                     </div>
                   </Link>
                 ))}

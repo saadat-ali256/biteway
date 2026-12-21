@@ -158,8 +158,8 @@ export function createAnimatedBikeIcon(
   const html = `
     <div class="bw-bike-marker-wrap${pulseClass}${movingClass}">
       <span class="bw-bike-pulse" aria-hidden="true"></span>
-      <div class="bw-bike-rotor" style="transform: rotate(${heading.toFixed(1)}deg);">
-        <svg class="bw-bike-svg" viewBox="0 0 64 64" width="46" height="46" aria-hidden="true">
+      <svg class="bw-bike-svg" viewBox="0 0 64 64" width="46" height="46" aria-hidden="true">
+        <g class="bw-bike-rotor" transform="rotate(${heading.toFixed(1)} 32 32)">
           <ellipse cx="32" cy="34" rx="14" ry="22" fill="rgba(15, 23, 42, 0.22)"/>
           <rect x="29" y="6" width="6" height="12" rx="3" fill="#0f172a"/>
           <rect x="29" y="45" width="6" height="13" rx="3" fill="#0f172a"/>
@@ -172,8 +172,8 @@ export function createAnimatedBikeIcon(
           <rect x="27" y="37" width="10" height="4" rx="1.5" fill="#fed7aa"/>
           <circle cx="32" cy="24" r="6.8" fill="#0f172a" stroke="#ffffff" stroke-width="2"/>
           <path d="M28 21 Q32 18 36 21" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round" fill="none"/>
-        </svg>
-      </div>
+        </g>
+      </svg>
       <div class="bw-bike-tag">
         <span class="bw-bike-tag-dot"></span>
         <span>${label}</span>
@@ -196,16 +196,15 @@ export function createLocationPinIcon(
 ): L.DivIcon {
   const safeLabel = escapeHtml(label);
   const isRestaurant = kind === "restaurant";
-  const badgeColor = isRestaurant ? "#0f766e" : "#e11d48";
   const glyph = isRestaurant
     ? `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10h18"/><path d="M5 10v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9"/><path d="M4 10l1.5-5h13L20 10"/></svg>`
     : `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>`;
   const html = `
     <div class="bw-pin-marker bw-pin-${kind}">
-      <div class="bw-pin-head" style="background:${badgeColor};">
+      <div class="bw-pin-head">
         ${glyph}
       </div>
-      <div class="bw-pin-stem" style="border-top-color:${badgeColor};"></div>
+      <div class="bw-pin-stem"></div>
       <span class="bw-pin-label">${safeLabel}</span>
     </div>
   `;
@@ -254,9 +253,9 @@ export function animateBikeMarker(
     const heading = interpolateBearing(startHeading, nextHeading, eased);
 
     marker.setLatLng([lat, lng]);
-    const rotor = marker.getElement()?.querySelector<HTMLElement>(".bw-bike-rotor");
+    const rotor = marker.getElement()?.querySelector<SVGGElement>(".bw-bike-rotor");
     if (rotor) {
-      rotor.style.transform = `rotate(${heading.toFixed(1)}deg)`;
+      rotor.setAttribute("transform", `rotate(${heading.toFixed(1)} 32 32)`);
     }
     state.currentPos = { latitude: lat, longitude: lng };
     state.currentHeading = heading;

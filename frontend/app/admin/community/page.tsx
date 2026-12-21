@@ -140,13 +140,13 @@ export default function AdminCommunityPage() {
             <Link href="/community" className="admin-primary-button">View Public Community</Link>
           </section>
 
-          <nav aria-label="Community management sections" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 20 }}>
+          <nav aria-label="Community management sections" className="csp-inline-59befac8973c">
             {TABS.map((t) => (
               <button
                 key={t.id}
                 type="button"
-                className={activeTab === t.id ? "restaurant-action-approve" : "restaurant-action-secondary"}
-                style={{ minHeight: 36, padding: "0 13px", borderRadius: 999, fontSize: 12, fontWeight: 700, cursor: "pointer" }}
+                className={[(activeTab === t.id ? "restaurant-action-approve" : "restaurant-action-secondary"), "csp-inline-e8e60b96bd11"].filter(Boolean).join(" ")}
+
                 onClick={() => setActiveTab(t.id)}
               >
                 {t.label}

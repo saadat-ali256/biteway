@@ -627,45 +627,24 @@ export function LiveChatWorkspace({
   return (
     <div className={`bw-chat-workspace${compact ? " bw-chat-workspace--compact" : ""}`}>
       {isAdminInbox && (
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+        <div className="csp-inline-b919fe4c91c3">
           <button
             type="button"
-            className={`bw-chat-badge${viewTab === "chats" ? " active" : ""}`}
-            style={{
-              cursor: "pointer",
-              border: "1px solid #e4d8ce",
-              background: viewTab === "chats" ? "#c8212e" : "#fff",
-              color: viewTab === "chats" ? "#fff" : "#241e1f",
-              padding: "7px 14px"
-            }}
+            className={`bw-chat-badge bw-chat-tab-btn${viewTab === "chats" ? " active" : ""}`}
             onClick={() => setViewTab("chats")}
           >
             Support &amp; Chat Inbox {inboxStats ? `(${inboxStats.openCount} open)` : ""}
           </button>
           <button
             type="button"
-            className="bw-chat-badge"
-            style={{
-              cursor: "pointer",
-              border: "1px solid #e4d8ce",
-              background: viewTab === "reports" ? "#c8212e" : "#fff",
-              color: viewTab === "reports" ? "#fff" : "#241e1f",
-              padding: "7px 14px"
-            }}
+            className={`bw-chat-badge bw-chat-tab-btn${viewTab === "reports" ? " active" : ""}`}
             onClick={() => setViewTab("reports")}
           >
             Moderation Reports {inboxStats ? `(${inboxStats.pendingReportsCount} pending)` : ""}
           </button>
           <button
             type="button"
-            className="bw-chat-badge"
-            style={{
-              cursor: "pointer",
-              border: "1px solid #e4d8ce",
-              background: viewTab === "directory" ? "#c8212e" : "#fff",
-              color: viewTab === "directory" ? "#fff" : "#241e1f",
-              padding: "7px 14px"
-            }}
+            className={`bw-chat-badge bw-chat-tab-btn${viewTab === "directory" ? " active" : ""}`}
             onClick={() => setViewTab("directory")}
           >
             Message User / Rider / Owner
@@ -674,29 +653,29 @@ export function LiveChatWorkspace({
       )}
 
       {error && (
-        <div className="commerce-empty" role="alert" style={{ padding: "10px 14px" }}>
-          <p className="commerce-error" style={{ margin: 0 }}>{error}</p>
+        <div className="commerce-empty csp-inline-c01657e2558f" role="alert" >
+          <p className="commerce-error csp-inline-eeaf79207963" >{error}</p>
         </div>
       )}
       {notice && (
-        <p role="status" style={{ margin: 0, padding: "8px 12px", borderRadius: 10, background: "#eaf7f0", color: "#0b6a44", fontSize: 13, fontWeight: 700 }}>
+        <p role="status" className="csp-inline-d94b1bf2dd64">
           {notice}
         </p>
       )}
 
       {isAdminInbox && viewTab === "reports" && (
-        <section style={{ display: "grid", gap: 10 }}>
-          <h2 style={{ margin: 0, fontSize: 18 }}>Chat Moderation Queue</h2>
-          {reports.length === 0 && <p style={{ opacity: 0.75 }}>No chat reports found.</p>}
+        <section className="csp-inline-bb1badad51b4">
+          <h2 className="csp-inline-564574067766">Chat Moderation Queue</h2>
+          {reports.length === 0 && <p className="csp-inline-808db196de03">No chat reports found.</p>}
           {reports.map((rep) => (
-            <div key={rep.id} style={{ padding: 14, border: "1px solid #e9e1d9", borderRadius: 12, background: "#fff", display: "grid", gap: 6 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+            <div key={rep.id} className="csp-inline-07d4054a7b6c">
+              <div className="csp-inline-5a32426ba3aa">
                 <strong>{rep.reason} · {rep.status}</strong>
                 <small>{new Date(rep.createdAt).toLocaleString()}</small>
               </div>
-              {rep.messagePreview && <p style={{ margin: 0, fontSize: 13 }}>Message: “{rep.messagePreview}”</p>}
-              {rep.details && <small style={{ opacity: 0.8 }}>Details: {rep.details}</small>}
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 4 }}>
+              {rep.messagePreview && <p className="csp-inline-3d2ec158056f">Message: “{rep.messagePreview}”</p>}
+              {rep.details && <small className="csp-inline-ecc9d6c63545">Details: {rep.details}</small>}
+              <div className="csp-inline-bcb1491a17a0">
                 <button
                   type="button"
                   className="commerce-action secondary"
@@ -729,22 +708,22 @@ export function LiveChatWorkspace({
       )}
 
       {isAdminInbox && viewTab === "directory" && (
-        <section style={{ display: "grid", gap: 12 }}>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <section className="csp-inline-c756170fb2da">
+          <div className="csp-inline-6ea6e5bc9267">
             <input
               type="search"
               placeholder="Search Customer, Owner, or Rider name…"
               value={directorySearch}
               onChange={(e) => setDirectorySearch(e.target.value)}
-              style={{ flex: 1, minWidth: 220, height: 38, padding: "0 12px", border: "1px solid #e9e1d9", borderRadius: 10 }}
+              className="csp-inline-197dfe412bb0"
             />
           </div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(230px, 1fr))", gap: 10 }}>
+          <div className="csp-inline-6ca2ee2ee23e">
             {directory.map((entry) => (
-              <div key={entry.userId} style={{ padding: 12, border: "1px solid #e9e1d9", borderRadius: 12, background: "#fff", display: "grid", gap: 6 }}>
-                <span className="bw-chat-badge" style={{ justifySelf: "start" }}>{entry.role}</span>
+              <div key={entry.userId} className="csp-inline-bf8b8c37551f">
+                <span className="bw-chat-badge csp-inline-2f297b7d6bd1" >{entry.role}</span>
                 <strong>{entry.name}</strong>
-                {entry.restaurantName && <small style={{ opacity: 0.75 }}>{entry.restaurantName}</small>}
+                {entry.restaurantName && <small className="csp-inline-808db196de03">{entry.restaurantName}</small>}
                 <button
                   type="button"
                   className="commerce-action"
@@ -778,13 +757,13 @@ export function LiveChatWorkspace({
           <aside className="bw-chat-sidebar" aria-label="Conversations">
             <div className="bw-chat-sidebar-head">
               <div>
-                <strong style={{ display: "block", fontSize: 15 }}>Messages</strong>
-                <small style={{ color: socketConnected ? "#149663" : "#9e6b20", fontWeight: 700 }}>
+                <strong className="csp-inline-c26b77703350">Messages</strong>
+                <small className={`bw-chat-socket-status${socketConnected ? " is-connected" : " is-reconnecting"}`}>
                   {socketConnected ? "● Live connected" : "○ Reconnecting…"}
                 </small>
               </div>
               {!isAdminInbox && user?.role !== "SUPER_ADMIN" && user?.role !== "ADMIN" && (
-                <button type="button" className="commerce-action" style={{ padding: "6px 10px", fontSize: 12 }} onClick={() => void handleStartSupportChat()}>
+                <button type="button" className="commerce-action csp-inline-2b77594c2482"  onClick={() => void handleStartSupportChat()}>
                   + Support
                 </button>
               )}
@@ -797,7 +776,7 @@ export function LiveChatWorkspace({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
-              <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: 6 }}>
+              <div className="csp-inline-6179fabd3582">
                 <select value={channelFilter} onChange={(e) => setChannelFilter(e.target.value)}>
                   <option value="">All channels</option>
                   {Object.entries(CHANNEL_LABELS).map(([k, label]) => (
@@ -820,9 +799,9 @@ export function LiveChatWorkspace({
             </div>
 
             <div className="bw-chat-thread-list">
-              {loadingList && <p style={{ padding: 12, fontSize: 13, opacity: 0.7 }}>Loading chats…</p>}
+              {loadingList && <p className="csp-inline-1fd734387563">Loading chats…</p>}
               {!loadingList && conversations.length === 0 && (
-                <p style={{ padding: 12, fontSize: 13, opacity: 0.75 }}>No conversations yet.</p>
+                <p className="csp-inline-d9ac128b68af">No conversations yet.</p>
               )}
               {conversations.map((conv) => {
                 const others = conv.participants.filter((p) => !p.isSelf);
@@ -836,9 +815,9 @@ export function LiveChatWorkspace({
                     onClick={() => setSelectedId(conv.id)}
                   >
                     <div className="bw-chat-thread-top">
-                      <span style={{ display: "inline-flex", alignItems: "center", gap: 6, minWidth: 0 }}>
+                      <span className="csp-inline-f9bb497fab4a">
                         <span className={`bw-chat-presence-dot${online ? " online" : ""}`} />
-                        <strong style={{ fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                        <strong className="csp-inline-9d82ef1c1e32">
                           {title}
                         </strong>
                       </span>
@@ -846,9 +825,9 @@ export function LiveChatWorkspace({
                     </div>
                     <div className="bw-chat-thread-top">
                       <span className="bw-chat-badge">{CHANNEL_LABELS[conv.channelType]}</span>
-                      <small style={{ opacity: 0.7 }}>{conv.status}</small>
+                      <small className="csp-inline-0c7cdf9dbf9f">{conv.status}</small>
                     </div>
-                    <small style={{ opacity: 0.75, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    <small className="csp-inline-48cc2e2dfde3">
                       {conv.orderReference ? `Order #${conv.orderReference} · ` : ""}
                       {conv.lastMessageText || conv.subject || "Start chatting"}
                     </small>
@@ -860,41 +839,41 @@ export function LiveChatWorkspace({
 
           <section className="bw-chat-main" aria-label="Active conversation">
             {!activeConv ? (
-              <div style={{ margin: "auto", padding: 24, textAlign: "center", opacity: 0.75 }}>
+              <div className="csp-inline-442cc9a4b2be">
                 <strong>Select a conversation</strong>
-                <p style={{ fontSize: 13 }}>Choose a thread on the left or open Support chat.</p>
+                <p className="csp-inline-6ca031613053">Choose a thread on the left or open Support chat.</p>
               </div>
             ) : (
               <>
                 <header className="bw-chat-main-head">
-                  <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+                  <div className="csp-inline-cc1ad81952ea">
                     <button
                       type="button"
-                      className="bw-chat-back-btn bw-chat-badge"
-                      style={{ cursor: "pointer" }}
+                      className="bw-chat-back-btn bw-chat-badge csp-inline-d68fdf3b8fc8"
+
                       onClick={() => setSelectedId("")}
                     >
                       ← Back
                     </button>
-                    <div style={{ minWidth: 0 }}>
-                      <strong style={{ display: "block", fontSize: 14 }}>
+                    <div className="csp-inline-9bf27b2fcfde">
+                      <strong className="csp-inline-248ddfc34161">
                         {otherParticipants.map((p) => p.displayName).join(", ") || activeConv.subject}
                       </strong>
-                      <small style={{ opacity: 0.75 }}>
+                      <small className="csp-inline-808db196de03">
                         {CHANNEL_LABELS[activeConv.channelType]} · {activeConv.status}
                         {otherParticipants.some((p) => p.online) ? " · Online" : " · Offline"}
                       </small>
                     </div>
                   </div>
 
-                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+                  <div className="csp-inline-28b49518cb84">
                     {isAdminInbox && (
                       <>
                         <select
                           aria-label="Assign conversation"
                           value={activeConv.assignedAdminId ?? ""}
                           onChange={(e) => void handleAdminUpdate({ assignedAdminId: e.target.value || null })}
-                          style={{ height: 32, borderRadius: 8, border: "1px solid #e9e1d9", padding: "0 8px", fontSize: 12 }}
+                          className="csp-inline-cbf0c0141e58"
                         >
                           <option value="">Unassigned</option>
                           {adminsList.map((a) => (
@@ -903,8 +882,8 @@ export function LiveChatWorkspace({
                         </select>
                         <button
                           type="button"
-                          className="bw-chat-badge"
-                          style={{ cursor: "pointer", border: "1px solid #e4d8ce" }}
+                          className="bw-chat-badge csp-inline-350a17644c08"
+
                           onClick={() =>
                             void handleAdminUpdate({ status: activeConv.status === "OPEN" ? "CLOSED" : "OPEN" })
                           }
@@ -915,8 +894,8 @@ export function LiveChatWorkspace({
                     )}
                     <button
                       type="button"
-                      className="bw-chat-badge"
-                      style={{ cursor: "pointer", border: "1px solid #e4d8ce" }}
+                      className="bw-chat-badge csp-inline-350a17644c08"
+
                       onClick={() => setReportingMsg({ id: "", conversationId: activeConv.id, senderId: "", senderRole: "", senderName: "", clientMessageId: null, body: "", attachment: null, deliveredTo: [], readBy: [], isReported: false, isHiddenByModeration: false, createdAt: "" })}
                     >
                       Report
@@ -927,16 +906,16 @@ export function LiveChatWorkspace({
                 {reportingMsg && (
                   <form
                     onSubmit={(e) => void handleSubmitReport(e)}
-                    style={{ padding: 12, background: "#fff7f6", borderBottom: "1px solid #f0d6d3", display: "grid", gap: 8 }}
+                    className="csp-inline-a4f42b5f1f50"
                   >
-                    <strong style={{ fontSize: 13 }}>
+                    <strong className="csp-inline-6ca031613053">
                       Report {reportingMsg.id ? "Message" : "Conversation"}
                     </strong>
-                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                    <div className="csp-inline-6ea6e5bc9267">
                       <select
                         value={reportReason}
                         onChange={(e) => setReportReason(e.target.value as typeof reportReason)}
-                        style={{ height: 34, padding: "0 8px", borderRadius: 8, border: "1px solid #e4d8ce" }}
+                        className="csp-inline-bc622f34d431"
                       >
                         <option value="INAPPROPRIATE">Inappropriate</option>
                         <option value="HARASSMENT">Harassment</option>
@@ -951,10 +930,10 @@ export function LiveChatWorkspace({
                         placeholder="Details (optional)"
                         value={reportDetails}
                         onChange={(e) => setReportDetails(e.target.value)}
-                        style={{ flex: 1, minWidth: 160, height: 34, padding: "0 10px", borderRadius: 8, border: "1px solid #e4d8ce" }}
+                        className="csp-inline-e172006158f9"
                       />
-                      <button type="submit" className="commerce-action" style={{ padding: "6px 12px" }}>Submit</button>
-                      <button type="button" className="commerce-action secondary" style={{ padding: "6px 12px" }} onClick={() => setReportingMsg(null)}>Cancel</button>
+                      <button type="submit" className="commerce-action csp-inline-7e3ff4778a98" >Submit</button>
+                      <button type="button" className="commerce-action secondary csp-inline-7e3ff4778a98"  onClick={() => setReportingMsg(null)}>Cancel</button>
                     </div>
                   </form>
                 )}
@@ -963,8 +942,8 @@ export function LiveChatWorkspace({
                   {hasOlderMessages && (
                     <button
                       type="button"
-                      className="bw-chat-badge"
-                      style={{ alignSelf: "center", cursor: "pointer", padding: "6px 14px" }}
+                      className="bw-chat-badge csp-inline-e0a777df0006"
+
                       onClick={() => void loadMessages(activeConv.id, msgPage + 1, true)}
                     >
                       Load older messages
@@ -972,7 +951,7 @@ export function LiveChatWorkspace({
                   )}
 
                   {loadingThread && messages.length === 0 && (
-                    <p style={{ fontSize: 13, opacity: 0.7 }}>Loading messages…</p>
+                    <p className="csp-inline-1bb6dd37085c">Loading messages…</p>
                   )}
 
                   {messages.map((msg) => {
@@ -988,24 +967,12 @@ export function LiveChatWorkspace({
                           <strong>{msg.senderName}</strong>
                           <span>{formatTime(msg.createdAt)}</span>
                         </div>
-                        {msg.body && <p style={{ margin: 0 }}>{msg.body}</p>}
+                        {msg.body && <p className="csp-inline-eeaf79207963">{msg.body}</p>}
                         {msg.attachment && (
                           <button
                             type="button"
                             onClick={() => void handleOpenAttachment(msg.attachment!.url)}
-                            style={{
-                              maxWidth: "100%",
-                              border: "1px solid rgb(0 0 0 / 15%)",
-                              borderRadius: 8,
-                              padding: "5px 9px",
-                              background: isSelf ? "rgb(255 255 255 / 16%)" : "#f9f4ef",
-                              color: "inherit",
-                              fontSize: 12,
-                              fontWeight: 700,
-                              cursor: "pointer",
-                              textAlign: "left",
-                              overflowWrap: "anywhere"
-                            }}
+                            className={`bw-chat-attachment-button${isSelf ? " is-self" : " is-other"}`}
                           >
                             📎 {msg.attachment.originalName}
                           </button>
@@ -1015,7 +982,7 @@ export function LiveChatWorkspace({
                           {!isSelf && !msg.isHiddenByModeration && (
                             <button
                               type="button"
-                              style={{ border: 0, background: "transparent", color: "inherit", opacity: 0.75, fontSize: 11, cursor: "pointer", padding: 0 }}
+                              className="csp-inline-4146e7ef9998"
                               onClick={() => setReportingMsg(msg)}
                             >
                               Report
@@ -1027,19 +994,19 @@ export function LiveChatWorkspace({
                   })}
 
                   {typingUsers.length > 0 && (
-                    <div style={{ fontSize: 12, fontStyle: "italic", opacity: 0.75 }}>Typing…</div>
+                    <div className="csp-inline-beb7bdbb2a3a">Typing…</div>
                   )}
                   <div ref={messagesEndRef} />
                 </div>
 
                 {activeConv.status === "CLOSED" ? (
-                  <div style={{ padding: 12, textAlign: "center", background: "#fcf6f5", borderTop: "1px solid #f0e7df", fontSize: 13 }}>
+                  <div className="csp-inline-a78f46e5f010">
                     This conversation is closed.
                   </div>
                 ) : (
                   <form className="bw-chat-composer" onSubmit={(e) => void handleSendMessage(e)}>
                     <label
-                      style={{ cursor: "pointer", padding: "6px 10px", borderRadius: 999, background: "#f5ede6", fontSize: 13 }}
+                      className="csp-inline-458db7fee312"
                       title="Attach JPEG, PNG, WebP, or PDF (max 5 MB)"
                     >
                       📎
@@ -1047,12 +1014,12 @@ export function LiveChatWorkspace({
                         ref={fileInputRef}
                         type="file"
                         accept="image/jpeg,image/png,image/webp,application/pdf"
-                        style={{ display: "none" }}
+                        className="csp-inline-78092e90d7aa"
                         onChange={handleAttachmentSelect}
                       />
                     </label>
                     {attachmentFile && (
-                      <small style={{ maxWidth: 110, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      <small className="csp-inline-b37147b36fe0">
                         {attachmentFile.name}
                       </small>
                     )}

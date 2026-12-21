@@ -129,7 +129,7 @@ export default function RestaurantsPage() {
       <label>Cuisine<input aria-label="Filter by cuisine" value={cuisineCategory} onChange={(event) => setCuisineCategory(event.target.value)} maxLength={100} placeholder="e.g. Italian, fast food" /></label>
       <label>Area / City<input aria-label="Filter by delivery area or city" value={location} onChange={(event) => setLocation(event.target.value)} maxLength={100} placeholder="e.g. Downtown, Lahore, Clifton" /></label>
       <label>Sort by<select value={sort} onChange={(event) => { setSort(event.target.value as RestaurantSort); setPage(1); }}><option value="recent">Recently added</option><option value="name-asc">Name: A to Z</option><option value="name-desc">Name: Z to A</option></select></label>
-      <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+      <div className="csp-inline-6ea6e5bc9267">
         <button className="commerce-action" type="submit">Search</button>
         {savedCity && (
           <button

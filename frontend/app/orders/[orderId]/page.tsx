@@ -193,17 +193,17 @@ export default function OrderDetailsPage() {
           <h1>Order #{order.orderReference}</h1>
           <p>{order.restaurant?.name ?? "Restaurant unavailable"} · {new Date(order.createdAt).toLocaleString()}</p>
           {order.scheduledFor && (
-            <p style={{ marginTop: 6, color: "#0f766e", fontWeight: 600 }}>
+            <p className="csp-inline-260136796648">
               Scheduled for: {new Date(order.scheduledFor).toLocaleString()}
             </p>
           )}
           {paymentPending && (
-            <p className="commerce-error" role="status" style={{ marginTop: 8 }}>
+            <p className="commerce-error csp-inline-338621b91104" role="status" >
               Payment is not complete, so this order has not been sent to the restaurant. Complete payment to confirm it.
             </p>
           )}
           {order.status === "PLACED" && !paymentPending && (
-            <p className="commerce-success bw-order-success-banner" role="status" style={{ marginTop: 8 }}>
+            <p className="commerce-success bw-order-success-banner csp-inline-338621b91104" role="status" >
               ✓ Your order has been confirmed with {order.restaurant?.name ?? "the restaurant"}.
             </p>
           )}
@@ -213,26 +213,15 @@ export default function OrderDetailsPage() {
 
       {canShowOrderTracking(order) && (
         <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 12,
-            flexWrap: "wrap",
-            padding: "14px 18px",
-            borderRadius: 14,
-            background: "linear-gradient(135deg, #0f172a, #115e59)",
-            color: "#ffffff",
-            marginBottom: 18
-          }}
+          className="csp-inline-65656341f411"
         >
           <div>
-            <strong style={{ display: "block", fontSize: 15 }}>
+            <strong className="csp-inline-c26b77703350">
               {order.delivery?.status
                 ? `Live Status: ${order.delivery.status.replaceAll("_", " ")}`
                 : `Order Status: ${order.status.replaceAll("_", " ")}`}
             </strong>
-            <span style={{ fontSize: 13, color: "#cbd5e1" }}>
+            <span className="csp-inline-116282df1e8e">
               {order.type === "PICKUP"
                 ? order.status === "READY"
                   ? "Your order is ready at the restaurant counter for pickup."
@@ -321,7 +310,7 @@ export default function OrderDetailsPage() {
             {order.delivery?.rider && <p className="customer-order-rider">Assigned rider <strong>{order.delivery.rider.name}</strong></p>}
             {order.delivery?.failureReason && <p className="commerce-error">Delivery issue: {order.delivery.failureReason}</p>}
             {order.delivery?.deliveredAt && <p className="customer-order-muted">Delivered {new Date(order.delivery.deliveredAt).toLocaleString()}</p>}
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+            <div className="csp-inline-3bb97882e0f3">
               <button
                 type="button"
                 className="commerce-action secondary"

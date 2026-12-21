@@ -66,7 +66,7 @@ export default function AdminHomepagePage() {
           <Link className="admin-primary-button" href="/">View homepage</Link>
         </section>
         {logoutError && <p className="admin-error-message" role="alert">{logoutError}</p>}
-        <section className="admin-activity" style={{ marginBottom: "1.25rem" }}>
+        <section className="admin-activity csp-inline-171b297a5125" >
           <div className="admin-section-heading"><div><span className="admin-eyebrow">SITE-WIDE NOTICE</span><h2>Platform Announcement Banner</h2></div></div>
           {annError && <div className="admin-error" role="alert"><span>{annError}</span></div>}
           {annNotice && <p className="admin-success" role="status">{annNotice}</p>}

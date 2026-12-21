@@ -113,7 +113,7 @@ export default function SupportPage() {
       <span className="commerce-eyebrow">BITEWAY SUPPORT</span>
       <h1>AI Support &amp; Help Desk</h1>
       <p>Describe your issue and BiteWay AI will check available order records. If it cannot verify an answer, it will ask for details or send the issue to the Admin support queue.</p>
-      <div style={{ marginBottom: 14 }}>
+      <div className="csp-inline-9ca1e46c8ef1">
         <button
           type="button"
           className="commerce-action"

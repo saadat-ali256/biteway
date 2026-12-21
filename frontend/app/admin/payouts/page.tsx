@@ -142,13 +142,13 @@ export default function AdminPayoutManagementPage() {
           </section>
 
           {data && (
-            <section className="payout-panel" style={{ marginBottom: 16 }}>
+            <section className="payout-panel csp-inline-90441d48fe4b" >
               <span className="payout-eyebrow">PROVIDER INTEGRATION STATUS</span>
               <div className="payout-wallet-grid">
                 {Object.values(data.providerCapabilities).map((cap) => (
                   <article key={cap.methodType} className="payout-wallet-card">
                     <span>{cap.providerName}</span>
-                    <strong style={{ fontSize: 15 }}>{cap.configured ? "Automated API Ready" : "Manual Transfer"}</strong>
+                    <strong className="csp-inline-5b14307251ee">{cap.configured ? "Automated API Ready" : "Manual Transfer"}</strong>
                     <small>{cap.reason}</small>
                   </article>
                 ))}
@@ -156,7 +156,7 @@ export default function AdminPayoutManagementPage() {
             </section>
           )}
 
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 16 }}>
+          <div className="csp-inline-b684c5e191e7">
             {tabs.map((t) => (
               <button
                 key={t.key}
@@ -169,14 +169,14 @@ export default function AdminPayoutManagementPage() {
             ))}
           </div>
 
-          {error && <p className="payout-msg-error" role="alert" style={{ marginBottom: 12 }}>{error}</p>}
-          {notice && <p className="payout-msg-success" role="status" style={{ marginBottom: 12 }}>{notice}</p>}
+          {error && <p className="payout-msg-error csp-inline-6e82ebe0bbb8" role="alert" >{error}</p>}
+          {notice && <p className="payout-msg-success csp-inline-6e82ebe0bbb8" role="status" >{notice}</p>}
 
           <section className="payout-panel">
             {loading ? (
-              <p style={{ margin: 0, color: "#5c7572", fontSize: 13 }}>Loading payout requests…</p>
+              <p className="csp-inline-e7bbc1ed139d">Loading payout requests…</p>
             ) : !data?.requests.length ? (
-              <p style={{ margin: 0, color: "#5c7572", fontSize: 13 }}>No payout requests match this tab.</p>
+              <p className="csp-inline-e7bbc1ed139d">No payout requests match this tab.</p>
             ) : (
               <div className="payout-accounts-list">
                 {data.requests.map((item) => (
@@ -229,24 +229,24 @@ export default function AdminPayoutManagementPage() {
       </div>
 
       {paidModalItem && (
-        <div className="owner-cash-modal-backdrop" role="presentation" style={{ position: "fixed", inset: 0, background: "rgba(15,41,39,0.45)", display: "grid", placeItems: "center", padding: 20, zIndex: 70 }}>
-          <section className="payout-panel" style={{ width: "min(100%, 460px)" }} role="dialog" aria-modal="true">
+        <div className="owner-cash-modal-backdrop csp-inline-9f94c8b02ebd" role="presentation" >
+          <section className="payout-panel csp-inline-4822cd0b9c60"  role="dialog" aria-modal="true">
             <span className="payout-eyebrow">MANUAL TRANSFER CONFIRMATION</span>
-            <h3 style={{ margin: 0 }}>Confirm Paid · {formatMoney(paidModalItem.amountCents)}</h3>
-            <p style={{ margin: 0, fontSize: 13, color: "#46605d" }}>
+            <h3 className="csp-inline-eeaf79207963">Confirm Paid · {formatMoney(paidModalItem.amountCents)}</h3>
+            <p className="csp-inline-7fcb3ac61950">
               Enter the actual bank / Easypaisa / JazzCash transaction reference ID for {paidModalItem.recipientName}.
             </p>
             <div className="payout-form-grid">
-              <label style={{ gridColumn: "1 / -1" }}>
+              <label className="csp-inline-d7ae553bc555">
                 Transaction Reference / Transfer ID
                 <input required minLength={3} maxLength={200} value={txReference} onChange={(e) => setTxReference(e.target.value)} placeholder="e.g. IBFT-20261210-99412" />
               </label>
-              <label style={{ gridColumn: "1 / -1" }}>
+              <label className="csp-inline-d7ae553bc555">
                 Admin Note (optional)
                 <input value={paidNote} onChange={(e) => setPaidNote(e.target.value)} placeholder="Manual transfer completed" />
               </label>
             </div>
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
+            <div className="csp-inline-820872603b31">
               <button type="button" className="payout-btn-secondary" onClick={() => setPaidModalItem(null)}>Cancel</button>
               <button
                 type="button"
@@ -262,17 +262,17 @@ export default function AdminPayoutManagementPage() {
       )}
 
       {rejectModalItem && (
-        <div className="owner-cash-modal-backdrop" role="presentation" style={{ position: "fixed", inset: 0, background: "rgba(15,41,39,0.45)", display: "grid", placeItems: "center", padding: 20, zIndex: 70 }}>
-          <section className="payout-panel" style={{ width: "min(100%, 460px)" }} role="dialog" aria-modal="true">
+        <div className="owner-cash-modal-backdrop csp-inline-9f94c8b02ebd" role="presentation" >
+          <section className="payout-panel csp-inline-4822cd0b9c60"  role="dialog" aria-modal="true">
             <span className="payout-eyebrow">REJECT PAYOUT</span>
-            <h3 style={{ margin: 0 }}>Reject {formatMoney(rejectModalItem.amountCents)}</h3>
+            <h3 className="csp-inline-eeaf79207963">Reject {formatMoney(rejectModalItem.amountCents)}</h3>
             <div className="payout-form-grid">
-              <label style={{ gridColumn: "1 / -1" }}>
+              <label className="csp-inline-d7ae553bc555">
                 Rejection Reason (min 5 chars)
                 <input required minLength={5} maxLength={1000} value={rejectReason} onChange={(e) => setRejectReason(e.target.value)} placeholder="Explain why this payout is rejected" />
               </label>
             </div>
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
+            <div className="csp-inline-820872603b31">
               <button type="button" className="payout-btn-secondary" onClick={() => setRejectModalItem(null)}>Cancel</button>
               <button
                 type="button"

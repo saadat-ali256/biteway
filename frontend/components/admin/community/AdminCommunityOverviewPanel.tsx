@@ -17,7 +17,7 @@ export function AdminCommunityOverviewPanel({
   );
 
   return (
-    <div style={{ display: "grid", gap: 20 }}>
+    <div className="csp-inline-2aa4935eccc3">
       {/* Stat Cards */}
       <div className="admin-stats-grid">
         <AdminStatCard label="Community users" value={stats.totalCommunityUsers} detail={`${stats.totalCustomers} customers · ${stats.totalRestaurantOwners} owners · ${stats.totalRiders} riders`} icon="👥" accent="blue" />
@@ -40,43 +40,52 @@ export function AdminCommunityOverviewPanel({
           <span>Posts · Comments · Likes</span>
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(7, minmax(0, 1fr))", gap: "clamp(4px, 1.5vw, 10px)", alignItems: "end", minHeight: 150, paddingTop: 12 }}>
+        <div className="csp-inline-c4f90848044b">
           {activity.chart.map((day) => (
-            <div key={day.date} style={{ display: "grid", gap: 6, justifyItems: "center", minWidth: 0 }}>
-              <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "center", gap: "clamp(2px, 0.7vw, 4px)", height: 100, width: "100%" }}>
-                <div
+            <div key={day.date} className="csp-inline-6317593c1d67">
+              <div className="csp-inline-59b3621561c3">
+                <progress
+                  className="admin-community-chart-bar posts"
+                  value={Math.max(4, Math.round((day.posts / maxChartVal) * 100))}
+                  max={100}
                   title={`Posts: ${day.posts}`}
-                  style={{ flex: "0 1 10px", minWidth: 4, maxWidth: 10, height: `${Math.max(4, Math.round((day.posts / maxChartVal) * 100))}%`, background: "#13b8ac", borderRadius: 4 }}
+                  aria-label={`Posts: ${day.posts}`}
                 />
-                <div
+                <progress
+                  className="admin-community-chart-bar comments"
+                  value={Math.max(4, Math.round((day.comments / maxChartVal) * 100))}
+                  max={100}
                   title={`Comments: ${day.comments}`}
-                  style={{ flex: "0 1 10px", minWidth: 4, maxWidth: 10, height: `${Math.max(4, Math.round((day.comments / maxChartVal) * 100))}%`, background: "#2563eb", borderRadius: 4 }}
+                  aria-label={`Comments: ${day.comments}`}
                 />
-                <div
+                <progress
+                  className="admin-community-chart-bar likes"
+                  value={Math.max(4, Math.round((day.likes / maxChartVal) * 100))}
+                  max={100}
                   title={`Likes: ${day.likes}`}
-                  style={{ flex: "0 1 10px", minWidth: 4, maxWidth: 10, height: `${Math.max(4, Math.round((day.likes / maxChartVal) * 100))}%`, background: "#f59e0b", borderRadius: 4 }}
+                  aria-label={`Likes: ${day.likes}`}
                 />
               </div>
-              <small style={{ fontSize: 10, color: "var(--bw-muted)" }}>{day.date.slice(5)}</small>
+              <small className="csp-inline-a1265090b214">{day.date.slice(5)}</small>
             </div>
           ))}
         </div>
       </section>
 
       {/* Recent Lists */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))", gap: 16 }}>
-        <section className="admin-activity" style={{ marginTop: 0 }}>
+      <div className="csp-inline-da1723071030">
+        <section className="admin-activity csp-inline-7498c9d56c4e" >
           <div className="admin-section-heading">
             <div><span className="admin-eyebrow">RECENT USERS</span><h2>New Community Profiles</h2></div>
             <button type="button" className="restaurant-action-secondary" onClick={() => onNavigateTab("users")}>Manage</button>
           </div>
           {overview.recentUsers.length === 0 ? (
-            <p style={{ fontSize: 12, color: "var(--bw-muted)" }}>No community profiles yet.</p>
+            <p className="csp-inline-1cd0a9628f9a">No community profiles yet.</p>
           ) : (
             <div className="admin-activity-list">
               {overview.recentUsers.map((u) => (
-                <div key={u.id} className="admin-activity-row" style={{ gridTemplateColumns: "minmax(0, 1fr) auto" }}>
-                  <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
+                <div key={u.id} className="admin-activity-row csp-inline-9d5ea470332e" >
+                  <div className="csp-inline-9830b8685812">
                     <strong>{u.displayName} (@{u.username})</strong>
                     <small>{u.roleBadge} · {u.postsCount} posts · {u.followersCount} followers</small>
                   </div>
@@ -87,18 +96,18 @@ export function AdminCommunityOverviewPanel({
           )}
         </section>
 
-        <section className="admin-activity" style={{ marginTop: 0 }}>
+        <section className="admin-activity csp-inline-7498c9d56c4e" >
           <div className="admin-section-heading">
             <div><span className="admin-eyebrow">PENDING REPORTS</span><h2>Moderation Queue</h2></div>
             <button type="button" className="restaurant-action-secondary" onClick={() => onNavigateTab("reports")}>Review all</button>
           </div>
           {overview.pendingReportsList.length === 0 ? (
-            <p style={{ fontSize: 12, color: "var(--bw-muted)" }}>No pending reports.</p>
+            <p className="csp-inline-1cd0a9628f9a">No pending reports.</p>
           ) : (
             <div className="admin-activity-list">
               {overview.pendingReportsList.map((r) => (
-                <div key={r.id} className="admin-activity-row" style={{ gridTemplateColumns: "minmax(0, 1fr) auto" }}>
-                  <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
+                <div key={r.id} className="admin-activity-row csp-inline-9d5ea470332e" >
+                  <div className="csp-inline-9830b8685812">
                     <strong>{r.targetType} · {r.category}</strong>
                     <small>{r.description || "No description provided"}</small>
                   </div>
@@ -110,19 +119,19 @@ export function AdminCommunityOverviewPanel({
         </section>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))", gap: 16 }}>
-        <section className="admin-activity" style={{ marginTop: 0 }}>
+      <div className="csp-inline-da1723071030">
+        <section className="admin-activity csp-inline-7498c9d56c4e" >
           <div className="admin-section-heading">
             <div><span className="admin-eyebrow">RECENT POSTS</span><h2>Latest Community Posts</h2></div>
             <button type="button" className="restaurant-action-secondary" onClick={() => onNavigateTab("posts")}>Manage</button>
           </div>
           {overview.recentPosts.length === 0 ? (
-            <p style={{ fontSize: 12, color: "var(--bw-muted)" }}>No posts yet.</p>
+            <p className="csp-inline-1cd0a9628f9a">No posts yet.</p>
           ) : (
             <div className="admin-activity-list">
               {overview.recentPosts.map((p) => (
-                <div key={p.id} className="admin-activity-row" style={{ gridTemplateColumns: "minmax(0, 1fr) auto" }}>
-                  <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
+                <div key={p.id} className="admin-activity-row csp-inline-9d5ea470332e" >
+                  <div className="csp-inline-9830b8685812">
                     <strong>@{p.author.username} ({p.author.roleBadge})</strong>
                     <small>{p.caption ? p.caption.slice(0, 70) : `${p.images.length} photo(s)`}</small>
                   </div>
@@ -133,18 +142,18 @@ export function AdminCommunityOverviewPanel({
           )}
         </section>
 
-        <section className="admin-activity" style={{ marginTop: 0 }}>
+        <section className="admin-activity csp-inline-7498c9d56c4e" >
           <div className="admin-section-heading">
             <div><span className="admin-eyebrow">MODERATION LOG</span><h2>Recent Actions</h2></div>
             <button type="button" className="restaurant-action-secondary" onClick={() => onNavigateTab("governance")}>Audit logs</button>
           </div>
           {overview.recentModerationActions.length === 0 ? (
-            <p style={{ fontSize: 12, color: "var(--bw-muted)" }}>No moderation actions recorded yet.</p>
+            <p className="csp-inline-1cd0a9628f9a">No moderation actions recorded yet.</p>
           ) : (
             <div className="admin-activity-list">
               {overview.recentModerationActions.map((m) => (
-                <div key={m.id} className="admin-activity-row" style={{ gridTemplateColumns: "minmax(0, 1fr) auto" }}>
-                  <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
+                <div key={m.id} className="admin-activity-row csp-inline-9d5ea470332e" >
+                  <div className="csp-inline-9830b8685812">
                     <strong>{m.action} ({m.targetType})</strong>
                     <small>{m.reason}</small>
                   </div>

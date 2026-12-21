@@ -219,7 +219,7 @@ export function NotificationBell() {
     </button>
     {open && <section className="notification-popover" aria-label="Recent notifications">
       <header><div><strong>Notifications</strong><small>{unreadCount ? `${unreadCount} unread` : "You're all caught up"}</small></div>
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+        <div className="notification-popover-actions">
           {browserPermission === "default" && (
             <button type="button" onClick={() => void requestBrowserAlerts()}>Enable alerts</button>
           )}

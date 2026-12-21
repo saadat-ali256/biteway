@@ -371,7 +371,7 @@ export function OwnerLiveMapPanel({ enabled = true }: { enabled?: boolean }) {
           <p>Real-time motorbike tracking and active delivery routes for your kitchen orders.</p>
         </div>
         <button type="button" className="restaurant-action-secondary" onClick={() => void loadLiveMap()}>
-          <RefreshCw size={14} style={{ marginRight: 6, verticalAlign: "text-bottom" }} />
+          <RefreshCw size={14} className="csp-inline-40ec5c5dbf45" />
           Refresh map
         </button>
       </div>
@@ -449,7 +449,7 @@ export function OwnerLiveMapPanel({ enabled = true }: { enabled?: boolean }) {
                 >
                   <div>
                     <strong>
-                      <Bike size={14} style={{ marginRight: 5, verticalAlign: "text-bottom" }} />
+                      <Bike size={14} className="csp-inline-7a18d59b6f12" />
                       Order #{order.orderReference}
                     </strong>
                     <span>

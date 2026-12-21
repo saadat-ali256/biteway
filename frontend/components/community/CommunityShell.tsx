@@ -185,7 +185,7 @@ export function CommunityShell({
         </div>
       )}
       {config?.maintenanceMode && (
-        <div style={{ background: "#fff4e5", borderBottom: "1px solid #f5d09b", color: "#8a4b00", padding: "10px 20px", textAlign: "center", fontSize: 13, fontWeight: 650 }} role="alert">
+        <div className="csp-inline-91eec0b5489c" role="alert">
           {config.maintenanceMessage}
         </div>
       )}
@@ -233,9 +233,9 @@ export function CommunityShell({
         {/* Left Sidebar */}
         <aside className="community-sidebar-left" aria-label="Community navigation">
           <div className="community-card">
-            <div style={{ marginBottom: 12 }}>
-              <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "1.4px", color: "#087f78" }}>BITEWAY COMMUNITY</span>
-              <h2 style={{ margin: "4px 0 0", fontSize: 18, fontWeight: 800 }}>Food Table</h2>
+            <div className="csp-inline-6e82ebe0bbb8">
+              <span className="csp-inline-48b599fd7256">BITEWAY COMMUNITY</span>
+              <h2 className="csp-inline-fb307be6a227">Food Table</h2>
             </div>
 
             <nav className="community-nav-list">
@@ -268,8 +268,8 @@ export function CommunityShell({
 
             <button
               type="button"
-              className="community-btn-primary"
-              style={{ width: "100%", marginTop: 14 }}
+              className="community-btn-primary csp-inline-6a08ed76a0d2"
+
               onClick={() => {
                 if (!user) {
                   router.push(`/login?next=${encodeURIComponent("/community?compose=1")}`);
@@ -284,26 +284,26 @@ export function CommunityShell({
           </div>
 
           {user && myProfile ? (
-            <Link href="/community/profile" className="community-card" style={{ display: "flex", alignItems: "center", gap: 10, textDecoration: "none", color: "inherit" }}>
+            <Link href="/community/profile" className="community-card csp-inline-16e9c00d49ea" >
               {myProfile.avatarUrl ? (
                 <img src={apiAssetUrl(myProfile.avatarUrl)} alt={myProfile.displayName} className="community-avatar" />
               ) : (
                 <span className="community-avatar-fallback">{myProfile.displayName.slice(0, 1).toUpperCase()}</span>
               )}
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontWeight: 750, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              <div className="csp-inline-9bf27b2fcfde">
+                <div className="csp-inline-b17a5d73b953">
                   {myProfile.displayName}
                 </div>
-                <div style={{ fontSize: 12, color: "var(--bw-muted)" }}>@{myProfile.username}</div>
-                <span className={roleBadgeClass(myProfile.communityRole)} style={{ marginTop: 4 }}>
+                <div className="csp-inline-1cd0a9628f9a">@{myProfile.username}</div>
+                <span className={[(roleBadgeClass(myProfile.communityRole)), "csp-inline-726d78cefc80"].filter(Boolean).join(" ")} >
                   {myProfile.roleBadge}
                 </span>
               </div>
             </Link>
           ) : !authLoading && !user ? (
-            <div className="community-card" style={{ display: "grid", gap: 10 }}>
-              <strong style={{ fontSize: 14 }}>Join BiteWay Community</strong>
-              <p style={{ margin: 0, fontSize: 12, color: "var(--bw-muted)", lineHeight: 1.5 }}>
+            <div className="community-card csp-inline-bb1badad51b4" >
+              <strong className="csp-inline-7fced492d671">Join BiteWay Community</strong>
+              <p className="csp-inline-82785a7d8142">
                 Share food photos, follow favorite kitchens & riders, and discover local cravings.
               </p>
               <Link href={`/login?next=${encodeURIComponent(pathname || "/community")}`} className="community-btn-primary">
@@ -320,16 +320,16 @@ export function CommunityShell({
         {showRightSidebar && (
           <aside className="community-sidebar-right" aria-label="Trending and suggestions">
             <section className="community-card">
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
-                <strong style={{ fontSize: 14, display: "inline-flex", alignItems: "center", gap: 6 }}>
+              <div className="csp-inline-2373f07fe007">
+                <strong className="csp-inline-8e4466963cf3">
                   <Flame size={16} color="#13b8ac" /> Trending Hashtags
                 </strong>
-                <Link href="/community/hashtags" style={{ fontSize: 12, fontWeight: 700, color: "#087f78", textDecoration: "none" }}>
+                <Link href="/community/hashtags" className="csp-inline-6cb911afed1b">
                   See all
                 </Link>
               </div>
               {trendingHashtags.length === 0 ? (
-                <p style={{ margin: 0, fontSize: 12, color: "var(--bw-muted)" }}>No trending hashtags yet.</p>
+                <p className="csp-inline-b7185fde9d4d">No trending hashtags yet.</p>
               ) : (
                 <div className="community-hashtags">
                   {trendingHashtags.map((tag) => (
@@ -346,39 +346,39 @@ export function CommunityShell({
             </section>
 
             <section className="community-card">
-              <strong style={{ fontSize: 14, display: "inline-flex", alignItems: "center", gap: 6, marginBottom: 12 }}>
+              <strong className="csp-inline-dac6bef3d9ad">
                 <UserPlus size={16} color="#13b8ac" /> Suggested Creators
               </strong>
               {suggestedProfiles.length === 0 ? (
-                <p style={{ margin: 0, fontSize: 12, color: "var(--bw-muted)" }}>No suggestions available right now.</p>
+                <p className="csp-inline-b7185fde9d4d">No suggestions available right now.</p>
               ) : (
-                <div style={{ display: "grid", gap: 11 }}>
+                <div className="csp-inline-1ad9a16272bd">
                   {suggestedProfiles.map((profile) => (
-                    <div key={profile.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                    <div key={profile.id} className="csp-inline-96621b726895">
                       <Link
                         href={`/community/profile/${encodeURIComponent(profile.username)}`}
-                        style={{ display: "flex", alignItems: "center", gap: 9, minWidth: 0, textDecoration: "none", color: "inherit" }}
+                        className="csp-inline-b62418e7a9f2"
                       >
                         {profile.avatarUrl ? (
-                          <img src={apiAssetUrl(profile.avatarUrl)} alt={profile.displayName} className="community-avatar" style={{ width: 36, height: 36 }} />
+                          <img src={apiAssetUrl(profile.avatarUrl)} alt={profile.displayName} className="community-avatar csp-inline-b4aa71dbc46f"  />
                         ) : (
-                          <span className="community-avatar-fallback" style={{ width: 36, height: 36, fontSize: 13 }}>
+                          <span className="community-avatar-fallback csp-inline-9f6d71ab1d48" >
                             {profile.displayName.slice(0, 1).toUpperCase()}
                           </span>
                         )}
-                        <div style={{ minWidth: 0 }}>
-                          <div style={{ fontSize: 13, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                        <div className="csp-inline-9bf27b2fcfde">
+                          <div className="csp-inline-82984ae88df5">
                             {profile.displayName}
                           </div>
-                          <div style={{ fontSize: 11, color: "var(--bw-muted)" }}>
+                          <div className="csp-inline-cd7646a033af">
                             @{profile.username} · {profile.roleBadge}
                           </div>
                         </div>
                       </Link>
                       <button
                         type="button"
-                        className={profile.isFollowing ? "community-btn-secondary" : "community-btn-primary"}
-                        style={{ minHeight: 30, padding: "0 11px", fontSize: 11 }}
+                        className={[(profile.isFollowing ? "community-btn-secondary" : "community-btn-primary"), "csp-inline-b8993619e532"].filter(Boolean).join(" ")}
+
                         disabled={followBusyId === profile.userId}
                         onClick={() => void toggleSuggestedFollow(profile)}
                       >
@@ -392,32 +392,32 @@ export function CommunityShell({
 
             {featuredPosts.length > 0 && (
               <section className="community-card">
-                <strong style={{ fontSize: 14, display: "inline-flex", alignItems: "center", gap: 6, marginBottom: 12 }}>
+                <strong className="csp-inline-dac6bef3d9ad">
                   <Store size={16} color="#b45309" /> Featured Kitchen Posts
                 </strong>
-                <div style={{ display: "grid", gap: 10 }}>
+                <div className="csp-inline-bb1badad51b4">
                   {featuredPosts.map((post) => (
                     <Link
                       key={post.id}
                       href={`/community/posts/${encodeURIComponent(post.id)}`}
-                      style={{ display: "flex", alignItems: "center", gap: 10, textDecoration: "none", color: "inherit", padding: 6, borderRadius: 12, border: "1px solid var(--bw-border)" }}
+                      className="csp-inline-948e0ed17a8b"
                     >
                       {post.images[0] ? (
                         <img
                           src={apiAssetUrl(post.images[0].thumbnailUrl || post.images[0].url)}
                           alt=""
-                          style={{ width: 48, height: 48, borderRadius: 10, objectFit: "cover", flex: "none" }}
+                          className="csp-inline-3ae8b87e43b9"
                         />
                       ) : (
-                        <span style={{ width: 48, height: 48, borderRadius: 10, background: "#e6f7f5", display: "grid", placeItems: "center", flex: "none" }}>
+                        <span className="csp-inline-58405fb3405a">
                           <Store size={18} color="#087f78" />
                         </span>
                       )}
-                      <div style={{ minWidth: 0 }}>
-                        <div style={{ fontSize: 12, fontWeight: 750, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      <div className="csp-inline-9bf27b2fcfde">
+                        <div className="csp-inline-24a6ed18b8dc">
                           {post.author.displayName}
                         </div>
-                        <div style={{ fontSize: 11, color: "var(--bw-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                        <div className="csp-inline-77dde2f4de24">
                           {post.caption || "View food post"}
                         </div>
                       </div>

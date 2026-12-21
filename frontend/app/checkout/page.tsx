@@ -131,9 +131,9 @@ function ResumedCheckout({ order }: { order: CustomerOrder }) {
                     <div key={`${item.itemName}-${index}`}>
                       <span>
                         {item.quantity} × {item.itemName}
-                        {productDiscountCents > 0 && <small style={{ display: "block", color: "#0f766e", fontWeight: 800 }}>−{price(productDiscountCents)} saved · {formatConfiguredDiscountPercent(item.discountPercent)}</small>}
+                        {productDiscountCents > 0 && <small className="checkout-item-savings">−{price(productDiscountCents)} saved · {formatConfiguredDiscountPercent(item.discountPercent)}</small>}
                         {offerItem && offerItem.discountCents > 0 && discountPercent && (
-                          <small style={{ display: "block" }}>−{price(offerItem.discountCents)} · {discountPercent}</small>
+                          <small className="checkout-item-discount">−{price(offerItem.discountCents)} · {discountPercent}</small>
                         )}
                       </span>
                       <strong>{productDiscountCents > 0 || (offerItem?.discountCents ?? 0) > 0
@@ -280,8 +280,16 @@ export default function CheckoutPage() {
   async function submitOrder() {
     if (!cart?.items.length || !cart.isValid) { setSubmitError("Your cart is empty or contains unavailable items."); return; }
     if (orderType === "DELIVERY" && !addressId) { setSubmitError("Select a saved delivery address or add one to your account."); return; }
+    if (orderType === "PICKUP" && paymentMethod !== "STRIPE") {
+      setSubmitError("Pickup orders require advance card payment.");
+      return;
+    }
     if (paymentMethod === "STRIPE" && platformConfig.stripeEnabled === false) {
-      setSubmitError("Online card payments are currently unavailable. Please choose Cash on delivery / at pickup.");
+      setSubmitError(
+        orderType === "PICKUP"
+          ? "Pickup orders require advance card payment, which is currently unavailable."
+          : "Online card payments are currently unavailable. Please choose Cash on delivery."
+      );
       return;
     }
     let scheduledForIso: string | undefined;
@@ -425,16 +433,16 @@ export default function CheckoutPage() {
               <fieldset className="checkout-choice-group">
                 <legend className="visually-hidden">Fulfilment</legend>
                 <label className={orderType === "DELIVERY" ? "selected" : ""}><input type="radio" name="type" checked={orderType === "DELIVERY"} onChange={() => { setOrderType("DELIVERY"); setSubmitError(""); }} /> <span><strong>Home delivery</strong><small>Delivered to your saved address</small></span></label>
-                <label className={orderType === "PICKUP" ? "selected" : ""}><input type="radio" name="type" checked={orderType === "PICKUP"} onChange={() => { setOrderType("PICKUP"); setAddressEditorOpen(false); setSubmitError(""); }} /> <span><strong>Pickup</strong><small>Collect from the restaurant · No delivery fee</small></span></label>
+                <label className={orderType === "PICKUP" ? "selected" : ""}><input type="radio" name="type" checked={orderType === "PICKUP"} onChange={() => { setOrderType("PICKUP"); setPaymentMethod("STRIPE"); setAddressEditorOpen(false); setSubmitError(""); }} /> <span><strong>Pickup</strong><small>Collect from the restaurant · No delivery fee · Advance payment only</small></span></label>
               </fieldset>
               {orderType === "PICKUP" && (
-                <p className="checkout-note" style={{ marginTop: 10 }}>
+                <p className="checkout-note checkout-pickup-note">
                   Collect directly from <strong>{cart.restaurant?.name || "the restaurant"}</strong>. Delivery fee is waived ($0.00).
                 </p>
               )}
-              <div style={{ marginTop: 14, paddingTop: 14, borderTop: "1px solid #e2ece9" }}>
-                <strong style={{ display: "block", marginBottom: 8, fontSize: 14 }}>When do you want your order?</strong>
-                <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: scheduleMode === "LATER" ? 10 : 0 }}>
+              <div className="checkout-schedule">
+                <strong className="checkout-schedule-title">When do you want your order?</strong>
+                <div className={`checkout-schedule-actions${scheduleMode === "LATER" ? " checkout-schedule-actions--later" : ""}`}>
                   <button
                     type="button"
                     className={scheduleMode === "ASAP" ? "commerce-action" : "commerce-action secondary"}
@@ -460,7 +468,7 @@ export default function CheckoutPage() {
                   </button>
                 </div>
                 {scheduleMode === "LATER" && (
-                  <label style={{ display: "grid", gap: 6, maxWidth: 300, fontSize: 13 }}>
+                  <label className="checkout-schedule-field">
                     <span>Preferred date &amp; time (30 mins – 7 days ahead)</span>
                     <input
                       type="datetime-local"
@@ -558,22 +566,25 @@ export default function CheckoutPage() {
               <h2>Payment method</h2>
               <fieldset className="checkout-choice-group">
                 <legend className="visually-hidden">Payment method</legend>
-                <label className={paymentMethod === "COD" ? "selected" : ""}><input type="radio" name="payment" checked={paymentMethod === "COD"} onChange={() => { setPaymentMethod("COD"); setSubmitError(""); }} /> <span><strong>{orderType === "PICKUP" ? "Pay at pickup (Cash)" : "Cash on delivery"}</strong><small>{orderType === "PICKUP" ? "Pay in cash when picking up your order" : "Pay when your order arrives"}</small></span></label>
-                <label className={paymentMethod === "STRIPE" ? "selected" : ""}><input type="radio" name="payment" checked={paymentMethod === "STRIPE"} disabled={platformConfig.stripeEnabled === false} onChange={() => { setPaymentMethod("STRIPE"); setSubmitError(""); }} /> <span><strong>Card payment</strong><small>{platformConfig.stripeEnabled === false ? "Currently unavailable — choose cash above" : "Secure checkout powered by Stripe"}</small></span></label>
+                <label className={`${paymentMethod === "COD" && orderType !== "PICKUP" ? "selected" : ""}${orderType === "PICKUP" ? " checkout-payment-disabled" : ""}`}><input type="radio" name="payment" checked={paymentMethod === "COD" && orderType !== "PICKUP"} disabled={orderType === "PICKUP"} onChange={() => { setPaymentMethod("COD"); setSubmitError(""); }} /> <span><strong>{orderType === "PICKUP" ? "Pay at pickup (Cash)" : "Cash on delivery"}</strong><small>{orderType === "PICKUP" ? "Not available — Pickup orders require advance card payment" : "Pay when your order arrives"}</small></span></label>
+                <label className={paymentMethod === "STRIPE" ? "selected" : ""}><input type="radio" name="payment" checked={paymentMethod === "STRIPE"} disabled={platformConfig.stripeEnabled === false} onChange={() => { setPaymentMethod("STRIPE"); setSubmitError(""); }} /> <span><strong>{orderType === "PICKUP" ? "Card payment (Advance payment)" : "Card payment"}</strong><small>{platformConfig.stripeEnabled === false ? (orderType === "PICKUP" ? "Currently unavailable — Pickup requires advance card payment" : "Currently unavailable — choose cash above") : (orderType === "PICKUP" ? "Required for pickup · Secure checkout powered by Stripe" : "Secure checkout powered by Stripe")}</small></span></label>
               </fieldset>
-              <p className="checkout-note">{paymentMethod === "COD"
-                ? (orderType === "PICKUP" ? "Pay in cash when you pick up your order at the restaurant." : "Pay in cash when your order arrives.")
-                : "Pay securely on BiteWay's card payment page powered by Stripe Elements. BiteWay never stores your card details."}</p>
+              <p className="checkout-note">{orderType === "PICKUP"
+                ? "Pickup orders require advance card payment on BiteWay's Stripe payment page. BiteWay never stores your card details."
+                : paymentMethod === "COD"
+                  ? "Pay in cash when your order arrives."
+                  : "Pay securely on BiteWay's card payment page powered by Stripe Elements. BiteWay never stores your card details."}</p>
             </section>
             {submitError && <p className="tracking-error" role="alert">{submitError}</p>}
+            {orderType === "PICKUP" && platformConfig.stripeEnabled === false && <p className="tracking-error" role="alert">Pickup orders require advance card payment, which is currently unavailable.</p>}
             {!platformConfig.orderingEnabled && <p className="tracking-error" role="alert">{platformConfig.maintenanceMessage || "Ordering is temporarily paused."}</p>}
             {orderType === "DELIVERY" && !addressId && <p className="tracking-error" role="alert">Please select or add a delivery address above to place your order.</p>}
-            <button type="button" className={`auth-submit checkout-submit ${orderType === "DELIVERY" && addressEditorOpen ? "checkout-submit--address-editing" : ""}`} disabled={(orderType === "DELIVERY" && addressEditorOpen) || busy || !platformConfig.orderingEnabled || !cart.isValid || (orderType === "DELIVERY" && !addressId)} onClick={() => void submitOrder()}>{busy && <BiteWayLoading variant="button" message="Placing order" />}{busy ? "Preparing checkout…" : paymentMethod === "STRIPE" ? `Pay ${price(orderTotalCents)} securely` : orderType === "PICKUP" ? "Place pickup order" : "Place COD order"}</button>
+            <button type="button" className={`auth-submit checkout-submit ${orderType === "DELIVERY" && addressEditorOpen ? "checkout-submit--address-editing" : ""}`} disabled={(orderType === "DELIVERY" && addressEditorOpen) || busy || !platformConfig.orderingEnabled || !cart.isValid || (orderType === "DELIVERY" && !addressId) || (orderType === "PICKUP" && (paymentMethod !== "STRIPE" || platformConfig.stripeEnabled === false)) || (paymentMethod === "STRIPE" && platformConfig.stripeEnabled === false)} onClick={() => void submitOrder()}>{busy && <BiteWayLoading variant="button" message="Placing order" />}{busy ? "Preparing checkout…" : paymentMethod === "STRIPE" ? `Pay ${price(orderTotalCents)} securely` : "Place COD order"}</button>
           </div>
           <aside className="checkout-order-summary">
             <span className="tracking-eyebrow">YOUR ORDER</span>
             <h2>{cart.restaurant?.name || "Restaurant"}</h2>
-            <div className="checkout-items" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", width: "100%" }}>{cart.items.map((item) => {
+            <div className="checkout-items">{cart.items.map((item) => {
               const itemDiscount = appliedCoupon ? 0 : item.discountCents ?? 0;
               const productDiscount = item.itemDiscountCents ?? 0;
               const originalLineTotal = (item.originalUnitPrice ?? item.unitPrice ?? 0) * item.quantity;
@@ -585,22 +596,22 @@ export default function CheckoutPage() {
               return <div key={item.menuItemId}>
                 <span>
                   {item.quantity} × {item.name}
-                  {productDiscount > 0 && <small style={{ display: "block", color: "#0f766e", fontWeight: 800 }}>−{price(productDiscount)} saved · {configuredDiscount}</small>}
-                  {itemDiscount > 0 && discountPercent && <small style={{ display: "block" }}>−{price(itemDiscount)} · {discountPercent}</small>}
+                  {productDiscount > 0 && <small className="checkout-item-savings">−{price(productDiscount)} saved · {configuredDiscount}</small>}
+                  {itemDiscount > 0 && discountPercent && <small className="checkout-item-discount">−{price(itemDiscount)} · {discountPercent}</small>}
                 </span>
                 <strong>{displayedLineTotal === null ? "Unavailable" : productDiscount > 0 || itemDiscount > 0
                   ? <><s>{price(originalLineTotal)}</s> {price(displayedLineTotal)}</>
                   : price(displayedLineTotal)}</strong>
               </div>;
             })}</div>
-            <div style={{ margin: "0.75rem 0", display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
+            <div className="checkout-coupon-actions">
               <input
                 type="text"
                 placeholder="Coupon code"
                 value={couponInput}
                 onChange={(e) => setCouponInput(e.target.value)}
                 aria-label="Coupon code"
-                style={{ flex: "1 1 160px", minWidth: 0, padding: "0.5rem 0.75rem", borderRadius: "8px", border: "1px solid #d5d2ca" }}
+                className="checkout-coupon-input"
               />
               <button
                 type="button"
@@ -634,7 +645,7 @@ export default function CheckoutPage() {
               )}
             </div>
             {couponMessage && <p className="checkout-note" role="status">{couponMessage}</p>}
-            <div className="checkout-totals" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 2, width: "100%" }}>
+            <div className="checkout-totals">
               <div><span>Subtotal after item discounts</span><strong>{price(cart.subtotal)}</strong></div>
               {productSavingsCents > 0 && <div><span>Product savings</span><strong>−{price(productSavingsCents)}</strong></div>}
               <div><span>Delivery fee</span><strong>{price(orderType === "DELIVERY" ? platformConfig.deliveryFeeCents : 0)}</strong></div>
@@ -644,9 +655,11 @@ export default function CheckoutPage() {
               {totalSavingsCents > 0 && <div><span>Total saved</span><strong>−{price(totalSavingsCents)}</strong></div>}
               <div className="checkout-grand-total"><span>Total</span><strong>{price(orderTotalCents)}</strong></div>
             </div>
-            <p className="checkout-note">{paymentMethod === "COD"
-              ? `Pay ${price(orderTotalCents)} in cash ${orderType === "DELIVERY" ? "to your assigned rider when your order arrives" : "at restaurant pickup"}.`
-              : `You will pay ${price(orderTotalCents)} through Stripe's hosted checkout.`}</p>
+            <p className="checkout-note">{orderType === "PICKUP"
+              ? `You will pay ${price(orderTotalCents)} in advance through Stripe before collecting your pickup order.`
+              : paymentMethod === "COD"
+                ? `Pay ${price(orderTotalCents)} in cash to your assigned rider when your order arrives.`
+                : `You will pay ${price(orderTotalCents)} through Stripe's hosted checkout.`}</p>
             <Link className="checkout-back-link" href="/cart">← Back to cart</Link>
           </aside>
         </div>

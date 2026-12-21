@@ -144,10 +144,9 @@ export function GlobalSearchBar({
         onSubmit={handleSubmit}
       >
         <svg
-          className={svgClassName}
+          className={`bw-global-search-icon${svgClassName ? ` ${svgClassName}` : ""}`}
           width={20}
           height={20}
-          style={svgClassName ? { flex: "none" } : { width: 20, height: 20, flex: "none" }}
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
@@ -198,7 +197,7 @@ export function GlobalSearchBar({
       {open && (
         <div className="bw-global-search-popover" id={listId} role="listbox" aria-label="Search suggestions">
           {loadingSuggestions && (
-            <p style={{ margin: "4px 0 8px", fontSize: 12, opacity: 0.7 }}>Finding live matches…</p>
+            <p className="csp-inline-da46e42a6833">Finding live matches…</p>
           )}
 
           {suggestionsData?.didYouMean && suggestionsData.didYouMean.toLowerCase() !== query.trim().toLowerCase() && (
@@ -237,7 +236,7 @@ export function GlobalSearchBar({
                   >
                     <span>
                       <strong>{item.label}</strong>
-                      {item.subtitle ? <small style={{ marginLeft: 8, opacity: 0.7 }}>{item.subtitle}</small> : null}
+                      {item.subtitle ? <small className="csp-inline-4fc1b7b92024">{item.subtitle}</small> : null}
                     </span>
                     <span className="bw-search-suggestion-badge">{item.type}</span>
                   </button>
@@ -310,7 +309,7 @@ export function GlobalSearchBar({
             query.trim().length === 0 &&
             combinedRecent.length === 0 &&
             !(suggestionsData && suggestionsData.trending.length > 0) && (
-              <p style={{ margin: 0, fontSize: 12, opacity: 0.7 }}>
+              <p className="csp-inline-c01d77c93f9a">
                 Type a dish, restaurant, or #hashtag to see suggestions.
               </p>
             )}

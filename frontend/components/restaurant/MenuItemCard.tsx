@@ -93,16 +93,16 @@ export function MenuItemCard({ menu, item }: { menu: RestaurantMenu; item: Resta
               : item.isEstimated ? `Estimated Price: ${price(item.price, menu.restaurant.catalogPreview)}` : price(item.price, menu.restaurant.catalogPreview)}
         </strong>
         {priceBreakdown.itemDiscountCents > 0 && (
-          <small style={{ display: "block", color: "#0f766e", fontWeight: 700 }}>
+          <small className="csp-inline-b5a64b611c01">
             {formatConfiguredDiscountPercent(item.discountPercent)} · Save {price(priceBreakdown.itemDiscountCents, menu.restaurant.catalogPreview)} per item
           </small>
         )}
         {priceBreakdown.dealDiscountCents > 0 && (
-          <small style={{ display: "block", color: "#0f766e", fontWeight: 700 }}>
+          <small className="csp-inline-b5a64b611c01">
             Additional offer · Save {price(priceBreakdown.dealDiscountCents, menu.restaurant.catalogPreview)} per item
           </small>
         )}
-        <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+        <div className="csp-inline-1a730369c4ea">
           {user && canOrder && (
             adding ? (
               <button type="button" className="menu-product-add" disabled>
@@ -122,7 +122,7 @@ export function MenuItemCard({ menu, item }: { menu: RestaurantMenu; item: Resta
           </button>
         </div>
       </div>
-      {cartError && <small style={{ display: "block", marginTop: 6, color: "#b91c1c" }}>{cartError}</small>}
+      {cartError && <small className="csp-inline-12044182fb4f">{cartError}</small>}
     </div>
     {viewingItem && <RestaurantMenuItemDialog menu={menu} item={item} onClose={() => setViewingItem(false)} />}
     <CartSwitchConfirmDialog request={cartSwitch.request} onConfirm={cartSwitch.confirm} onCancel={cartSwitch.cancel} />

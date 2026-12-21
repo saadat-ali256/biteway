@@ -180,7 +180,7 @@ export function AdminCommunityUsersPanel() {
         </div>
       </div>
 
-      {error && <div className="admin-error" style={{ margin: 16 }} role="alert"><span>{error}</span></div>}
+      {error && <div className="admin-error csp-inline-faced44abefe"  role="alert"><span>{error}</span></div>}
       {notice && <div className="restaurant-success"><span>✓</span> {notice} <button type="button" onClick={() => setNotice("")}>×</button></div>}
 
       <div className="restaurant-table-wrap">
@@ -196,16 +196,16 @@ export function AdminCommunityUsersPanel() {
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={5} style={{ textAlign: "center" }}>Loading community profiles…</td></tr>
+              <tr><td colSpan={5} className="csp-inline-cbf894ea3d98">Loading community profiles…</td></tr>
             ) : profiles.length === 0 ? (
-              <tr><td colSpan={5} style={{ textAlign: "center" }}>No matching community profiles found.</td></tr>
+              <tr><td colSpan={5} className="csp-inline-cbf894ea3d98">No matching community profiles found.</td></tr>
             ) : (
               profiles.map((p) => (
                 <tr key={p.id}>
                   <td data-label="Profile">
                     <div className="restaurant-name-cell">
                       {p.avatarUrl ? (
-                        <img src={apiAssetUrl(p.avatarUrl)} alt="" style={{ width: 34, height: 34, borderRadius: "50%", objectFit: "cover" }} />
+                        <img src={apiAssetUrl(p.avatarUrl)} alt="" className="csp-inline-6b9386ba701e" />
                       ) : (
                         <span className="restaurant-table-icon">{p.displayName.slice(0, 1).toUpperCase()}</span>
                       )}
@@ -257,7 +257,7 @@ export function AdminCommunityUsersPanel() {
                 <div className="restaurant-detail-field"><span>Followers / Following</span><strong>{detail.activitySummary.followersCount} / {detail.activitySummary.followingCount}</strong></div>
                 <div className="restaurant-detail-field"><span>Reports Received</span><strong>{detail.activitySummary.reportsReceivedCount}</strong></div>
               </div>
-              <p style={{ marginTop: 12, fontSize: 12 }}><strong>Bio:</strong> {detail.profile.bio || "—"}</p>
+              <p className="csp-inline-4059bccf40ee"><strong>Bio:</strong> {detail.profile.bio || "—"}</p>
               <div className="restaurant-review-history">
                 <h3>Recent Posts ({detail.posts.length})</h3>
                 {detail.posts.slice(0, 5).map((post: any) => (
@@ -285,21 +285,21 @@ export function AdminCommunityUsersPanel() {
       {editTarget && (
         <div className="restaurant-modal-backdrop" onClick={() => setEditTarget(null)}>
           <div className="restaurant-modal restaurant-action-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="restaurant-modal-header" style={{ padding: "0 0 14px" }}>
+            <div className="restaurant-modal-header csp-inline-da5a7ac5799e" >
               <div><span className="admin-eyebrow">EDIT PROFILE</span><h2>@{editTarget.username}</h2></div>
               <button type="button" onClick={() => setEditTarget(null)}>×</button>
             </div>
-            <div style={{ display: "flex", gap: 8, margin: "12px 0" }}>
-              <label className="restaurant-action-secondary" style={{ padding: "8px 10px", borderRadius: 7, cursor: "pointer", fontSize: 11 }}>
+            <div className="csp-inline-3ff7a5068310">
+              <label className="restaurant-action-secondary csp-inline-02e071f3c116" >
                 Upload Avatar
-                <input type="file" accept="image/jpeg,image/png,image/webp" style={{ display: "none" }} onChange={(e) => void handleAdminMediaUpload(editTarget.id, "avatar", e)} />
+                <input type="file" accept="image/jpeg,image/png,image/webp" className="csp-inline-78092e90d7aa" onChange={(e) => void handleAdminMediaUpload(editTarget.id, "avatar", e)} />
               </label>
-              <label className="restaurant-action-secondary" style={{ padding: "8px 10px", borderRadius: 7, cursor: "pointer", fontSize: 11 }}>
+              <label className="restaurant-action-secondary csp-inline-02e071f3c116" >
                 Upload Cover
-                <input type="file" accept="image/jpeg,image/png,image/webp" style={{ display: "none" }} onChange={(e) => void handleAdminMediaUpload(editTarget.id, "cover", e)} />
+                <input type="file" accept="image/jpeg,image/png,image/webp" className="csp-inline-78092e90d7aa" onChange={(e) => void handleAdminMediaUpload(editTarget.id, "cover", e)} />
               </label>
             </div>
-            <form onSubmit={(e) => void saveEdit(e)} style={{ display: "grid", gap: 10 }}>
+            <form onSubmit={(e) => void saveEdit(e)} className="csp-inline-bb1badad51b4">
               <label className="restaurant-reason-field"><span>Display name</span>
                 <input className="bw-input" value={editForm.displayName} onChange={(e) => setEditForm({ ...editForm, displayName: e.target.value })} required />
               </label>
@@ -309,7 +309,7 @@ export function AdminCommunityUsersPanel() {
               <label className="restaurant-reason-field"><span>Bio</span>
                 <textarea value={editForm.bio} onChange={(e) => setEditForm({ ...editForm, bio: e.target.value })} />
               </label>
-              <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12 }}>
+              <label className="csp-inline-562c4a986d49">
                 <input type="checkbox" checked={editForm.isSuggested} onChange={(e) => setEditForm({ ...editForm, isSuggested: e.target.checked })} />
                 Feature as Suggested Profile
               </label>
@@ -329,11 +329,11 @@ export function AdminCommunityUsersPanel() {
       {modTarget && (
         <div className="restaurant-modal-backdrop" onClick={() => setModTarget(null)}>
           <div className="restaurant-modal restaurant-action-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="restaurant-modal-header" style={{ padding: "0 0 14px" }}>
+            <div className="restaurant-modal-header csp-inline-da5a7ac5799e" >
               <div><span className="admin-eyebrow">MODERATION</span><h2>@{modTarget.username}</h2></div>
               <button type="button" onClick={() => setModTarget(null)}>×</button>
             </div>
-            <form onSubmit={(e) => void submitModeration(e)} style={{ display: "grid", gap: 12, marginTop: 12 }}>
+            <form onSubmit={(e) => void submitModeration(e)} className="csp-inline-48c2a145073a">
               <label className="restaurant-reason-field"><span>Action</span>
                 <select className="bw-input" value={modAction} onChange={(e) => setModAction(e.target.value)}>
                   <option value="WARN">Send Warning</option>
@@ -362,7 +362,7 @@ export function AdminCommunityUsersPanel() {
       {permDeleteTarget && (
         <div className="restaurant-modal-backdrop" onClick={() => setPermDeleteTarget(null)}>
           <div className="restaurant-modal restaurant-action-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="restaurant-modal-header" style={{ padding: "0 0 14px" }}>
+            <div className="restaurant-modal-header csp-inline-da5a7ac5799e" >
               <div><span className="admin-eyebrow">PERMANENT COMMUNITY DELETION</span><h2>@{permDeleteTarget.username}</h2></div>
               <button type="button" onClick={() => setPermDeleteTarget(null)}>×</button>
             </div>
@@ -370,7 +370,7 @@ export function AdminCommunityUsersPanel() {
               This permanently removes only the user&apos;s <strong>community profile, posts, comments, likes, follows, and media</strong>.
               Their main BiteWay account, customer orders, restaurant records, rider deliveries, and financial records will <strong>NOT</strong> be deleted.
             </p>
-            <form onSubmit={(e) => void submitPermanentDelete(e)} style={{ display: "grid", gap: 10 }}>
+            <form onSubmit={(e) => void submitPermanentDelete(e)} className="csp-inline-bb1badad51b4">
               <label className="restaurant-reason-field"><span>Type DELETE to confirm</span>
                 <input className="bw-input" value={confirmText} onChange={(e) => setConfirmText(e.target.value)} placeholder="DELETE" required />
               </label>
