@@ -325,10 +325,10 @@ function CheckoutPaymentContent() {
                     return <div key={`${item.itemName}-${idx}`}>
                       <span>
                         {item.quantity} × {item.itemName}
-                        {productDiscountCents > 0 && <small className="checkout-item-savings">−{price(productDiscountCents)} saved · {formatConfiguredDiscountPercent(item.discountPercent)}</small>}
+                        {productDiscountCents > 0 && <small className="checkout-item-savings">{price(productDiscountCents)} saved · {formatConfiguredDiscountPercent(item.discountPercent)}</small>}
                         {offerItem && offerItem.discountCents > 0 && discountPercent && (
                           <small className="checkout-item-discount">
-                            −{price(offerItem.discountCents)} · {discountPercent}
+                            {price(offerItem.discountCents)} saved · {discountPercent}
                           </small>
                         )}
                       </span>
@@ -349,7 +349,7 @@ function CheckoutPaymentContent() {
                 {productSavingsCents > 0 && (
                   <div className="checkout-total">
                     <span>Product savings</span>
-                    <strong>−{price(productSavingsCents)}</strong>
+                    <strong>{price(productSavingsCents)}</strong>
                   </div>
                 )}
                 <div className="checkout-total">
@@ -371,7 +371,7 @@ function CheckoutPaymentContent() {
                 {(order.discountCents ?? 0) > 0 && (
                   <div className="checkout-total">
                     <span>Discount</span>
-                    <strong>−{price(order.discountCents ?? 0)} · {formatPercentOff(
+                    <strong>{price(order.discountCents ?? 0)} saved · {formatPercentOff(
                       order.discountCents ?? 0,
                       order.offerSnapshots?.reduce((total, offer) => total + offer.items.reduce((sum, item) => sum + item.originalLineTotalCents, 0), 0) ||
                         order.offerSnapshots?.[0]?.originalSubtotalCents ||
@@ -382,7 +382,7 @@ function CheckoutPaymentContent() {
                 {totalSavingsCents > 0 && (
                   <div className="checkout-total">
                     <span>Total saved</span>
-                    <strong>−{price(totalSavingsCents)}</strong>
+                    <strong>{price(totalSavingsCents)}</strong>
                   </div>
                 )}
                 <div className="checkout-total">

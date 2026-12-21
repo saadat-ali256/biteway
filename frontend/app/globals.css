@@ -533,7 +533,7 @@
 .menu-product-title:hover{color:var(--customer-red-dark)}
 .menu-product-restaurant{overflow:hidden;color:var(--customer-muted);font-size:10px;text-overflow:ellipsis;white-space:nowrap}
 .menu-product-body>p{display:-webkit-box;overflow:hidden;min-height:30px;margin:1px 0 4px;color:#746b68;font-size:10px;line-height:1.5;-webkit-box-orient:vertical;-webkit-line-clamp:2}
-.menu-product-footer{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto;padding-top:3px}
+.menu-product-footer{display:flex;align-items:stretch;justify-content:flex-start;flex-direction:column;gap:8px;margin-top:auto;padding-top:3px}
 .menu-product-footer>strong{color:var(--customer-red-dark);font:800 13px Manrope,sans-serif;white-space:nowrap}
 .menu-product-footer>strong.menu-product-deal-price{display:grid;gap:2px;color:#087f78}
 .menu-product-deal-price del{color:#827975;font-size:10px;font-weight:600}
@@ -582,10 +582,10 @@
   .menu-catalog-search{max-width:none}
   .menu-catalog-sort{grid-template-columns:auto minmax(0,1fr);align-items:center}
   .menu-catalog-sort select{min-width:0}
-  .menu-product-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .menu-product-grid{grid-template-columns:minmax(0,1fr);gap:10px}
   .menu-product-body{padding:10px}
   .menu-product-title{font-size:12px}
-  .menu-product-footer{align-items:flex-start;flex-direction:column}
+  .menu-product-footer{align-items:stretch;flex-direction:column}
   .menu-product-add{width:100%}
   .menu-product-body>p{font-size:9px}
   .tracking-content{width:calc(100% - 20px);padding:22px 15px;border-radius:14px}
@@ -594,8 +594,8 @@
 }
 @media(max-width:380px){
   .menu-product-grid{grid-template-columns:minmax(0,1fr)}
-  .menu-product-footer{align-items:center;flex-direction:row}
-  .menu-product-add{width:auto}
+  .menu-product-footer{align-items:stretch;flex-direction:column}
+  .menu-product-add{width:100%}
 }
 @media(prefers-reduced-motion:reduce){
   .menu-product-card,.menu-product-image img,.commerce-action{transition:none}

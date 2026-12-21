@@ -251,10 +251,10 @@ export default function CartPage() {
                                 : price(item.unitPrice)}
                             </strong>
                             {(item.itemDiscountCents ?? 0) > 0 && (
-                              <small>{`−${price(item.itemDiscountCents ?? 0)} saved · ${formatConfiguredDiscountPercent(item.discountPercent)}`}</small>
+                              <small>{`${price(item.itemDiscountCents ?? 0)} saved · ${formatConfiguredDiscountPercent(item.discountPercent)}`}</small>
                             )}
                             {(item.discountCents ?? 0) > 0 && (
-                              <small>{`−${price(item.discountCents ?? 0)} offer · ${formatPercentOff(item.discountCents ?? 0, (item.unitPrice ?? 0) * item.quantity)}`}</small>
+                              <small>{`${price(item.discountCents ?? 0)} saved · ${formatPercentOff(item.discountCents ?? 0, (item.unitPrice ?? 0) * item.quantity)}`}</small>
                             )}
                           </div>}
                         {!item.isAvailable && <small className={styles.error}>Unavailable — remove this item to continue.</small>}
@@ -299,7 +299,7 @@ export default function CartPage() {
                   <div className={styles.summaryLine}><span>Subtotal after item discounts</span><strong>{price(cart.subtotal)}</strong></div>
                   {itemSavingsCents > 0 && <div className={styles.summaryLine}>
                     <span>Product savings</span>
-                    <strong>−{price(itemSavingsCents)}</strong>
+                    <strong>{price(itemSavingsCents)}</strong>
                   </div>}
                   <div className={styles.summaryLine}>
                     <span>Delivery fee</span>
@@ -313,11 +313,11 @@ export default function CartPage() {
                   </div>}
                   {(cart.discountCents ?? 0) > 0 && <div className={styles.summaryLine}>
                     <span>{cart.appliedOffer?.title || "Offer"} savings</span>
-                    <strong>−{price(cart.discountCents ?? 0)} · {formatPercentOff(cart.discountCents ?? 0, cart.appliedOffer?.originalSubtotalCents ?? cart.subtotal)}</strong>
+                    <strong>{price(cart.discountCents ?? 0)} · {formatPercentOff(cart.discountCents ?? 0, cart.appliedOffer?.originalSubtotalCents ?? cart.subtotal)}</strong>
                   </div>}
                   {totalSavingsCents > 0 && <div className={styles.summaryLine}>
                     <span>Total saved</span>
-                    <strong>−{price(totalSavingsCents)}</strong>
+                    <strong>{price(totalSavingsCents)}</strong>
                   </div>}
                   <div className={styles.summaryTotal}><span>Total</span><strong>{orderTotalCents === null ? "—" : price(orderTotalCents)}</strong></div>
                   {!cart.isValid && <p className={styles.error}>

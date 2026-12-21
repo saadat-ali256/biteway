@@ -714,11 +714,22 @@
 
 .productRail :global(.menu-product-footer) {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  align-items: stretch;
+  justify-content: flex-start;
+  flex-direction: column;
   gap: 9px;
   margin-top: auto;
   padding-top: 13px;
+}
+
+.productRail :global(.csp-inline-1a730369c4ea) {
+  width: 100%;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.productRail :global(.csp-inline-1a730369c4ea .menu-product-add) {
+  width: 100%;
 }
 
 .productRail :global(.menu-product-footer strong) {
