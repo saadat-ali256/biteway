@@ -95,6 +95,7 @@ async function request<T>(path: string, method: "GET" | "POST", body?: unknown, 
   let response: Response;
 
   try {
+    const timeoutSignal = AbortSignal.timeout(20_000);
     response = await fetch(resolveApiUrl(path), {
       method,
       credentials: "include",
@@ -104,11 +105,14 @@ async function request<T>(path: string, method: "GET" | "POST", body?: unknown, 
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       cache: "no-store",
-      signal
+      signal: signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal
     });
   } catch (error) {
     if (error instanceof Error && error.name === "AbortError") {
       throw error;
+    }
+    if (error instanceof Error && error.name === "TimeoutError") {
+      throw new ApiError("The request timed out. Please try again.");
     }
 
     throw new ApiError("Unable to connect to the service. Please try again later.");
@@ -176,10 +180,14 @@ async function write<T>(path: string, method: "POST" | "PATCH" | "DELETE", body?
         "X-CSRF-Token": csrfToken
       },
       ...(method === "DELETE" ? {} : { body: JSON.stringify(body ?? {}) }),
-      cache: "no-store"
+      cache: "no-store",
+      signal: AbortSignal.timeout(20_000)
     });
   } catch (error) {
     if (error instanceof Error && error.name === "AbortError") throw error;
+    if (error instanceof Error && error.name === "TimeoutError") {
+      throw new ApiError("The request timed out. Please try again.");
+    }
     throw new ApiError("Unable to connect to the service. Please try again later.");
   }
 

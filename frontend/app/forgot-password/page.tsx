@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FormEvent, useState } from "react";
+import { FormEvent, useRef, useState } from "react";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { BiteWayLoading } from "@/components/loading/BiteWayLoading";
 import { requestPasswordReset } from "@/services/authService";
@@ -12,9 +12,12 @@ export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const submittingRef = useRef(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setError("");
     setBusy(true);
     try {
@@ -24,6 +27,7 @@ export default function ForgotPasswordPage() {
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Unable to request a reset code.");
     } finally {
+      submittingRef.current = false;
       setBusy(false);
     }
   }

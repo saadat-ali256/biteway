@@ -71,6 +71,9 @@ export async function sendOtpEmail(options: OtpEmailOptions): Promise<void> {
     host: config.host,
     port: config.port,
     secure: config.secure,
+    connectionTimeout: 15_000,
+    greetingTimeout: 15_000,
+    socketTimeout: 15_000,
     ...(config.requireTls ? { requireTLS: true, tls: { rejectUnauthorized: true } } : {}),
     ...(config.auth ? { auth: config.auth } : {})
   });
