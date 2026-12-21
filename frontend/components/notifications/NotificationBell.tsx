@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Bell } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { acquireSharedSocket, releaseSharedSocket } from "@/services/socketClient";
@@ -35,6 +36,7 @@ export function NotificationBell() {
   const router = useRouter();
   const { user } = useAuth();
   const panelRef = useRef<HTMLDivElement>(null);
+  const popoverRef = useRef<HTMLElement>(null);
   const recentNotificationIds = useRef(new Set<string>());
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -155,7 +157,11 @@ export function NotificationBell() {
   useEffect(() => {
     if (!open) return;
     const closeOutside = (event: MouseEvent) => {
-      if (event.target instanceof Node && !panelRef.current?.contains(event.target)) setOpen(false);
+      if (
+        event.target instanceof Node &&
+        !panelRef.current?.contains(event.target) &&
+        !popoverRef.current?.contains(event.target)
+      ) setOpen(false);
     };
     const closeEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") setOpen(false);
@@ -217,7 +223,7 @@ export function NotificationBell() {
       <Bell size={19} strokeWidth={2} aria-hidden="true" />
       {unreadCount > 0 && <span className="notification-unread-badge">{unreadCount > 99 ? "99+" : unreadCount}</span>}
     </button>
-    {open && <section className="notification-popover" aria-label="Recent notifications">
+    {open && typeof document !== "undefined" && createPortal(<section ref={popoverRef} className="notification-popover" aria-label="Recent notifications">
       <header><div><strong>Notifications</strong><small>{unreadCount ? `${unreadCount} unread` : "You're all caught up"}</small></div>
         <div className="notification-popover-actions">
           {browserPermission === "default" && (
@@ -240,6 +246,6 @@ export function NotificationBell() {
         <span className="notification-item-copy"><strong>{notification.title}</strong><span>{notification.message}</span><time>{dateLabel(notification.createdAt)}</time></span>
       </button>)}</div>}
       <Link href="/notifications" className="notification-view-all" onClick={() => setOpen(false)}>View notification center</Link>
-    </section>}
+    </section>, document.body)}
   </div>;
 }

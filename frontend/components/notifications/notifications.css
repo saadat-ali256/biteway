@@ -42,11 +42,11 @@
 }
 
 .notification-popover {
-  position: absolute;
+  position: fixed;
   z-index: 1150;
-  top: calc(100% + 12px);
-  right: 0;
-  width: min(390px, calc(100vw - 28px));
+  top: 84px;
+  right: 24px;
+  width: min(390px, calc(100vw - 32px));
   max-height: min(520px, calc(100dvh - 90px));
   display: flex;
   flex-direction: column;
