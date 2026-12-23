@@ -133,8 +133,10 @@ function MarketingPaymentContent() {
         <section className="tracking-shell csp-inline-50d3e03d8db8" >
           <div className="tracking-content checkout-content">
             <Link className="checkout-back-link csp-inline-53bddaf1e89e" href="/restaurant/dashboard" >← Back to restaurant dashboard</Link>
-            <h1 className="csp-inline-af12975d0662">Marketing slot unavailable</h1>
-            <p className="tracking-error" role="alert">{error || "We could not find this marketing slot."}</p>
+            <div className="checkout-panel csp-inline-fee2acb08693" style={{ marginTop: 14 }}>
+              <h1 className="csp-inline-af12975d0662" style={{ marginBottom: 8 }}>Marketing slot unavailable</h1>
+              <p className="tracking-error csp-inline-c2082e775903" role="alert">{error || "We could not find this marketing slot."}</p>
+            </div>
           </div>
         </section>
       </main>

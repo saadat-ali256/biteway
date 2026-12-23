@@ -150,7 +150,7 @@ export function AdminRidersPage() {
     <AdminSidebar user={user} open={sidebarOpen} onClose={() => setSidebarOpen(false)} onLogout={() => void signOut()} loggingOut={loggingOut} currentSection="riders" />
     <div className="admin-main">
       <AdminHeader user={user} section="Riders" menuOpen={sidebarOpen} onMenuClick={() => setSidebarOpen((open) => !open)} />
-      <main className="admin-content admin-rider-content">
+      <main className="admin-content admin-rider-content bw-dash-view">
         <section className="admin-page-heading"><div><span className="admin-eyebrow">VERIFICATION</span><h1>Rider management</h1><p>Review rider identity, vehicle details, and account status.</p></div><div className="admin-live-tag"><i /> Live database data</div></section>
         <AdminDeliveryMonitoring showLiveMap={user.role === "SUPER_ADMIN"} />
         <section className="rider-summary-grid">

@@ -1,17 +1,20 @@
+/* Super Admin Financial Sheet — BiteWay Light White & Teal Theme */
+
 .financial-sheet-panel {
   overflow: hidden;
-  border: 1px solid #e8ebf0;
-  border-radius: 14px;
-  background: #fff;
-  box-shadow: 0 8px 24px rgba(20, 33, 61, 0.05);
+  border: 1px solid #e2ebe8;
+  border-radius: 16px;
+  background: #ffffff;
+  box-shadow: 0 2px 10px rgb(15 23 42 / 4%);
 }
 
 .financial-sheet-tabs {
   display: flex;
   gap: 8px;
   overflow-x: auto;
-  padding: 14px 16px;
-  border-bottom: 1px solid #e8ebf0;
+  padding: 14px 18px;
+  border-bottom: 1px solid #e2ebe8;
+  background: #f8fbfa;
 }
 
 .financial-sheet-tabs button {
@@ -19,30 +22,44 @@
   align-items: center;
   gap: 8px;
   flex: 0 0 auto;
-  border: 1px solid #dfe4ec;
-  border-radius: 9px;
-  background: #fff;
-  color: #38445a;
+  min-height: 38px;
+  border: 1px solid #cddbd7;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #334155;
   cursor: pointer;
   font: inherit;
-  font-weight: 600;
-  padding: 9px 12px;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 0 14px;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+.financial-sheet-tabs button:hover {
+  border-color: #0d9488;
+  color: #087f78;
 }
 
 .financial-sheet-tabs button.active {
-  border-color: #eb6d35;
-  background: #fff5ef;
-  color: #b94a1e;
+  border-color: #0d9488;
+  background: #0d9488;
+  color: #ffffff;
 }
 
 .financial-sheet-tabs button span {
   border-radius: 999px;
-  background: #eef1f5;
-  color: #536075;
-  font-size: 12px;
-  min-width: 22px;
-  padding: 2px 6px;
+  background: #e8f5f3;
+  color: #087f78;
+  font-size: 11.5px;
+  font-weight: 800;
+  min-width: 24px;
+  padding: 2px 7px;
   text-align: center;
+}
+
+.financial-sheet-tabs button.active span {
+  background: rgb(255 255 255 / 22%);
+  color: #ffffff;
 }
 
 .financial-sheet-table-wrap {
@@ -59,11 +76,11 @@
 
 .financial-sheet-table th,
 .financial-sheet-table td {
-  border-bottom: 1px solid #edf0f4;
-  border-right: 1px solid #edf0f4;
+  border-bottom: 1px solid #edf3f1;
+  border-right: 1px solid #edf3f1;
   max-width: 340px;
   overflow: hidden;
-  padding: 10px 12px;
+  padding: 11px 14px;
   text-align: left;
   text-overflow: ellipsis;
   vertical-align: top;
@@ -73,33 +90,37 @@
   position: sticky;
   top: 0;
   z-index: 1;
-  background: #f7f8fa;
-  color: #3c4658;
-  font-size: 12px;
-  font-weight: 700;
+  background: #f8fbfa;
+  color: #5b6d6b;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
 }
 
 .financial-sheet-table td {
-  color: #4a5568;
-  font-size: 12px;
+  color: #1e293b;
+  font-size: 13px;
 }
 
 .financial-sheet-table tbody tr:hover {
-  background: #fffaf7;
+  background: #f0fdfa;
 }
 
 .financial-sheet-message {
-  color: #687386;
-  padding: 28px 18px;
+  color: #5b6d6b;
+  padding: 32px 18px;
+  font-size: 13.5px;
   text-align: center;
 }
 
 .financial-sheet-footnote {
-  border-top: 1px solid #e8ebf0;
-  color: #737d8e;
+  border-top: 1px solid #e2ebe8;
+  background: #f8fbfa;
+  color: #5b6d6b;
   font-size: 12px;
   margin: 0;
-  padding: 12px 16px;
+  padding: 12px 18px;
 }
 
 @media (max-width: 760px) {

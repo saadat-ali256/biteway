@@ -130,7 +130,7 @@ export default function AdminCommunityPage() {
       />
       <div className="admin-main">
         <AdminHeader user={user} menuOpen={sidebarOpen} onMenuClick={() => setSidebarOpen((o) => !o)} section="Community Management" />
-        <main className="admin-content admin-restaurant-content">
+        <main className="admin-content admin-restaurant-content bw-dash-view">
           <section className="admin-page-heading">
             <div>
               <span className="admin-eyebrow">SUPER ADMIN COMMUNITY CONTROL</span>
@@ -140,13 +140,12 @@ export default function AdminCommunityPage() {
             <Link href="/community" className="admin-primary-button">View Public Community</Link>
           </section>
 
-          <nav aria-label="Community management sections" className="csp-inline-59befac8973c">
+          <nav aria-label="Community management sections" className="bw-seg-tabs">
             {TABS.map((t) => (
               <button
                 key={t.id}
                 type="button"
-                className={[(activeTab === t.id ? "restaurant-action-approve" : "restaurant-action-secondary"), "csp-inline-e8e60b96bd11"].filter(Boolean).join(" ")}
-
+                className={activeTab === t.id ? "is-active" : ""}
                 onClick={() => setActiveTab(t.id)}
               >
                 {t.label}

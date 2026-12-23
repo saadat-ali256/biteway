@@ -49,9 +49,13 @@ export default function AdminReviewsAndSupportPage() {
     <AdminSidebar user={user} open={sidebarOpen} onClose={() => setSidebarOpen(false)} onLogout={() => void signOut()} loggingOut={loggingOut} currentSection="reviews" />
     <div className="admin-main">
       <AdminHeader user={user} menuOpen={sidebarOpen} onMenuClick={() => setSidebarOpen((o) => !o)} />
-      <main className="admin-content">
+      <main className="admin-content bw-dash-view">
         <section className="admin-page-heading">
           <div><span className="admin-eyebrow">MODERATION &amp; HELP DESK</span><h1>Reviews &amp; Support</h1><p>Moderate customer reviews and resolve escalated support tickets.</p></div>
+        </section>
+        <section className="bw-kpi-grid" aria-label="Moderation queue summary">
+          <article className="bw-kpi-card"><span>Total Tickets</span><strong>{tickets.length}</strong><small>{tickets.filter((t) => t.status !== "RESOLVED").length} awaiting reply</small></article>
+          <article className="bw-kpi-card"><span>Customer Reviews</span><strong>{reviews.length}</strong><small>{reviews.filter((r) => r.status === "VISIBLE").length} visible</small></article>
         </section>
         {error && <div className="admin-error" role="alert"><span>{error}</span></div>}
 

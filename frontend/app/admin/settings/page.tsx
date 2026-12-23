@@ -64,7 +64,7 @@ export default function AdminSettingsPage() {
     <AdminSidebar user={user} open={sidebarOpen} onClose={() => setSidebarOpen(false)} onLogout={() => void signOut()} loggingOut={loggingOut} currentSection="settings" />
     <div className="admin-main">
       <AdminHeader user={user} menuOpen={sidebarOpen} onMenuClick={() => setSidebarOpen((o) => !o)} />
-      <main className="admin-content">
+      <main className="admin-content bw-dash-view">
         <section className="admin-page-heading">
           <div><span className="admin-eyebrow">PLATFORM CONFIGURATION</span><h1>System Settings</h1><p>Configure delivery fee, platform fee, and ordering availability. Restaurant commission remains 5% on eligible food subtotal.</p></div>
         </section>
@@ -72,6 +72,7 @@ export default function AdminSettingsPage() {
         {notice && <p className="admin-success" role="status">{notice}</p>}
 
         <section className="admin-activity">
+          <div className="admin-section-heading"><div><span className="admin-eyebrow">FEES &amp; ORDERING</span><h2>Platform Fees &amp; Availability</h2></div></div>
           <form className="admin-payment-filters" onSubmit={async (e: FormEvent) => {
             e.preventDefault();
             setBusy(true); setError(""); setNotice("");

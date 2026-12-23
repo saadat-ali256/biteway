@@ -315,14 +315,14 @@ export function AdminRestaurantsPage() {
     <AdminSidebar user={user} open={sidebarOpen} onClose={() => setSidebarOpen(false)} onLogout={() => void signOut()} loggingOut={loggingOut} currentSection="restaurants" />
     <div className="admin-main">
       <AdminHeader user={user} section="Restaurants" menuOpen={sidebarOpen} onMenuClick={() => setSidebarOpen((open) => !open)} />
-      <main className="admin-content admin-restaurant-content">
+      <main className="admin-content admin-restaurant-content bw-dash-view">
         <section className="admin-page-heading">
           <div><span className="admin-eyebrow">MANAGEMENT</span><h1>Restaurants</h1><p>Review restaurant listings and manage their platform status.</p></div>
           <div className="admin-live-tag"><i /> Live database data</div>
         </section>
 
         <section className="restaurant-summary-grid" aria-label="Restaurant status summary">
-          <SummaryCard label="All restaurants" value={summary.total} icon="▦" accent="red" onClick={() => { setStatus(""); setPage(1); }} />
+          <SummaryCard label="All restaurants" value={summary.total} icon="▦" accent="green" onClick={() => { setStatus(""); setPage(1); }} />
           <SummaryCard label="Pending review" value={summary.pending} icon="◷" accent="amber" onClick={() => { setStatus("PENDING"); setPage(1); }} />
           <SummaryCard label="Approved / active" value={summary.approved} icon="✓" accent="green" onClick={() => { setStatus("APPROVED"); setPage(1); }} />
           <SummaryCard label="Rejected" value={summary.rejected} icon="×" accent="red" onClick={() => { setStatus("REJECTED"); setPage(1); }} />

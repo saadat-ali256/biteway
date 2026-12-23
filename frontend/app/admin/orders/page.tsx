@@ -216,10 +216,16 @@ export default function AdminOrdersPage() {
     <AdminSidebar user={user} open={sidebarOpen} onClose={() => setSidebarOpen(false)} onLogout={() => void signOut()} loggingOut={loggingOut} currentSection="orders" />
     <div className="admin-main">
       <AdminHeader user={user} menuOpen={sidebarOpen} onMenuClick={() => setSidebarOpen((open) => !open)} />
-      <main className="admin-content">
+      <main className="admin-content bw-dash-view">
         <section className="admin-page-heading"><div><span className="admin-eyebrow">ORDER OPERATIONS</span><h1>Orders</h1><p>Search orders, inspect payment history, issue eligible refunds, and record confirmed cash returns.</p></div><div className="bw-row-gap-md"><button type="button" className="admin-primary-button" onClick={() => void downloadAdminExportCsv("orders").catch((err) => setError(err instanceof Error ? err.message : "Export failed."))}>Export Orders CSV</button><div className="admin-live-tag"><i /> Database records</div></div></section>
         {error && <div className="admin-error" role="alert"><div><strong>Order action unavailable</strong><span>{error}</span></div><button onClick={() => setRetry((current) => current + 1)}>Try again</button></div>}
         {success && <p className="admin-order-success" role="status">{success}</p>}
+        <section className="bw-kpi-grid" aria-label="Order listing summary">
+          <article className="bw-kpi-card"><span>Matching Orders</span><strong>{result ? result.pagination.total : loading ? "…" : 0}</strong><small>{status ? readable(status) : "All order statuses"}</small></article>
+          <article className="bw-kpi-card"><span>Current Page</span><strong>{result ? `${page} / ${Math.max(1, result.pagination.totalPages)}` : "1"}</strong><small>{result?.orders.length ?? 0} orders shown</small></article>
+          <article className="bw-kpi-card"><span>Active Inspect</span><strong>{details ? `#${details.orderReference}` : "None"}</strong><small>{details ? `${details.payment.paymentMethod} · ${readable(details.status)}` : "Select an order below"}</small></article>
+          <article className="bw-kpi-card"><span>Search Scope</span><strong>{appliedSearch || "All"}</strong><small>{status ? `Status: ${readable(status)}` : "Unfiltered feed"}</small></article>
+        </section>
         <form className="admin-order-filters" onSubmit={applySearch}>
           <label>Order number<input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search reference" maxLength={80} /></label>
           <label>Status<select value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); setSelectedId(""); setDetails(null); }}><option value="">All statuses</option>{["PLACED", "ACCEPTED", "PREPARING", "READY", "COMPLETED", "DELIVERED", "CANCELLED"].map((item) => <option value={item} key={item}>{readable(item)}</option>)}</select></label>

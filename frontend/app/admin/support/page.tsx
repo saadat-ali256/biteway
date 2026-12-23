@@ -116,7 +116,7 @@ export default function AdminSupportInboxPage() {
       />
       <div className="admin-main">
         <AdminHeader user={user} menuOpen={sidebarOpen} onMenuClick={() => setSidebarOpen((o) => !o)} />
-        <main className="admin-content">
+        <main className="admin-content bw-dash-view">
           <section className="admin-page-heading">
             <div>
               <span className="admin-eyebrow">LIVE SUPPORT &amp; MODERATION</span>
@@ -127,12 +127,12 @@ export default function AdminSupportInboxPage() {
             </div>
           </section>
 
-          <div className="admin-support-tabs" role="tablist" aria-label="Support inbox views">
+          <div className="bw-seg-tabs" role="tablist" aria-label="Support inbox views">
             <button
               type="button"
               role="tab"
               aria-selected={activeTab === "live-chat"}
-              className={activeTab === "live-chat" ? "admin-primary-button" : "restaurant-action-secondary"}
+              className={activeTab === "live-chat" ? "is-active" : ""}
               onClick={() => setActiveTab("live-chat")}
             >
               Live chat
@@ -141,10 +141,10 @@ export default function AdminSupportInboxPage() {
               type="button"
               role="tab"
               aria-selected={activeTab === "issues"}
-              className={activeTab === "issues" ? "admin-primary-button" : "restaurant-action-secondary"}
+              className={activeTab === "issues" ? "is-active" : ""}
               onClick={() => setActiveTab("issues")}
             >
-              AI issue requests <span>{openTicketCount}</span>
+              AI issue requests ({openTicketCount})
             </button>
           </div>
 

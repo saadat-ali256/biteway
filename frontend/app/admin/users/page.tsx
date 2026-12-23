@@ -59,9 +59,13 @@ export default function AdminUsersPage() {
     <AdminSidebar user={user} open={sidebarOpen} onClose={() => setSidebarOpen(false)} onLogout={() => void signOut()} loggingOut={loggingOut} currentSection="users" />
     <div className="admin-main">
       <AdminHeader user={user} menuOpen={sidebarOpen} onMenuClick={() => setSidebarOpen((o) => !o)} />
-      <main className="admin-content">
+      <main className="admin-content bw-dash-view">
         <section className="admin-page-heading">
           <div><span className="admin-eyebrow">MULTI-ADMIN RBAC</span><h1>Admin Users &amp; Roles</h1><p>Create scoped administrator accounts and manage permissions.</p></div>
+        </section>
+        <section className="bw-kpi-grid" aria-label="Administrator account counts">
+          <article className="bw-kpi-card"><span>Total Administrators</span><strong>{admins.length}</strong><small>Configured accounts</small></article>
+          <article className="bw-kpi-card"><span>Active Accounts</span><strong>{admins.filter((a) => a.status === "ACTIVE").length}</strong><small>{admins.filter((a) => a.status !== "ACTIVE").length} suspended</small></article>
         </section>
         {error && <div className="admin-error" role="alert"><span>{error}</span></div>}
         {notice && <p className="admin-success" role="status">{notice}</p>}

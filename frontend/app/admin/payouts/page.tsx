@@ -131,7 +131,7 @@ export default function AdminPayoutManagementPage() {
       <AdminSidebar user={user} open={sidebarOpen} onClose={() => setSidebarOpen(false)} onLogout={() => void signOut()} loggingOut={loggingOut} currentSection="payouts" />
       <div className="admin-main">
         <AdminHeader user={user} menuOpen={sidebarOpen} onMenuClick={() => setSidebarOpen((v) => !v)} />
-        <main className="admin-content">
+        <main className="admin-content bw-dash-view">
           <section className="admin-page-heading">
             <div>
               <span className="admin-eyebrow">PAYOUT MANAGEMENT</span>
@@ -140,6 +140,15 @@ export default function AdminPayoutManagementPage() {
             </div>
             <div className="bw-row-gap-md"><Link href="/admin/financial-sheet" className="admin-primary-button">Open financial sheet</Link><div className="admin-live-tag"><i /> Manual Transfer Mode</div></div>
           </section>
+
+          {data && (
+            <section className="bw-kpi-grid" aria-label="Payout queue summary">
+              <article className="bw-kpi-card"><span>Total Visible Requests</span><strong>{data.requests.length}</strong><small>Active filter: {tab}</small></article>
+              <article className="bw-kpi-card"><span>Pending Review</span><strong>{data.requests.filter((r) => r.status === "PENDING").length}</strong><small>Awaiting approval</small></article>
+              <article className="bw-kpi-card"><span>Processing</span><strong>{data.requests.filter((r) => r.status === "PROCESSING" || r.status === "APPROVED").length}</strong><small>Ready for transfer</small></article>
+              <article className="bw-kpi-card"><span>Total Amount</span><strong>{formatMoney(data.requests.reduce((acc, r) => acc + r.amountCents, 0))}</strong><small>Sum of listed items</small></article>
+            </section>
+          )}
 
           {data && (
             <section className="payout-panel csp-inline-90441d48fe4b" >
@@ -156,12 +165,14 @@ export default function AdminPayoutManagementPage() {
             </section>
           )}
 
-          <div className="csp-inline-b684c5e191e7">
+          <div className="bw-seg-tabs" role="tablist" aria-label="Filter payout requests">
             {tabs.map((t) => (
               <button
                 key={t.key}
                 type="button"
-                className={tab === t.key ? "payout-btn-primary" : "payout-btn-secondary"}
+                role="tab"
+                aria-selected={tab === t.key}
+                className={tab === t.key ? "is-active" : ""}
                 onClick={() => { setTab(t.key); setPage(1); }}
               >
                 {t.label}

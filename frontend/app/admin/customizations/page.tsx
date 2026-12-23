@@ -146,7 +146,7 @@ export default function AdminCustomizationsPage() {
       <AdminSidebar user={user} open={sidebarOpen} onClose={() => setSidebarOpen(false)} onLogout={() => void signOut()} loggingOut={loggingOut} currentSection="customizations" />
       <div className="admin-main">
         <AdminHeader user={user} menuOpen={sidebarOpen} onMenuClick={() => setSidebarOpen((open) => !open)} />
-        <main className="admin-content">
+        <main className="admin-content bw-dash-view">
           <section className="admin-page-heading">
             <div>
               <span className="admin-eyebrow">PRODUCT CUSTOMIZATION GOVERNANCE</span>
@@ -156,6 +156,13 @@ export default function AdminCustomizationsPage() {
             <div className="bw-row-gap-md">
               <Link className="admin-primary-button" href="/admin/orders">Inspect Orders</Link>
             </div>
+          </section>
+
+          <section className="bw-kpi-grid" aria-label="Customization governance summary">
+            <article className="bw-kpi-card"><span>Total Groups</span><strong>{groups.length}</strong><small>Matching current filter</small></article>
+            <article className="bw-kpi-card"><span>Active Groups</span><strong>{groups.filter((g) => g.isActive && !g.adminDisabled).length}</strong><small>Enabled on storefronts</small></article>
+            <article className="bw-kpi-card"><span>Admin Disabled</span><strong>{groups.filter((g) => g.adminDisabled).length}</strong><small>Moderated configurations</small></article>
+            <article className="bw-kpi-card"><span>Audit Events</span><strong>{auditLogs.length}</strong><small>Logged moderation actions</small></article>
           </section>
 
           {error && <div className="admin-error" role="alert"><div><strong>Action error</strong><span>{error}</span></div></div>}

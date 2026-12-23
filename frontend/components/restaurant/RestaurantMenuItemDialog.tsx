@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, Sparkles, Star, X } from "lucide-react";
+import { BadgeCheck, Check, ChevronDown, ChevronUp, Sparkles, Star, X } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { CartSwitchConfirmDialog, useCartSwitchConfirmation } from "@/components/cart/CartSwitchConfirmDialog";
 import { BiteWayLoading } from "@/components/loading/BiteWayLoading";
@@ -107,6 +107,7 @@ export function RestaurantMenuItemDialog({
   const [quantity, setQuantity] = useState(Math.max(1, Math.min(100, initialQuantity)));
   const [added, setAdded] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [breakdownOpen, setBreakdownOpen] = useState(false);
   const [validationAttempted, setValidationAttempted] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -279,8 +280,17 @@ export function RestaurantMenuItemDialog({
     >
       <div className="bw-custom-shell">
         <div className="bw-custom-drag-pill" aria-hidden="true" />
-        <div className="bw-custom-scroll">
+        <button className="bw-custom-close" type="button" aria-label="Close customization modal" autoFocus onClick={onClose}>
+          <X size={17} strokeWidth={2.2} aria-hidden="true" />
+        </button>
+
+        <div className="bw-custom-split">
           <div className="bw-custom-hero">
+            {item.isBestseller && (
+              <span className="bw-chip bw-chip--bestseller bw-custom-hero-badge">
+                <Star size={12} fill="currentColor" aria-hidden="true" /> Bestseller
+              </span>
+            )}
             {productImageUrl && !failedImage ? (
               <img
                 src={productImageUrl}
@@ -293,61 +303,68 @@ export function RestaurantMenuItemDialog({
                 {item.isSuggested && <small>Authentic product photo unavailable</small>}
               </div>
             )}
-            <button className="bw-custom-close" type="button" aria-label="Close customization modal" autoFocus onClick={onClose}>
-              <X size={18} strokeWidth={2.2} aria-hidden="true" />
-            </button>
           </div>
 
-          <div className="bw-custom-body">
-            <div className="bw-custom-header">
-              <div>
-                <span className="product-view-category">{item.category || "Menu"}{mode === "preview" ? " · CUSTOMER PREVIEW" : ""}</span>
-                <h2 id="product-view-title">{item.name}</h2>
-                <div className="bw-cust-badges">
-                  {groups.length > 0 && (
-                    <span className="bw-chip bw-chip--customizable">
-                      <Sparkles size={11} aria-hidden="true" /> Customizable
-                    </span>
-                  )}
-                  {item.isBestseller && <span className="bw-chip bw-chip--bestseller">Bestseller</span>}
-                  {item.rating && item.rating.reviewCount > 0 && (
-                    <span className="bw-chip bw-chip--rating">
-                      <Star size={11} fill="currentColor" aria-hidden="true" />
-                      {item.rating.averageRating.toFixed(1)} ({item.rating.reviewCount})
-                    </span>
-                  )}
+          <div className="bw-custom-right">
+            <div className="bw-custom-scroll">
+              <div className="bw-custom-body">
+                <div className="bw-custom-header">
+                  <div className="bw-custom-title-block">
+                    <span className="product-view-category">{item.category || "Menu"}{mode === "preview" ? " · CUSTOMER PREVIEW" : ""}</span>
+                    <h2 id="product-view-title">{item.name}</h2>
+                    {(groups.length > 0 || (item.rating && item.rating.reviewCount > 0)) && (
+                      <div className="bw-cust-badges">
+                        {groups.length > 0 && (
+                          <span className="bw-chip bw-chip--customizable">
+                            <Sparkles size={11} aria-hidden="true" /> Customizable
+                          </span>
+                        )}
+                        {item.rating && item.rating.reviewCount > 0 && (
+                          <span className="bw-chip bw-chip--rating">
+                            <Star size={11} fill="currentColor" aria-hidden="true" />
+                            {item.rating.averageRating.toFixed(1)} ({item.rating.reviewCount})
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  <div className="bw-custom-header-price">
+                    <strong>{price(item.price, menu.restaurant.catalogPreview)}</strong>
+                    <small>Base price</small>
+                  </div>
                 </div>
-              </div>
-              <div className="bw-custom-header-price">
-                <strong>{price(item.price, menu.restaurant.catalogPreview)}</strong>
-                <small>Base price</small>
-              </div>
-            </div>
 
-            {mode !== "preview" && (
-              <Link
-                className="product-view-restaurant"
-                href={`/restaurants/${encodeURIComponent(menu.restaurant.id)}`}
-                aria-label={`Open ${menu.restaurant.name} restaurant`}
-              >
-                <span>
-                  {restaurantLogoUrl && !failedRestaurantLogo
-                    ? <img src={restaurantLogoUrl} alt="" onError={() => setFailedRestaurantLogo(true)} />
-                    : menu.restaurant.name.slice(0, 1).toUpperCase()}
-                </span>
-                By {menu.restaurant.name}
-              </Link>
-            )}
+                {mode !== "preview" && (
+                  <Link
+                    className="bw-custom-restaurant-link"
+                    href={`/restaurants/${encodeURIComponent(menu.restaurant.id)}`}
+                    aria-label={`Open ${menu.restaurant.name} restaurant`}
+                  >
+                    <span className="bw-custom-restaurant-avatar">
+                      {restaurantLogoUrl && !failedRestaurantLogo
+                        ? <img src={restaurantLogoUrl} alt="" onError={() => setFailedRestaurantLogo(true)} />
+                        : menu.restaurant.name.slice(0, 1).toUpperCase()}
+                    </span>
+                    <span className="bw-custom-restaurant-name">By {menu.restaurant.name}</span>
+                    <BadgeCheck size={14} className="bw-custom-verified-icon" aria-hidden="true" />
+                  </Link>
+                )}
 
-            <p className="bw-custom-desc">{item.description || "Prepared fresh to order."}</p>
+                <p className="bw-custom-desc">{item.description || "Prepared fresh to order."}</p>
 
-            {(item.spiceLevel && item.spiceLevel !== "NONE") || (item.dietaryTags?.length ?? 0) > 0 || (item.allergens?.length ?? 0) > 0 ? (
-              <div className="bw-custom-meta-line">
-                {item.spiceLevel && item.spiceLevel !== "NONE" && <span><strong>Spice:</strong> {item.spiceLevel}</span>}
-                {(item.dietaryTags?.length ?? 0) > 0 && <span><strong>Dietary:</strong> {item.dietaryTags!.join(", ")}</span>}
-                {(item.allergens?.length ?? 0) > 0 && <span><strong>Allergens:</strong> {item.allergens!.join(", ")}</span>}
-              </div>
-            ) : null}
+                {(item.spiceLevel && item.spiceLevel !== "NONE") || (item.dietaryTags?.length ?? 0) > 0 || (item.allergens?.length ?? 0) > 0 ? (
+                  <div className="bw-custom-meta-line">
+                    {item.spiceLevel && item.spiceLevel !== "NONE" && (
+                      <span className="bw-custom-pill-tag"><span aria-hidden="true">🌶️</span> Spice: <strong>{item.spiceLevel}</strong></span>
+                    )}
+                    {(item.dietaryTags?.length ?? 0) > 0 && (
+                      <span className="bw-custom-pill-tag">Dietary: <strong>{item.dietaryTags!.join(", ")}</strong></span>
+                    )}
+                    {(item.allergens?.length ?? 0) > 0 && (
+                      <span className="bw-custom-pill-tag">Allergens: <strong>{item.allergens!.join(", ")}</strong></span>
+                    )}
+                  </div>
+                ) : null}
 
             {item.activeDeal && (
               <p className="product-view-deal">
@@ -460,31 +477,46 @@ export function RestaurantMenuItemDialog({
             </div>
 
             <section className="bw-custom-breakdown" aria-label="Item price breakdown">
-              <h3>Price breakdown</h3>
-              <div className="bw-custom-breakdown-row">
-                <span>Base price</span>
-                <strong>{price(item.price, menu.restaurant.catalogPreview)}</strong>
-              </div>
-              {selectedOptionObjects.map(({ group, option }) => (
-                <div className="bw-custom-breakdown-row" key={`${group.id}:${option.id}`}>
-                  <span>{group.name}: {option.name}</span>
-                  <strong>{option.priceCents === 0 ? "Free (+$0.00)" : `+${price(option.priceCents, menu.restaurant.catalogPreview)}`}</strong>
-                </div>
-              ))}
-              {priceBreakdown.itemDiscountCents > 0 && (
-                <div className="bw-custom-breakdown-row">
-                  <span>Configured discount ({formatConfiguredDiscountPercent(item.discountPercent)})</span>
-                  <strong>−{price(priceBreakdown.itemDiscountCents, menu.restaurant.catalogPreview)}</strong>
+              <button
+                type="button"
+                className="bw-custom-breakdown-toggle"
+                aria-expanded={breakdownOpen}
+                onClick={() => setBreakdownOpen((open) => !open)}
+              >
+                <span className="bw-custom-breakdown-label">
+                  {breakdownOpen ? <ChevronUp size={15} aria-hidden="true" /> : <ChevronDown size={15} aria-hidden="true" />}
+                  <span>Price breakdown</span>
+                </span>
+                <strong>{price(totalPriceForQuantity, menu.restaurant.catalogPreview)}</strong>
+              </button>
+              {breakdownOpen && (
+                <div className="bw-custom-breakdown-details">
+                  <div className="bw-custom-breakdown-row">
+                    <span>Base price</span>
+                    <strong>{price(item.price, menu.restaurant.catalogPreview)}</strong>
+                  </div>
+                  {selectedOptionObjects.map(({ group, option }) => (
+                    <div className="bw-custom-breakdown-row" key={`${group.id}:${option.id}`}>
+                      <span>{group.name}: {option.name}</span>
+                      <strong>{option.priceCents === 0 ? "Free (+$0.00)" : `+${price(option.priceCents, menu.restaurant.catalogPreview)}`}</strong>
+                    </div>
+                  ))}
+                  {priceBreakdown.itemDiscountCents > 0 && (
+                    <div className="bw-custom-breakdown-row">
+                      <span>Configured discount ({formatConfiguredDiscountPercent(item.discountPercent)})</span>
+                      <strong>−{price(priceBreakdown.itemDiscountCents, menu.restaurant.catalogPreview)}</strong>
+                    </div>
+                  )}
+                  <div className="bw-custom-breakdown-row is-total">
+                    <span>Unit total</span>
+                    <strong>{price(priceBreakdown.finalPriceCents, menu.restaurant.catalogPreview)}</strong>
+                  </div>
+                  <div className="bw-custom-breakdown-row">
+                    <span>Item total ({quantity} × {price(priceBreakdown.finalPriceCents, menu.restaurant.catalogPreview)})</span>
+                    <strong>{price(totalPriceForQuantity, menu.restaurant.catalogPreview)}</strong>
+                  </div>
                 </div>
               )}
-              <div className="bw-custom-breakdown-row is-total">
-                <span>Unit total</span>
-                <strong>{price(priceBreakdown.finalPriceCents, menu.restaurant.catalogPreview)}</strong>
-              </div>
-              <div className="bw-custom-breakdown-row">
-                <span>Item total ({quantity} × {price(priceBreakdown.finalPriceCents, menu.restaurant.catalogPreview)})</span>
-                <strong>{price(totalPriceForQuantity, menu.restaurant.catalogPreview)}</strong>
-              </div>
             </section>
 
             {error && <p className="bw-custom-validation-msg" role="alert">{error}</p>}
@@ -495,7 +527,7 @@ export function RestaurantMenuItemDialog({
         <div className="bw-custom-footer">
           {user || mode === "preview" ? (
             <>
-              <div className="product-view-quantity" aria-label="Quantity">
+              <div className="bw-custom-qty" aria-label="Quantity">
                 <button
                   type="button"
                   aria-label="Decrease quantity"
@@ -544,6 +576,8 @@ export function RestaurantMenuItemDialog({
               <span>{price(totalPriceForQuantity, menu.restaurant.catalogPreview)}</span>
             </Link>
           )}
+        </div>
+        </div>
         </div>
       </div>
       <CartSwitchConfirmDialog request={cartSwitch.request} onConfirm={cartSwitch.confirm} onCancel={cartSwitch.cancel} />

@@ -226,19 +226,57 @@
 
 .heroDoodles {
   position: absolute;
-  inset: -10px -8px 18px;
-  width: calc(100% + 16px);
+  inset: -6px -10px 14px;
+  width: calc(100% + 20px);
   height: calc(100% - 8px);
   z-index: 1;
-  color: rgb(255 255 255 / 86%);
+  color: rgb(255 255 255 / 88%);
   pointer-events: none;
   animation: bwHeroFloat 6.2s ease-in-out infinite;
+}
+
+.heroSteamWrap {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 220px;
+  height: 150px;
+  transform: translateX(-50%);
+  z-index: 1;
+  pointer-events: none;
+}
+
+.heroSteamSvg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+@keyframes bwHeroSteamRise {
+  0%, 100% {
+    opacity: 0.55;
+    transform: translateY(4px) scaleX(0.96);
+  }
+  50% {
+    opacity: 0.9;
+    transform: translateY(-6px) scaleX(1.04);
+  }
+}
+
+.heroSteamWispOne {
+  animation: bwHeroSteamRise 4.4s ease-in-out infinite;
+  transform-origin: center bottom;
+}
+
+.heroSteamWispTwo {
+  animation: bwHeroSteamRise 5.2s ease-in-out 0.9s infinite;
+  transform-origin: center bottom;
 }
 
 @keyframes bwHeroProductEnter {
   0% {
     opacity: 0;
-    transform: translateY(18px) scale(0.88);
+    transform: translateY(18px) scale(0.9);
   }
   100% {
     opacity: 1;
@@ -260,31 +298,26 @@
 .heroSpotlightStage {
   position: relative;
   z-index: 2;
-  display: grid;
-  place-items: center;
-  width: min(100%, 340px);
-  aspect-ratio: 1 / 1;
-}
-
-.heroStageRing {
-  position: absolute;
-  inset: -12px;
-  border: 2px dashed rgb(255 255 255 / 38%);
-  border-radius: 50%;
-  background: radial-gradient(circle at 50% 45%, rgb(255 255 255 / 16%) 0%, rgb(255 255 255 / 0%) 72%);
-  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  width: min(100%, 360px);
+  padding-top: 46px;
 }
 
 .heroAnimatedSlide {
   position: relative;
+  z-index: 2;
   display: block;
-  width: 100%;
-  height: 100%;
+  width: min(100%, 270px);
+  height: 224px;
+  margin-bottom: -24px;
   overflow: hidden;
-  border: 5px solid rgb(255 255 255 / 94%);
-  border-radius: 50%;
-  background: linear-gradient(145deg, #10a396 0%, #075e59 100%);
-  box-shadow: 0 24px 52px rgb(4 47 46 / 34%), 0 0 0 8px rgb(255 255 255 / 14%);
+  border: 0;
+  border-radius: 34% 34% 26% 26% / 36% 36% 18% 18%;
+  background: transparent;
+  filter: drop-shadow(0 20px 26px rgb(4 47 46 / 45%));
   animation: bwHeroProductEnter 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
@@ -293,11 +326,22 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  mask-image: radial-gradient(ellipse 94% 92% at 50% 48%, #000 72%, rgb(0 0 0 / 0%) 100%);
+  -webkit-mask-image: radial-gradient(ellipse 94% 92% at 50% 48%, #000 72%, rgb(0 0 0 / 0%) 100%);
   transition: transform 280ms ease;
 }
 
 .heroAnimatedSlide:hover .heroImage {
-  transform: scale(1.04);
+  transform: scale(1.05);
+}
+
+.heroServingBoard {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 350px);
+  height: auto;
+  pointer-events: none;
+  filter: drop-shadow(0 16px 24px rgb(4 47 46 / 34%));
 }
 
 .heroSpeechBubble {
@@ -306,37 +350,40 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 8px 14px;
-  border: 2px solid #ffffff;
+  padding: 9px 15px;
+  border: 2px solid rgb(255 255 255 / 94%);
   border-radius: 999px;
-  background: #ffffff;
-  color: #075e59;
+  background: #0a544f;
+  color: #ffffff;
   font-family: Manrope, sans-serif;
   font-weight: 850;
-  box-shadow: 0 12px 28px rgb(4 47 46 / 26%);
+  box-shadow: 0 12px 28px rgb(4 47 46 / 28%);
   animation: bwHeroBubblePop 420ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
 }
 
 .heroSpeechBubble::after {
   position: absolute;
   bottom: -7px;
-  left: 18px;
+  left: 20px;
   width: 12px;
   height: 12px;
   transform: rotate(45deg);
-  background: #ffffff;
+  border-right: 2px solid rgb(255 255 255 / 94%);
+  border-bottom: 2px solid rgb(255 255 255 / 94%);
+  background: #0a544f;
   content: "";
 }
 
 .heroSpeechRating {
   position: absolute;
-  top: 22px;
-  left: 6%;
+  top: 52px;
+  left: 10%;
   font-size: 16px;
+  transform: rotate(-5deg);
 }
 
 .heroSpeechValue {
-  color: #0f172a;
+  color: #ffffff;
   letter-spacing: -0.4px;
 }
 
@@ -345,26 +392,28 @@
 }
 
 .heroSpeechCount {
-  color: var(--bw-muted);
+  color: rgb(255 255 255 / 78%);
   font-size: 11px;
   font-weight: 700;
 }
 
 .heroSpeechBadge {
   position: absolute;
-  top: 30px;
-  right: 4%;
-  border-color: #99f6e4;
-  background: #ecfdf5;
-  color: #065f46;
-  font-size: 11px;
+  top: 54px;
+  right: 3%;
+  border-radius: 14px;
+  border-color: rgb(255 255 255 / 94%);
+  background: #0a544f;
+  color: #ffffff;
+  font-size: 13px;
   letter-spacing: 0.2px;
+  transform: rotate(4deg);
 }
 
 .heroSpeechBadge::after {
   left: auto;
-  right: 20px;
-  background: #ecfdf5;
+  right: 22px;
+  background: #0a544f;
 }
 
 .heroShowcaseDeck {
@@ -374,7 +423,7 @@
   justify-items: center;
   gap: 10px;
   width: min(100%, 380px);
-  margin-top: -26px;
+  margin-top: -10px;
   animation: bwHeroEnter 420ms cubic-bezier(0.22, 1, 0.36, 1) 60ms both;
 }
 
@@ -1809,25 +1858,36 @@
   }
 
   .heroSpotlightStage {
-    width: min(100%, 230px);
+    width: min(100%, 270px);
+    padding-top: 36px;
+  }
+
+  .heroAnimatedSlide {
+    width: min(100%, 206px);
+    height: 170px;
+    margin-bottom: -18px;
+  }
+
+  .heroServingBoard {
+    width: min(100%, 260px);
   }
 
   .heroSpeechRating {
-    top: 12px;
-    left: 4%;
+    top: 22px;
+    left: 2%;
     padding: 6px 11px;
     font-size: 13px;
   }
 
   .heroSpeechBadge {
-    top: 14px;
-    right: 4%;
-    padding: 5px 10px;
-    font-size: 10px;
+    top: 24px;
+    right: 2%;
+    padding: 6px 11px;
+    font-size: 11px;
   }
 
   .heroShowcaseDeck {
-    margin-top: -14px;
+    margin-top: -6px;
   }
 
   .heroDishCard {
@@ -2276,6 +2336,8 @@
   .heroAnimatedSlide,
   .heroSpeechBubble,
   .heroDoodles,
+  .heroSteamWispOne,
+  .heroSteamWispTwo,
   .heroShowcaseDeck,
   .restaurantBrandAvatar {
     animation: none;

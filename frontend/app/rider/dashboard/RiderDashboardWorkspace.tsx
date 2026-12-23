@@ -1341,14 +1341,19 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
           )}
         </section>
         <section className="owner-resubmit rider-settings-shortcut" id="rider-settings">
-          <h2>Availability and location sharing</h2>
-          <p>Your online status and optional dispatch location sharing are managed from the Overview page.</p>
-          <Link className="owner-action-pill" href="/rider/dashboard">Go to Overview</Link>
+          <div className="rider-section-heading">
+            <div>
+              <span>PREFERENCES &amp; AVAILABILITY</span>
+              <h2>Availability and location sharing</h2>
+              <p>Your online status and optional dispatch location sharing are managed from the Overview page.</p>
+            </div>
+            <Link className="owner-action-pill" href="/rider/dashboard">Go to Overview</Link>
+          </div>
         </section>
         <section className={`rider-assignment-card ${assignment ? "has-offer" : ""}`} id="rider-delivery-requests" aria-labelledby="rider-assignment-heading">
           <div className="rider-assignment-heading">
             <div><span>DELIVERY ASSIGNMENT</span><h2 id="rider-assignment-heading">{assignment?.assignmentStatus === "OFFERED" ? "New offer" : assignment ? "Accepted assignment" : secondsRemaining === 0 ? "Offer expired" : "No current offer"}</h2></div>
-            {assignment?.assignmentStatus === "OFFERED" && assignment.assignmentExpiresAt && <span className="rider-offer-countdown" role="timer" aria-live="polite">{secondsRemaining === null ? "â€”" : `${Math.floor(secondsRemaining / 60)}:${String(secondsRemaining % 60).padStart(2, "0")}`}</span>}
+            {assignment?.assignmentStatus === "OFFERED" && assignment.assignmentExpiresAt && <span className="rider-offer-countdown" role="timer" aria-live="polite">{secondsRemaining === null ? "—" : `${Math.floor(secondsRemaining / 60)}:${String(secondsRemaining % 60).padStart(2, "0")}`}</span>}
           </div>
           {assignment ? (
             assignment.assignmentStatus === "OFFERED" ? (
@@ -1362,8 +1367,8 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
                   <p className="rider-availability-feedback error" role="status">This offer expired. The assignment system will process the timeout safely.</p>
                 ) : (
                   <div className="rider-assignment-actions">
-                    <button type="button" className={`rider-availability-toggle${assignmentBusy ? " bw-loading-button-parent" : ""}`} disabled={assignmentBusy} onClick={() => void acceptAssignment()}>{assignmentBusy && <BiteWayLoading variant="button" message="Accepting delivery" />}{assignmentBusy ? "Acceptingâ€¦" : "Accept offer"}</button>
-                    <button type="button" className={`rider-availability-toggle offline-action${assignmentBusy ? " bw-loading-button-parent" : ""}`} disabled={assignmentBusy} onClick={() => void rejectAssignment()}>{assignmentBusy && <BiteWayLoading variant="button" message="Updating delivery offer" />}{assignmentBusy ? "Updatingâ€¦" : "Reject offer"}</button>
+                    <button type="button" className={`rider-availability-toggle${assignmentBusy ? " bw-loading-button-parent" : ""}`} disabled={assignmentBusy} onClick={() => void acceptAssignment()}>{assignmentBusy && <BiteWayLoading variant="button" message="Accepting delivery" />}{assignmentBusy ? "Accepting…" : "Accept offer"}</button>
+                    <button type="button" className={`rider-availability-toggle offline-action${assignmentBusy ? " bw-loading-button-parent" : ""}`} disabled={assignmentBusy} onClick={() => void rejectAssignment()}>{assignmentBusy && <BiteWayLoading variant="button" message="Updating delivery offer" />}{assignmentBusy ? "Updating…" : "Reject offer"}</button>
                   </div>
                 )}
               </>
@@ -1399,7 +1404,7 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
           {view === "requests" && <div className="rider-open-requests" aria-labelledby="rider-open-requests-heading">
             <header>
               <div><span>SHARED REQUESTS</span><h3 id="rider-open-requests-heading">Available delivery requests</h3></div>
-              <button type="button" className="rider-request-refresh" onClick={() => void refreshOpenDeliveryRequests()} disabled={openDeliveryRequestsLoading}>
+              <button type="button" className="rider-request-refresh owner-action-pill" onClick={() => void refreshOpenDeliveryRequests()} disabled={openDeliveryRequestsLoading}>
                 <RefreshCw size={13} aria-hidden="true" /> Refresh
               </button>
             </header>
@@ -1440,9 +1445,9 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
         {currentDelivery && <section className="rider-assignment-card rider-current-delivery" id="rider-active-order" aria-labelledby="current-delivery-heading">
           <div className="rider-order-hero">
             <div className="rider-order-title"><span className="rider-order-icon"><Package size={19} aria-hidden="true" /></span><div><span>ACTIVE DELIVERY</span><h2 id="current-delivery-heading">Order #{currentDelivery.orderReference}</h2><small>Keep this page open to follow your delivery.</small></div></div>
-            <div className="rider-order-hero-actions"><span className="rider-order-live-status"><i />{currentDelivery.deliveryStatus.replaceAll("_", " ")}</span><button type="button" onClick={() => void refreshCurrentDelivery()} aria-label="Refresh active delivery"><RefreshCw size={14} /> Refresh</button></div>
+            <div className="rider-order-hero-actions"><span className="rider-order-live-status"><i />{currentDelivery.deliveryStatus.replaceAll("_", " ")}</span><button type="button" className="owner-action-pill" onClick={() => void refreshCurrentDelivery()} aria-label="Refresh active delivery"><RefreshCw size={14} /> Refresh</button></div>
           </div>
-          <div className="rider-order-accepted-banner"><span>âœ“</span><div><strong>Delivery assigned to you</strong><small>{currentDelivery.orderStatus || "Your delivery is being processed."}</small></div><span className="rider-order-live-dot" aria-label="Live status" /></div>
+          <div className="rider-order-accepted-banner"><span>✓</span><div><strong>Delivery assigned to you</strong><small>{currentDelivery.orderStatus || "Your delivery is being processed."}</small></div><span className="rider-order-live-dot" aria-label="Live status" /></div>
           <button type="button" className="rider-order-details-toggle" aria-expanded={orderDetailsExpanded} onClick={() => setOrderDetailsExpanded((expanded) => !expanded)}>{orderDetailsExpanded ? "Hide order details" : "Show order details"}</button>
           <div className="rider-assignment-grid">
             <article>
@@ -1457,8 +1462,8 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
             </article>
             <article>
               <span><MapPin size={13} /> DELIVERY ADDRESS</span>
-              <strong>{currentDelivery.deliveryDestination?.recipientName ? `${currentDelivery.deliveryDestination.recipientName} Â· ` : ""}{formatDeliveryDestination(currentDelivery.deliveryDestination)}</strong>
-              <small>{currentDelivery.deliveryDestination?.phone ? `Phone: ${currentDelivery.deliveryDestination.phone} Â· ` : ""}{currentDelivery.deliveryDestination?.deliveryInstructions || "No delivery instructions."}</small>
+              <strong>{currentDelivery.deliveryDestination?.recipientName ? `${currentDelivery.deliveryDestination.recipientName} · ` : ""}{formatDeliveryDestination(currentDelivery.deliveryDestination)}</strong>
+              <small>{currentDelivery.deliveryDestination?.phone ? `Phone: ${currentDelivery.deliveryDestination.phone} · ` : ""}{currentDelivery.deliveryDestination?.deliveryInstructions || "No delivery instructions."}</small>
               {currentDelivery.deliveryStatus !== "ACCEPTED" && currentDelivery.destinationLocation && (
                 <small className="rider-order-location-note">
                   Map location: {customerMapAddress || formatDeliveryDestination(currentDelivery.deliveryDestination) || `${currentDelivery.destinationLocation.latitude.toFixed(5)}, ${currentDelivery.destinationLocation.longitude.toFixed(5)}`}
@@ -1536,7 +1541,7 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
           {cashCompletionPrompt && currentDelivery.payment?.paymentMethod === "COD" && currentDelivery.payment.collectionStatus === "OUTSTANDING" && <section className="rider-cash-completion-prompt" role="alertdialog" aria-labelledby="rider-cash-completion-title">
             <div><strong id="rider-cash-completion-title">Confirm cash before completing</strong><p>Collect {new Intl.NumberFormat("en-US", { style: "currency", currency: currentDelivery.payment.currency }).format(currentDelivery.payment.payableAmount / 100)} from the customer, then confirm below.</p></div>
             <label><input type="checkbox" checked={cashCollectionConfirmed} onChange={(event) => setCashCollectionConfirmed(event.target.checked)} /> I collected the exact cash amount.</label>
-            <div className="rider-cash-completion-actions"><button type="button" disabled={deliveryBusy || !cashCollectionConfirmed} onClick={() => void executeDelivery("complete")}>{deliveryBusy ? "Completing order…" : "Confirm cash & complete order"}</button><button type="button" className="secondary" disabled={deliveryBusy} onClick={() => { setCashCompletionPrompt(false); setCashCollectionConfirmed(false); }}>Not yet</button></div>
+            <div className="rider-cash-completion-actions"><button type="button" className="owner-primary" disabled={deliveryBusy || !cashCollectionConfirmed} onClick={() => void executeDelivery("complete")}>{deliveryBusy ? "Completing order…" : "Confirm cash & complete order"}</button><button type="button" className="secondary owner-action-pill" disabled={deliveryBusy} onClick={() => { setCashCompletionPrompt(false); setCashCollectionConfirmed(false); }}>Not yet</button></div>
           </section>}
           {["ACCEPTED", "PICKED_UP", "OUT_FOR_DELIVERY"].includes(currentDelivery.deliveryStatus) && <label className="rider-failure-field">
             <span>Delivery failure reason</span>
@@ -1549,7 +1554,7 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
               placeholder="Required only when reporting failure"
               aria-describedby="rider-failure-count"
             />
-            <small id="rider-failure-count">{failureReason.trim().length}/1000 characters Â· Minimum 5</small>
+            <small id="rider-failure-count">{failureReason.trim().length}/1000 characters · Minimum 5</small>
           </label>}
           {currentDelivery.deliveryStatus === "OUT_FOR_DELIVERY" && (
             <div className="rider-proof-box">
@@ -1575,10 +1580,10 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
             </div>
           )}
           <div className="rider-assignment-actions" aria-busy={deliveryBusy}>
-            {currentDelivery.deliveryStatus === "ACCEPTED" && <button type="button" className={`rider-availability-toggle${deliveryBusy ? " bw-loading-button-parent" : ""}`} disabled={deliveryBusy} onClick={() => void executeDelivery("pickup")}>{deliveryBusy && <BiteWayLoading variant="button" message="Updating delivery" />}{deliveryBusy ? "Updatingâ€¦" : "Confirm pickup"}</button>}
-            {currentDelivery.deliveryStatus === "PICKED_UP" && <button type="button" className={`rider-availability-toggle${deliveryBusy ? " bw-loading-button-parent" : ""}`} disabled={deliveryBusy} onClick={() => void executeDelivery("start")}>{deliveryBusy && <BiteWayLoading variant="button" message="Updating delivery" />}{deliveryBusy ? "Updatingâ€¦" : "Start delivery"}</button>}
-            {currentDelivery.deliveryStatus === "OUT_FOR_DELIVERY" && <button type="button" className={`rider-availability-toggle${deliveryBusy ? " bw-loading-button-parent" : ""}`} disabled={deliveryBusy || (currentDelivery.payment?.paymentMethod === "COD" && !["OUTSTANDING", "COLLECTED"].includes(currentDelivery.payment.collectionStatus))} onClick={() => void executeDelivery("complete")}>{deliveryBusy && <BiteWayLoading variant="button" message="Completing delivery" />}{deliveryBusy ? "Updatingâ€¦" : currentDelivery.payment?.paymentMethod === "COD" && currentDelivery.payment.collectionStatus === "UNVERIFIED" ? "Cash payment under review" : "Confirm delivered"}</button>}
-            {["ACCEPTED", "PICKED_UP", "OUT_FOR_DELIVERY"].includes(currentDelivery.deliveryStatus) && <button type="button" className={`rider-availability-toggle offline-action${deliveryBusy ? " bw-loading-button-parent" : ""}`} disabled={deliveryBusy || failureReason.trim().length < 5} onClick={() => void executeDelivery("fail")}>{deliveryBusy && <BiteWayLoading variant="button" message="Reporting delivery issue" />}{deliveryBusy ? "Updatingâ€¦" : "Report failure"}</button>}
+            {currentDelivery.deliveryStatus === "ACCEPTED" && <button type="button" className={`rider-availability-toggle${deliveryBusy ? " bw-loading-button-parent" : ""}`} disabled={deliveryBusy} onClick={() => void executeDelivery("pickup")}>{deliveryBusy && <BiteWayLoading variant="button" message="Updating delivery" />}{deliveryBusy ? "Updating…" : "Confirm pickup"}</button>}
+            {currentDelivery.deliveryStatus === "PICKED_UP" && <button type="button" className={`rider-availability-toggle${deliveryBusy ? " bw-loading-button-parent" : ""}`} disabled={deliveryBusy} onClick={() => void executeDelivery("start")}>{deliveryBusy && <BiteWayLoading variant="button" message="Updating delivery" />}{deliveryBusy ? "Updating…" : "Start delivery"}</button>}
+            {currentDelivery.deliveryStatus === "OUT_FOR_DELIVERY" && <button type="button" className={`rider-availability-toggle${deliveryBusy ? " bw-loading-button-parent" : ""}`} disabled={deliveryBusy || (currentDelivery.payment?.paymentMethod === "COD" && !["OUTSTANDING", "COLLECTED"].includes(currentDelivery.payment.collectionStatus))} onClick={() => void executeDelivery("complete")}>{deliveryBusy && <BiteWayLoading variant="button" message="Completing delivery" />}{deliveryBusy ? "Updating…" : currentDelivery.payment?.paymentMethod === "COD" && currentDelivery.payment.collectionStatus === "UNVERIFIED" ? "Cash payment under review" : "Confirm delivered"}</button>}
+            {["ACCEPTED", "PICKED_UP", "OUT_FOR_DELIVERY"].includes(currentDelivery.deliveryStatus) && <button type="button" className={`rider-availability-toggle offline-action${deliveryBusy ? " bw-loading-button-parent" : ""}`} disabled={deliveryBusy || failureReason.trim().length < 5} onClick={() => void executeDelivery("fail")}>{deliveryBusy && <BiteWayLoading variant="button" message="Reporting delivery issue" />}{deliveryBusy ? "Updating…" : "Report failure"}</button>}
           </div>
           {deliveryError && <p className="rider-availability-feedback error" role="alert">{deliveryError}</p>}
           {["ACCEPTED", "PICKED_UP", "OUT_FOR_DELIVERY"].includes(currentDelivery.deliveryStatus) && <div className="rider-mobile-sticky-action">
@@ -1711,11 +1716,11 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
                   {p === "7d" ? "7 days" : p === "30d" ? "30 days" : "All time"}
                 </button>
               ))}
-              <button type="button" onClick={() => void downloadRiderFinancialCsv()}>Export CSV</button>
+              <button type="button" className="owner-action-pill" onClick={() => void downloadRiderFinancialCsv()}>Export CSV</button>
             </div>
           </div>
           {earningsLoading && !earnings ? (
-            <p className="rider-cash-ledger-empty" role="status">Loading earnings summaryâ€¦</p>
+            <p className="rider-cash-ledger-empty" role="status">Loading earnings summary…</p>
           ) : earnings ? (
             <>
               <div className="rider-cash-ledger-summary">
@@ -1731,8 +1736,8 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
                     {earnings.recentDeliveries.slice(0, 10).map((trip) => (
                       <article key={trip.deliveryId}>
                         <div>
-                          <strong>#{trip.orderReference} Â· {trip.restaurantName}</strong>
-                          <small>{trip.paymentMethod} Â· {new Date(trip.deliveredAt).toLocaleString()}</small>
+                          <strong>#{trip.orderReference} · {trip.restaurantName}</strong>
+                          <small>{trip.paymentMethod} · {new Date(trip.deliveredAt).toLocaleString()}</small>
                         </div>
                         <div><strong>{formatUsdCents(trip.deliveryFeeCents)}</strong></div>
                       </article>
@@ -1747,8 +1752,8 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
           {earnings && <RiderPayoutsPanel />}
         </section>
         <section className="rider-cash-ledger" id="rider-cash-ledger" aria-labelledby="rider-cash-ledger-heading">
-          <div className="rider-cash-ledger-heading"><div><span>COD RECONCILIATION</span><h2 id="rider-cash-ledger-heading">Cash ledger</h2><p>Only confirmed delivery COD collections count toward cash available to return.</p></div><button type="button" onClick={() => setCashLedgerReload((current) => current + 1)} disabled={cashLedgerLoading}>Refresh</button></div>
-          {cashLedgerLoading && <p className="rider-cash-ledger-empty" role="status">Loading cash ledgerâ€¦</p>}
+          <div className="rider-cash-ledger-heading"><div><span>COD RECONCILIATION</span><h2 id="rider-cash-ledger-heading">Cash ledger</h2><p>Only confirmed delivery COD collections count toward cash available to return.</p></div><button type="button" className="owner-action-pill" onClick={() => setCashLedgerReload((current) => current + 1)} disabled={cashLedgerLoading}>Refresh</button></div>
+          {cashLedgerLoading && <p className="rider-cash-ledger-empty" role="status">Loading cash ledger…</p>}
           {cashLedgerError && <div className="rider-cash-ledger-error" role="alert"><span>{cashLedgerError}</span><button type="button" onClick={() => setCashLedgerReload((current) => current + 1)}>Try again</button></div>}
           {!cashLedgerLoading && cashLedger && <>
             <div className="rider-cash-ledger-summary">
@@ -1761,19 +1766,19 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
               <div><h3>Submit cash return</h3><p>Enter the amount physically handed to the admin. Pending submissions reserve this amount immediately.</p></div>
               <label>Amount (USD)<input type="number" min="0.01" step="0.01" max={(cashLedger.summary.available / 100).toFixed(2)} value={cashReturnAmount} onChange={(event) => setCashReturnAmount(event.target.value)} disabled={cashReturnBusy || Boolean(cashReturnRequestId && cashReturnError)} placeholder="0.00" required /></label>
               <label>Optional note<input type="text" maxLength={200} value={cashReturnNote} onChange={(event) => setCashReturnNote(event.target.value)} disabled={cashReturnBusy || Boolean(cashReturnRequestId && cashReturnError)} placeholder="Deposit reference or note" /></label>
-              <button type="submit" disabled={cashReturnBusy || cashLedger.summary.available <= 0 || !cashReturnAmount.trim()}>{cashReturnBusy ? "Submittingâ€¦" : cashReturnRequestId && cashReturnError ? "Retry same submission" : "Submit cash return"}</button>
+              <button type="submit" className="owner-primary" disabled={cashReturnBusy || cashLedger.summary.available <= 0 || !cashReturnAmount.trim()}>{cashReturnBusy ? "Submitting…" : cashReturnRequestId && cashReturnError ? "Retry same submission" : "Submit cash return"}</button>
               {cashReturnNotice && <p className="rider-cash-return-notice" role="status">{cashReturnNotice}</p>}
               {cashReturnError && <p className="rider-cash-return-error" role="alert">{cashReturnError}</p>}
             </form>
             <div className="rider-cash-ledger-grid">
               <section><h3>Collected delivery cash</h3>{cashLedger.collections.length ? cashLedger.collections.map((item) => <article key={item.collectionEventId}>
-                <div><strong>Order #{item.orderReference}</strong><small>{item.deliveryId ? `Delivery ${item.deliveryId}` : "Delivery record unavailable"} Â· {item.deliveryStatus?.replaceAll("_", " ") ?? "Status unavailable"}</small></div>
+                <div><strong>Order #{item.orderReference}</strong><small>{item.deliveryId ? `Delivery ${item.deliveryId}` : "Delivery record unavailable"} · {item.deliveryStatus?.replaceAll("_", " ") ?? "Status unavailable"}</small></div>
                 <div><strong>{new Intl.NumberFormat("en-US", { style: "currency", currency: cashLedger.summary.currency }).format(item.collectedAmount / 100)}</strong><small>{new Date(item.collectedAt).toLocaleString()}</small></div>
                 <span>Available from order: {new Intl.NumberFormat("en-US", { style: "currency", currency: cashLedger.summary.currency }).format(item.availableAmount / 100)}</span>
               </article>) : <p className="rider-cash-ledger-empty">No delivery COD cash has been collected.</p>}</section>
               <section><h3>Cash return history</h3>{cashLedger.returns.length ? cashLedger.returns.map((item) => <article key={item.id}>
                 <div><strong>{new Intl.NumberFormat("en-US", { style: "currency", currency: item.currency }).format(item.amount / 100)}</strong><span className={`rider-cash-return-status ${item.status.toLowerCase()}`}>{item.status.replaceAll("_", " ")}</span></div>
-                <small>{new Date(item.submittedAt).toLocaleString()} Â· {item.allocations.map((allocation) => `#${allocation.orderReference}`).join(", ")}</small>
+                <small>{new Date(item.submittedAt).toLocaleString()} · {item.allocations.map((allocation) => `#${allocation.orderReference}`).join(", ")}</small>
                 {item.note && <small>{item.note}</small>}
                 {item.rejectionReason && <small className="rider-cash-return-error">Admin: {item.rejectionReason}</small>}
               </article>) : <p className="rider-cash-ledger-empty">No cash returns have been submitted.</p>}</section>
@@ -1786,11 +1791,16 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
           <article><span>EMAIL</span><strong>{dashboard.profile.email}</strong></article>
           <article><span>CNIC</span><strong>{dashboard.profile.cnicMasked || "Not submitted"}</strong></article>
           <article><span>LICENSE</span><strong>{dashboard.profile.licenseMasked || "Not submitted"}</strong></article>
-          <article><span>VEHICLE</span><strong>{dashboard.profile.vehicleMakeModel || "Not submitted"} Â· {dashboard.profile.vehicleColor || "â€”"}</strong><small>{dashboard.profile.vehicleRegistrationMasked || "Registration not submitted"}</small></article>
+          <article><span>VEHICLE</span><strong>{dashboard.profile.vehicleMakeModel || "Not submitted"} · {dashboard.profile.vehicleColor || "—"}</strong><small>{dashboard.profile.vehicleRegistrationMasked || "Registration not submitted"}</small></article>
         </section>
         <section className="owner-resubmit" id="rider-profile-editor">
-          <h2>Update contact &amp; vehicle details</h2>
-          <p>Update operational phone, address, or vehicle details. Identity and license documents remain Admin-verified.</p>
+          <div className="rider-section-heading">
+            <div>
+              <span>CONTACT &amp; VEHICLE</span>
+              <h2>Update contact &amp; vehicle details</h2>
+              <p>Update operational phone, address, or vehicle details. Identity and license documents remain Admin-verified.</p>
+            </div>
+          </div>
           <form className="owner-payout-form" onSubmit={async (e: FormEvent) => {
             e.preventDefault();
             setProfileBusy(true);
@@ -1819,7 +1829,7 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
             <label>Vehicle make<input value={profileForm.vehicleMake} maxLength={60} placeholder="e.g. Honda" onChange={(e) => setProfileForm((p) => ({ ...p, vehicleMake: e.target.value }))} /></label>
             <label>Vehicle model<input value={profileForm.vehicleModel} maxLength={60} placeholder="e.g. CD 70" onChange={(e) => setProfileForm((p) => ({ ...p, vehicleModel: e.target.value }))} /></label>
             <label>Vehicle color<input value={profileForm.vehicleColor} maxLength={40} placeholder="e.g. Red" onChange={(e) => setProfileForm((p) => ({ ...p, vehicleColor: e.target.value }))} /></label>
-            <button type="submit" className={`owner-primary${profileBusy ? " bw-loading-button-parent" : ""}`} disabled={profileBusy}>{profileBusy && <BiteWayLoading variant="button" message="Saving rider profile" />}{profileBusy ? "Savingâ€¦" : "Save vehicle & profile"}</button>
+            <button type="submit" className={`owner-primary${profileBusy ? " bw-loading-button-parent" : ""}`} disabled={profileBusy}>{profileBusy && <BiteWayLoading variant="button" message="Saving rider profile" />}{profileBusy ? "Saving…" : "Save vehicle & profile"}</button>
           </form>
           {profileNotice && <p className="rider-availability-feedback success" role="status">{profileNotice}</p>}
           {profileError && <p className="rider-availability-feedback error" role="alert">{profileError}</p>}
@@ -1833,14 +1843,22 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
             }}
           />
           {resubmitNotice && <p className="rider-availability-feedback success" role="status">{resubmitNotice}</p>}
-          <h2>Submitted documents</h2>
+          <div className="rider-section-heading" style={{ marginTop: 18 }}>
+            <div>
+              <span>VERIFICATION VAULT</span>
+              <h2>Submitted documents</h2>
+            </div>
+          </div>
           <div className="restaurant-document-buttons">{documents.map(([label, document]) => <button key={label} type="button" className="restaurant-action-secondary" disabled={!document} onClick={() => document && void viewDocument(document.documentId, document.originalName)}>{document ? `View ${label}` : `${label}: Not submitted`}</button>)}</div>
-          {documentUrl && <div className="rider-document-viewer">{documentName && <button type="button" onClick={() => setDocumentUrl("")}>Close document</button>}<img src={documentUrl} alt={documentName} /></div>}
+          {documentUrl && <div className="rider-document-viewer">{documentName && <button type="button" className="owner-action-pill" onClick={() => setDocumentUrl("")}>Close document</button>}<img src={documentUrl} alt={documentName} /></div>}
         </section>
         <section className="owner-resubmit" id="rider-delivery-history">
           <div className="rider-section-heading">
-            <h2>Delivery history ({deliveryHistory.length})</h2>
-            <div className="rider-history-actions">
+            <div>
+              <span>COMPLETED &amp; PAST TRIPS</span>
+              <h2>Delivery history ({deliveryHistory.length})</h2>
+            </div>
+            <div className="rider-history-actions bw-seg-tabs">
               {(["ALL", "DELIVERED", "FAILED", "CANCELLED"] as const).map((statusKey) => (
                 <button
                   key={statusKey}
@@ -1853,6 +1871,11 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
               ))}
             </div>
           </div>
+          <div className="bw-kpi-grid" aria-label="Delivery history summary" style={{ marginBottom: 14 }}>
+            <article className="bw-kpi-card"><span>TOTAL HISTORY</span><strong>{deliveryHistory.length}</strong><small>Past delivery trips</small></article>
+            <article className="bw-kpi-card"><span>DELIVERED</span><strong>{deliveryHistory.filter((i) => i.deliveryStatus === "DELIVERED").length}</strong><small>Completed drops</small></article>
+            <article className="bw-kpi-card"><span>FAILED / CANCELLED</span><strong>{deliveryHistory.filter((i) => i.deliveryStatus === "FAILED" || i.deliveryStatus === "CANCELLED").length}</strong><small>Closed exceptions</small></article>
+          </div>
           {(() => {
             const visibleHistory = deliveryHistory.filter((item) => historyFilter === "ALL" || item.deliveryStatus === historyFilter);
             if (!visibleHistory.length) {
@@ -1862,11 +1885,11 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
               <div className="rider-stack-list">
                 {visibleHistory.map((item) => (
                   <article key={item.deliveryId}>
-                    <strong>Order #{item.orderReference} Â· {item.deliveryStatus.replaceAll("_", " ")}</strong>
+                    <strong>Order #{item.orderReference} · {item.deliveryStatus.replaceAll("_", " ")}</strong>
                     <small>
                       {item.restaurantName ?? item.restaurant?.name ?? "Restaurant"}
-                      {typeof item.deliveryFeeCents === "number" ? ` Â· Fee ${formatUsdCents(item.deliveryFeeCents)}` : ""}
-                      {item.deliveredAt ? ` Â· Delivered ${new Date(item.deliveredAt).toLocaleString()}` : ""}
+                      {typeof item.deliveryFeeCents === "number" ? ` · Fee ${formatUsdCents(item.deliveryFeeCents)}` : ""}
+                      {item.deliveredAt ? ` · Delivered ${new Date(item.deliveredAt).toLocaleString()}` : ""}
                     </small>
                     {item.failureReason && <small className="rider-cash-return-error">Failure reason: {item.failureReason}</small>}
                     {item.proofOfDelivery && (
@@ -1884,6 +1907,7 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
         <section className="owner-resubmit" id="rider-support">
           <div className="rider-section-heading">
             <div>
+              <span>RIDER HELP DESK</span>
               <h2>Rider support &amp; report an issue</h2>
               <p className="rider-section-description">Report delivery issues, COD discrepancies, or vehicle emergencies, or escalate directly to Admin.</p>
             </div>
@@ -1936,9 +1960,9 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
             </label>
             <label>
               Issue description
-              <textarea minLength={3} maxLength={2000} required rows={2} value={supportMessage} onChange={(e) => setSupportMessage(e.target.value)} placeholder="Describe what happenedâ€¦" />
+              <textarea minLength={3} maxLength={2000} required rows={2} value={supportMessage} onChange={(e) => setSupportMessage(e.target.value)} placeholder="Describe what happened…" />
             </label>
-            <button type="submit" className="owner-primary" disabled={supportBusy}>{supportBusy ? "Submittingâ€¦" : "Report issue"}</button>
+            <button type="submit" className="owner-primary" disabled={supportBusy}>{supportBusy ? "Submitting…" : "Report issue"}</button>
           </form>
           {supportNotice && <p className="rider-availability-feedback success" role="status">{supportNotice}</p>}
           {supportError && <p className="rider-availability-feedback error" role="alert">{supportError}</p>}
@@ -1959,12 +1983,12 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
                   <div className="rider-support-ticket-reply-row">
                     <input
                       type="text"
-                      placeholder="Follow-up noteâ€¦"
+                      placeholder="Follow-up note…"
                       value={ticketReplies[ticket.id] ?? ""}
                       onChange={(e) => setTicketReplies((prev) => ({ ...prev, [ticket.id]: e.target.value }))}
                       className="rider-support-ticket-reply"
                     />
-                    <button type="button" disabled={supportBusy || !(ticketReplies[ticket.id] ?? "").trim()} onClick={async () => {
+                    <button type="button" className="owner-action-pill" disabled={supportBusy || !(ticketReplies[ticket.id] ?? "").trim()} onClick={async () => {
                       const txt = (ticketReplies[ticket.id] ?? "").trim();
                       if (!txt) return;
                       setSupportBusy(true);
@@ -1977,7 +2001,7 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
                       } finally { setSupportBusy(false); }
                     }}>Reply</button>
                     {ticket.status === "OPEN" && (
-                      <button type="button" disabled={supportBusy} onClick={async () => {
+                      <button type="button" className="owner-action-pill" disabled={supportBusy} onClick={async () => {
                         setSupportBusy(true);
                         try {
                           const updated = await escalateSupportTicket(ticket.id);

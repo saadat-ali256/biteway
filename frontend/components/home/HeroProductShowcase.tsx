@@ -68,24 +68,58 @@ export function HeroProductShowcase({
       onFocusCapture={() => setPaused(true)}
       onBlurCapture={() => setPaused(false)}
     >
-      {/* BiteWay Teal editorial doodle accents inspired by hand-drawn bursts & speech bubbles */}
+      {/* Hand-drawn chalk-style sparkles, swirl loop, burst lines & board accent strokes */}
       <svg className={styles.heroDoodles} viewBox="0 0 520 460" fill="none" aria-hidden="true">
-        <g stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" opacity="0.58">
-          <path d="M352 46 L362 20 M372 52 L392 32 M334 58 L322 32" />
-          <path d="M446 210 L476 200 M448 232 L482 238 M438 252 L466 274" />
-          <path d="M46 248 Q64 232 58 212 Q52 192 72 182" />
-          <path d="M412 316 Q428 334 404 344 Q388 352 406 370" />
-          <path d="M126 352 L106 374 M142 366 L128 394" />
+        <g stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" opacity="0.8">
+          {/* Top-center burst lines */}
+          <path d="M276 48 L280 22 M296 54 L310 30 M256 54 L244 28" />
+          {/* Right burst lines */}
+          <path d="M440 218 L470 208 M442 238 L476 244 M432 258 L460 278" />
+          {/* Left swirl & burst */}
+          <path d="M44 242 C60 224 64 202 50 194 C38 186 30 204 44 214 C56 222 72 212 78 196" />
+          <path d="M74 278 L46 286 M80 296 L56 312 M68 262 L44 256" />
+          {/* Bottom board chalk underline accents matching reference */}
+          <path d="M72 346 L236 376" opacity="0.85" />
+          <path d="M444 328 L466 316" opacity="0.72" />
         </g>
-        <g fill="currentColor" opacity="0.48">
-          <path d="M84 114 L88 126 L100 130 L88 134 L84 146 L80 134 L68 130 L80 126 Z" />
-          <path d="M438 118 L442 128 L452 132 L442 136 L438 146 L434 136 L424 132 L434 128 Z" />
-          <circle cx="96" cy="312" r="4" />
-          <circle cx="430" cy="84" r="3.5" />
+        {/* 4-point chalk stars */}
+        <g fill="currentColor" opacity="0.78">
+          <path d="M92 152 L96 162 L106 166 L96 170 L92 180 L88 170 L78 166 L88 162 Z" />
+          <path d="M428 166 L432 178 L444 182 L432 186 L428 198 L424 186 L412 182 L424 178 Z" />
+          <circle cx="116" cy="242" r="3" opacity="0.6" />
+          <circle cx="404" cy="96" r="3" opacity="0.6" />
         </g>
       </svg>
 
-      {/* Floating editorial rating speech bubble (primary) */}
+      {/* Rising translucent hot aroma steam plumes above the dish */}
+      <div className={styles.heroSteamWrap} aria-hidden="true">
+        <svg className={styles.heroSteamSvg} viewBox="0 0 220 150" fill="none">
+          <defs>
+            <linearGradient id="bwSteamGrad" x1="0" y1="150" x2="0" y2="0" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#ffffff" stopOpacity="0" />
+              <stop offset="35%" stopColor="#ffffff" stopOpacity="0.32" />
+              <stop offset="75%" stopColor="#e6fffa" stopOpacity="0.18" />
+              <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          <path
+            className={styles.heroSteamWispOne}
+            d="M95 144 C78 112 118 92 102 60 C86 30 62 24 72 8 C80 -4 106 10 98 28"
+            stroke="url(#bwSteamGrad)"
+            strokeWidth="12"
+            strokeLinecap="round"
+          />
+          <path
+            className={styles.heroSteamWispTwo}
+            d="M128 144 C146 110 108 88 128 54 C146 24 170 28 164 12 C158 -2 132 12 140 28"
+            stroke="url(#bwSteamGrad)"
+            strokeWidth="10"
+            strokeLinecap="round"
+          />
+        </svg>
+      </div>
+
+      {/* Floating chalk-outlined rating speech bubble (left) */}
       {activeSlide && ratingLabel && (
         <div
           key={`rating-${activeSlide.id}`}
@@ -93,27 +127,35 @@ export function HeroProductShowcase({
           aria-label={`Rated ${ratingLabel} out of 5 stars`}
         >
           <span className={styles.heroSpeechValue}>{ratingLabel}</span>
-          <Star size={16} className={styles.heroSpeechStar} fill="#f59e0b" color="#f59e0b" aria-hidden="true" />
+          <Star size={17} className={styles.heroSpeechStar} fill="#fbbf24" color="#fbbf24" aria-hidden="true" />
           {typeof activeSlide.reviewCount === "number" && activeSlide.reviewCount > 0 && (
             <small className={styles.heroSpeechCount}>({activeSlide.reviewCount})</small>
           )}
         </div>
       )}
 
-      {/* Secondary floating speech bubble (badge / discount / pick) */}
-      {activeSlide && (activeSlide.badgeText || activeSlide.discountPercent > 0) && (
+      {/* Secondary floating chalk speech bubble (right: curated badge / discount / rating highlight) */}
+      {activeSlide && (activeSlide.badgeText || activeSlide.discountPercent > 0 || ratingLabel) && (
         <div
           key={`badge-${activeSlide.id}`}
           className={`${styles.heroSpeechBubble} ${styles.heroSpeechBadge}`}
         >
-          <Sparkles size={13} aria-hidden="true" />
-          <span>{activeSlide.badgeText || `${activeSlide.discountPercent}% OFF`}</span>
+          {activeSlide.badgeText || activeSlide.discountPercent > 0 ? (
+            <>
+              <Sparkles size={13} color="#fbbf24" aria-hidden="true" />
+              <span>{activeSlide.badgeText || `${activeSlide.discountPercent}% OFF`}</span>
+            </>
+          ) : (
+            <>
+              <span className={styles.heroSpeechValue}>{ratingLabel}</span>
+              <Star size={16} className={styles.heroSpeechStar} fill="#fbbf24" color="#fbbf24" aria-hidden="true" />
+            </>
+          )}
         </div>
       )}
 
-      {/* Animated circular spotlight stage for one-by-one dish photography */}
+      {/* Organic wooden-platter spotlight stage for sequential one-by-one dish showcase */}
       <div className={styles.heroSpotlightStage}>
-        <div className={styles.heroStageRing} aria-hidden="true" />
         {activeSlide ? (
           <Link
             key={activeSlide.id}
@@ -146,6 +188,15 @@ export function HeroProductShowcase({
             />
           </div>
         )}
+
+        {/* Warm dark-walnut wooden serving board pedestal under the product */}
+        <svg className={styles.heroServingBoard} viewBox="0 0 380 86" fill="none" aria-hidden="true">
+          <ellipse cx="190" cy="60" rx="172" ry="18" fill="rgb(4 47 46 / 45%)" />
+          <path d="M24 38 L292 20 C316 18 338 22 354 30 C366 36 364 46 346 49 L92 67 C68 69 40 62 24 52 C14 46 14 40 24 38 Z" fill="#3a2214" />
+          <path d="M24 38 L292 20 C316 18 338 22 354 30 L354 38 C364 43 361 52 344 55 L92 73 C68 75 40 68 24 58 C16 52 16 44 24 38 Z" fill="#26150b" />
+          <path d="M32 39 L290 22 C312 20 332 23 346 30 L94 60 C72 62 46 56 32 47 Z" fill="#4f301d" />
+          <ellipse cx="188" cy="40" rx="112" ry="11" fill="rgb(15 23 42 / 24%)" />
+        </svg>
       </div>
 
       {/* Bottom dish summary + sequential switcher */}

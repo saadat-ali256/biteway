@@ -185,6 +185,7 @@ export function MenuCustomizationsPanel({ adminRestaurantId }: { adminRestaurant
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [previewing, setPreviewing] = useState(false);
+  const [livePreviewSelectedIds, setLivePreviewSelectedIds] = useState<string[]>([]);
 
   const loadData = useCallback(async () => {
     const [groupRes, menuRes] = await Promise.all([
@@ -726,6 +727,105 @@ export function MenuCustomizationsPanel({ adminRestaurantId }: { adminRestaurant
           </div>
         </form>
 
+        <div style={{ display: "flex", flexDirection: "column", gap: 16, minWidth: 0 }}>
+        <section className="bw-builder-card bw-live-preview-box" aria-label="Live customization customer preview">
+          <div className="owner-operations-heading" style={{ marginBottom: 4 }}>
+            <div>
+              <span>LIVE CUSTOMER PREVIEW</span>
+              <h3>Interactive preview on menu</h3>
+            </div>
+            <button
+              type="button"
+              className="owner-action-pill"
+              disabled={previewGroup.options.length === 0}
+              onClick={() => setPreviewing(true)}
+            >
+              <Eye size={14} style={{ marginRight: 5 }} /> Full modal
+            </button>
+          </div>
+          {(() => {
+            const activeIds = livePreviewSelectedIds.filter((id) => previewGroup.options.some((o) => o.id === id && o.isAvailable));
+            const extraCents = previewGroup.options
+              .filter((o) => activeIds.includes(o.id))
+              .reduce((sum, o) => sum + o.priceCents, 0);
+            const liveUnitCents = previewProduct.price + extraCents;
+            const maxAllow = previewGroup.selectionType === "SINGLE" ? 1 : Math.max(1, previewGroup.maxSelections);
+            return (
+              <div className="bw-live-custom-preview">
+                <div className="bw-live-card-top">
+                  <strong>{previewProduct.name}</strong>
+                  <b>Base {money(previewProduct.price)}</b>
+                </div>
+                <div className="bw-custom-group" style={{ marginTop: 8 }}>
+                  <div className="bw-custom-group-head">
+                    <div>
+                      <h3 style={{ fontSize: 14 }}>
+                        {previewGroup.name}
+                        <span className={`bw-chip ${previewGroup.isRequired ? "bw-chip--required" : "bw-chip--optional"}`}>
+                          {previewGroup.isRequired ? "Required" : "Optional"}
+                        </span>
+                      </h3>
+                      {previewGroup.description && <p>{previewGroup.description}</p>}
+                    </div>
+                    <span className="bw-custom-group-rule">
+                      {previewGroup.selectionType === "SINGLE" ? "Select 1" : `Up to ${maxAllow}`}
+                    </span>
+                  </div>
+                  {previewGroup.options.length === 0 ? (
+                    <small style={{ color: "#64748b" }}>Add at least one option on the left to preview customer choices here.</small>
+                  ) : (
+                    <div className="bw-custom-options" style={{ gridTemplateColumns: "1fr" }}>
+                      {previewGroup.options.map((opt) => {
+                        const checked = activeIds.includes(opt.id);
+                        return (
+                          <label
+                            key={opt.id}
+                            className={`bw-custom-option${checked ? " is-selected" : ""}${!opt.isAvailable ? " is-disabled" : ""}`}
+                          >
+                            <span className="bw-custom-option-left">
+                              <input
+                                type={previewGroup.selectionType === "SINGLE" ? "radio" : "checkbox"}
+                                name="bw-live-preview-opt"
+                                checked={checked}
+                                disabled={!opt.isAvailable}
+                                onChange={() => {
+                                  if (previewGroup.selectionType === "SINGLE") {
+                                    setLivePreviewSelectedIds([opt.id]);
+                                  } else {
+                                    setLivePreviewSelectedIds((prev) =>
+                                      prev.includes(opt.id)
+                                        ? prev.filter((id) => id !== opt.id)
+                                        : prev.length < maxAllow
+                                          ? [...prev, opt.id]
+                                          : prev
+                                    );
+                                  }
+                                }}
+                              />
+                              <span className="bw-custom-option-name">{opt.name}</span>
+                            </span>
+                            {!opt.isAvailable ? (
+                              <span className="bw-custom-option-oos">Out of stock</span>
+                            ) : (
+                              <span className={`bw-custom-option-price${opt.priceCents === 0 ? " is-free" : ""}`}>
+                                {opt.priceCents === 0 ? "Free" : `+${money(opt.priceCents)}`}
+                              </span>
+                            )}
+                          </label>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+                <div className="bw-live-preview-total">
+                  <span>Live customer total</span>
+                  <strong>{money(liveUnitCents)}</strong>
+                </div>
+              </div>
+            );
+          })()}
+        </section>
+
         <section className="bw-builder-card">
           <div className="owner-operations-heading">
             <h3>Saved customization groups ({filteredGroups.length})</h3>
@@ -796,6 +896,7 @@ export function MenuCustomizationsPanel({ adminRestaurantId }: { adminRestaurant
             </div>
           )}
         </section>
+        </div>
       </div>
 
       {previewing && (

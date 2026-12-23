@@ -136,12 +136,12 @@
   flex-direction: column;
   gap: 12px;
   overflow: auto;
-  padding: 24px 16px 18px;
+  padding: 22px 16px 18px;
   border: 0;
-  border-right: 1px solid var(--bw-border);
+  border-right: 1px solid rgb(255 255 255 / 14%);
   border-radius: 0;
-  background: #fff;
-  box-shadow: none;
+  background: linear-gradient(180deg, #07746d 0%, #055f59 100%);
+  box-shadow: 4px 0 24px rgb(4 47 46 / 14%);
 }
 
 .admin-drawer-head,
@@ -151,7 +151,7 @@
   justify-content: space-between;
   gap: 10px;
   flex: none;
-  margin: 0 0 14px;
+  margin: 0 0 12px;
 }
 
 .admin-drawer-head .admin-brand,
@@ -169,7 +169,11 @@
 .admin-navigation-menu .admin-brand,
 .owner-navigation-menu .owner-brand {
   min-height: 48px;
-  color: var(--bw-ink);
+  padding: 7px 11px;
+  border-radius: 13px;
+  background: #ffffff;
+  color: #064e49;
+  box-shadow: 0 6px 18px rgb(4 47 46 / 22%);
 }
 
 .admin-brand-mark,
@@ -182,13 +186,13 @@
 
 .admin-brand small,
 .owner-brand small {
-  color: var(--bw-muted);
+  color: #0d9488;
 }
 
 .admin-nav-label,
 .admin-nav-label.secondary {
   padding: 16px 11px 8px;
-  color: #89949a;
+  color: rgb(255 255 255 / 66%);
   font-size: 9px;
   letter-spacing: 1.15px;
 }
@@ -208,34 +212,44 @@
   height: auto;
   padding: 0 12px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 11px;
   background: transparent;
-  color: #657079;
+  color: rgb(255 255 255 / 88%);
   font: 650 12px/1.35 "DM Sans", sans-serif;
   text-align: left;
   text-decoration: none;
-  transition: background-color 160ms ease, color 160ms ease, transform 160ms ease;
+  transition: background-color 160ms ease, color 160ms ease, transform 160ms ease, box-shadow 160ms ease;
 }
 
 .admin-nav-item:hover,
 .owner-navigation-links a:hover,
 .owner-navigation-links button:not(:disabled):hover {
-  background: #f0f8f7;
-  color: var(--bw-primary-hover);
+  background: rgb(255 255 255 / 15%);
+  color: #ffffff;
+  transform: translateX(3px);
 }
 
 .admin-nav-item.active,
 .owner-navigation-links a.active,
 .owner-navigation-links button.active {
-  background: var(--bw-primary-soft);
-  color: var(--bw-primary-hover);
+  background: #ffffff;
+  color: #065f59;
   font-weight: 750;
+  box-shadow: 0 8px 20px rgb(4 47 46 / 26%);
+}
+
+.admin-nav-item.active:hover,
+.owner-navigation-links a.active:hover,
+.owner-navigation-links button.active:hover {
+  background: #ffffff;
+  color: #065f59;
+  transform: none;
 }
 
 .admin-nav-item.workspace-nav-pending,
 .owner-navigation-links button.workspace-nav-pending {
   justify-content: flex-start;
-  color: #8a969b;
+  color: rgb(255 255 255 / 48%);
   cursor: not-allowed;
   opacity: 0.78;
 }
@@ -243,14 +257,14 @@
 .admin-nav-item.workspace-nav-pending:hover,
 .owner-navigation-links button.workspace-nav-pending:hover {
   background: transparent;
-  color: #8a969b;
+  color: rgb(255 255 255 / 48%);
   transform: none;
 }
 
 .admin-nav-item.workspace-nav-pending small,
 .owner-navigation-links button.workspace-nav-pending small {
   margin-left: auto;
-  color: #78878d;
+  color: rgb(255 255 255 / 62%);
   font-size: 8px;
   font-weight: 700;
 }
@@ -259,9 +273,9 @@
 .owner-navigation-links .active::before {
   position: absolute;
   inset: 9px auto 9px 0;
-  width: 3px;
+  width: 3.5px;
   border-radius: 0 4px 4px 0;
-  background: var(--bw-primary);
+  background: #2dd4bf;
   content: "";
 }
 
@@ -271,8 +285,13 @@
   display: inline-grid;
   width: 22px;
   place-items: center;
-  color: var(--bw-primary-hover);
+  color: rgb(204 251 241 / 92%);
   font-size: 15px;
+}
+
+.admin-nav-item.active .admin-nav-icon,
+.owner-navigation-links .active > span:first-child {
+  color: #0d9488;
 }
 
 .admin-nav-icon svg,
@@ -284,7 +303,8 @@
 .admin-sidebar-bottom {
   margin-top: auto;
   padding: 16px 3px 0;
-  border-top: 1px solid var(--bw-border);
+  border-top: 1px solid rgb(255 255 255 / 16%);
+  color: #ffffff;
 }
 
 .admin-user-copy strong,
@@ -292,26 +312,47 @@
   color: var(--bw-ink);
 }
 
+.admin-sidebar-bottom .admin-user-copy strong {
+  color: #ffffff;
+}
+
 .admin-user-copy small,
 .owner-header-user small {
   color: var(--bw-muted);
 }
 
+.admin-sidebar-bottom .admin-user-copy small {
+  color: rgb(255 255 255 / 72%);
+}
+
 .admin-avatar {
-  border-color: var(--bw-primary-border);
-  background: var(--bw-primary-soft);
-  color: var(--bw-primary-hover);
+  border-color: rgb(255 255 255 / 28%);
+  background: rgb(255 255 255 / 16%);
+  color: #ffffff;
 }
 
 .admin-logout,
 .owner-signout {
   min-height: 42px;
   height: auto;
-  border: 1px solid var(--bw-border);
-  border-radius: 9px;
-  background: #fff;
-  color: #5c6870;
+  border: 1px solid rgb(255 255 255 / 22%);
+  border-radius: 10px;
+  background: rgb(255 255 255 / 10%);
+  color: #ffffff;
+  font-weight: 650;
   cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.admin-logout:hover,
+.owner-signout:hover:not(:disabled) {
+  border-color: rgb(255 255 255 / 38%);
+  background: rgb(255 255 255 / 18%);
+}
+
+.owner-navigation-menu .owner-nav-badge {
+  background: #ffffff;
+  color: #065f59;
 }
 
 .admin-header,
@@ -996,9 +1037,9 @@ color: #fff;
   display: none;
   min-width: 0;
   padding: 10px 12px;
-  border: 1px solid var(--bw-border);
+  border: 1px solid rgb(255 255 255 / 20%);
   border-radius: 10px;
-  background: var(--bw-surface-soft);
+  background: rgb(255 255 255 / 12%);
 }
 
 .owner-drawer-account strong,
@@ -1011,13 +1052,13 @@ color: #fff;
 }
 
 .owner-drawer-account strong {
-  color: var(--bw-ink);
+  color: #ffffff;
   font-size: 12px;
 }
 
 .owner-drawer-account small {
   margin-top: 2px;
-  color: var(--bw-muted);
+  color: rgb(255 255 255 / 76%);
   font-size: 11px;
 }
 
@@ -1450,19 +1491,19 @@ color: #fff;
     width: 40px;
     height: 40px;
     flex: none;
-    border: 1px solid var(--bw-border);
+    border: 1px solid rgb(255 255 255 / 28%);
     border-radius: 10px;
-    background: #fff;
-    color: var(--bw-ink);
+    background: rgb(255 255 255 / 14%);
+    color: #ffffff;
     cursor: pointer;
     transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
   }
 
   .admin-drawer-close:hover,
   .owner-drawer-close:hover {
-    background: var(--bw-primary-soft);
-    border-color: var(--bw-primary-border);
-    color: var(--bw-primary-hover);
+    background: rgb(255 255 255 / 26%);
+    border-color: rgb(255 255 255 / 44%);
+    color: #ffffff;
   }
 
   .admin-navigation-menu,

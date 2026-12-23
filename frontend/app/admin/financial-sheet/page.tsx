@@ -229,7 +229,7 @@ export default function AdminFinancialSheetPage() {
       <AdminSidebar user={user} open={sidebarOpen} onClose={() => setSidebarOpen(false)} onLogout={() => void signOut()} loggingOut={loggingOut} currentSection="payments" />
       <div className="admin-main">
         <AdminHeader user={user} menuOpen={sidebarOpen} onMenuClick={() => setSidebarOpen((open) => !open)} />
-        <main className="admin-content">
+        <main className="admin-content bw-dash-view">
           <section className="admin-page-heading">
             <div>
               <span className="admin-eyebrow">FINANCIAL REPORTING</span>
@@ -242,6 +242,12 @@ export default function AdminFinancialSheetPage() {
               </button>
               <div className="admin-live-tag"><i /> {loading ? "Loading all records" : "All records loaded"}</div>
             </div>
+          </section>
+
+          <section className="bw-kpi-grid" aria-label="Financial ledger record counts">
+            <article className="bw-kpi-card"><span>Order Payments</span><strong>{sheets ? sheets.payments.length : "—"}</strong><small>Complete ledger rows</small></article>
+            <article className="bw-kpi-card"><span>Payout Records</span><strong>{sheets ? sheets.payouts.length : "—"}</strong><small>Restaurant &amp; rider payouts</small></article>
+            <article className="bw-kpi-card"><span>Cash Return Rows</span><strong>{sheets ? sheets.cash.length : "—"}</strong><small>COD remittances</small></article>
           </section>
 
           {error && <div className="admin-error" role="alert"><div><strong>Financial sheet unavailable</strong><span>{error}</span></div></div>}

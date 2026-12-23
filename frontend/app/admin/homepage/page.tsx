@@ -60,7 +60,7 @@ export default function AdminHomepagePage() {
     <AdminSidebar user={user} open={sidebarOpen} onClose={() => setSidebarOpen(false)} onLogout={() => void signOut()} loggingOut={loggingOut} currentSection="homepage" />
     <div className="admin-main">
       <AdminHeader user={user} menuOpen={sidebarOpen} onMenuClick={() => setSidebarOpen((open) => !open)} section="CMS" />
-      <main className="admin-content">
+      <main className="admin-content bw-dash-view">
         <section className="admin-page-heading">
           <div><span className="admin-eyebrow">SITE MANAGEMENT</span><h1>CMS</h1><p>Manage the public homepage carousel, reorder banner, category images, section copy and footer.</p></div>
           <Link className="admin-primary-button" href="/">View homepage</Link>

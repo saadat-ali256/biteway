@@ -175,7 +175,7 @@ export function AdminCustomersPage() {
     <AdminSidebar user={user} open={sidebarOpen} onClose={() => setSidebarOpen(false)} onLogout={() => void signOut()} loggingOut={loggingOut} currentSection="customers" />
     <div className="admin-main">
       <AdminHeader user={user} section="Customers" menuOpen={sidebarOpen} onMenuClick={() => setSidebarOpen((open) => !open)} />
-      <main className="admin-content admin-customer-content">
+      <main className="admin-content admin-customer-content bw-dash-view">
         <section className="admin-page-heading"><div><span className="admin-eyebrow">CUSTOMER OPERATIONS</span><h1>Customer management</h1><p>Review customer accounts, order history, and account status.</p></div><div className="admin-live-tag"><i /> Live database data</div></section>
         <section className="customer-summary-grid" aria-label="Customer account summary">
           {[

@@ -150,7 +150,7 @@ export default function AdminCashReturnsPage() {
     <AdminSidebar user={user} open={sidebarOpen} onClose={() => setSidebarOpen(false)} onLogout={() => void signOut()} loggingOut={loggingOut} currentSection="cash-returns" />
     <div className="admin-main">
       <AdminHeader user={user} menuOpen={sidebarOpen} onMenuClick={() => setSidebarOpen((open) => !open)} />
-      <main className="admin-content">
+      <main className="admin-content bw-dash-view">
         <section className="admin-page-heading"><div><span className="admin-eyebrow">CASH RECONCILIATION</span><h1>Rider cash returns</h1><p>Review rider remittance submissions and record cash physically received by the platform.</p></div><div className="bw-row-gap-md"><Link href="/admin/financial-sheet" className="admin-primary-button">Open financial sheet</Link><div className="admin-live-tag"><i /> Ledger-backed records</div></div></section>
         {error && <div className="admin-error" role="alert"><div><strong>Cash reconciliation unavailable</strong><span>{error}</span></div><button type="button" onClick={() => setRetry((current) => current + 1)}>Try again</button></div>}
         {success && <p className="admin-cash-return-success" role="status">{success}</p>}

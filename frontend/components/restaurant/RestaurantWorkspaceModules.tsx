@@ -147,10 +147,19 @@ export function RestaurantWorkspaceModules({
   if (loading) return <p role="status">Loading {section}…</p>;
 
   if (section === "inventory") {
+    const trackedCount = menuItems.filter((i) => i.stockQuantity !== null && i.stockQuantity !== undefined).length;
+    const lowStockCount = menuItems.filter((i) => i.stockQuantity !== null && i.stockQuantity !== undefined && i.stockQuantity <= (i.lowStockThreshold ?? 5)).length;
+    const unavailableCount = menuItems.filter((i) => !i.isAvailable).length;
     return <section className="owner-breakdown-panel">
       <div className="owner-breakdown-heading">
         <h3>Menu Inventory</h3>
         <span>Leave stock blank for unlimited availability</span>
+      </div>
+      <div className="bw-kpi-grid" aria-label="Inventory summary" style={{ marginBottom: 14 }}>
+        <article className="bw-kpi-card"><span>MENU ITEMS</span><strong>{menuItems.length}</strong><small>Managed dishes</small></article>
+        <article className="bw-kpi-card"><span>STOCK TRACKED</span><strong>{trackedCount}</strong><small>Limited quantity caps</small></article>
+        <article className="bw-kpi-card"><span>LOW STOCK ALERTS</span><strong>{lowStockCount}</strong><small>At or below threshold</small></article>
+        <article className="bw-kpi-card"><span>UNAVAILABLE</span><strong>{unavailableCount}</strong><small>Paused items</small></article>
       </div>
       {error && <p className="owner-operations-error" role="alert">{error}</p>}
       {notice && <p className="owner-operations-success" role="status">{notice}</p>}
@@ -173,6 +182,7 @@ export function RestaurantWorkspaceModules({
             />
             <button
               type="button"
+              className="owner-action-pill"
               disabled={busy}
               onClick={async () => {
                 setBusy(true);
@@ -203,10 +213,18 @@ export function RestaurantWorkspaceModules({
 
   if (section === "promotions") {
     const promoCoupons = coupons.filter((c) => !c.isProductDeal);
+    const activeDealsCount = deals.filter((d) => d.status === "ACTIVE").length;
+    const activeCouponsCount = promoCoupons.filter((c) => c.isActive).length;
     return <section className="owner-breakdown-panel">
       <div className="owner-breakdown-heading">
         <h3>Promotions &amp; Paid Deals</h3>
         <span>Pay &amp; activate to feature your restaurant on Homepage Deals &amp; apply % off to all your dishes</span>
+      </div>
+      <div className="bw-kpi-grid" aria-label="Promotions summary" style={{ marginBottom: 14 }}>
+        <article className="bw-kpi-card"><span>PAID DEALS</span><strong>{deals.length}</strong><small>Total deal campaigns</small></article>
+        <article className="bw-kpi-card"><span>ACTIVE DEALS</span><strong>{activeDealsCount}</strong><small>Live on Homepage Deals</small></article>
+        <article className="bw-kpi-card"><span>COUPON CODES</span><strong>{promoCoupons.length}</strong><small>Restaurant voucher codes</small></article>
+        <article className="bw-kpi-card"><span>ACTIVE COUPONS</span><strong>{activeCouponsCount}</strong><small>Ready at checkout</small></article>
       </div>
       {error && <p className="owner-operations-error" role="alert">{error}</p>}
       {notice && <p className="owner-operations-success" role="status">{notice}</p>}
@@ -240,7 +258,7 @@ export function RestaurantWorkspaceModules({
         <label>Badge<input value={dealBadge} onChange={(e) => setDealBadge(e.target.value)} maxLength={40} /></label>
         <label>Discount %<input type="number" min="0" max="90" value={dealDiscount} onChange={(e) => setDealDiscount(e.target.value)} required /></label>
         <label>Weeks ($10 / week)<input type="number" min="1" max="52" step="1" value={dealWeeks} onChange={(e) => setDealWeeks(e.target.value)} required /></label>
-        <button type="submit" disabled={busy}>{busy ? "Creating…" : `Create deal ($${Math.max(1, Math.min(52, Math.floor(Number(dealWeeks) || 1))) * 10})`}</button>
+        <button type="submit" className="owner-primary" disabled={busy}>{busy ? "Creating…" : `Create deal ($${Math.max(1, Math.min(52, Math.floor(Number(dealWeeks) || 1))) * 10})`}</button>
       </form>
       {deals.length === 0 ? <p>No promotional deals yet.</p> : deals.map((deal) => (
         <article className="owner-breakdown-row" key={deal.id}>
@@ -251,7 +269,7 @@ export function RestaurantWorkspaceModules({
           <div className="csp-inline-6ea6e5bc9267">
             <button
               type="button"
-              className={deal.status === "ACTIVE" ? undefined : "owner-primary"}
+              className={deal.status === "ACTIVE" ? "owner-action-pill" : "owner-primary"}
               disabled={busy}
               onClick={async () => {
                 setBusy(true);
@@ -273,7 +291,7 @@ export function RestaurantWorkspaceModules({
               {deal.status === "ACTIVE" ? "Shown on Deals · Hide" : "Show on Deals"}
             </button>
             {deal.paymentStatus === "UNPAID" && (
-              <button type="button" disabled={busy} onClick={() => {
+              <button type="button" className="owner-action-pill" disabled={busy} onClick={() => {
                 window.location.assign(`/restaurant/promotions/payment?deal_id=${encodeURIComponent(deal.id)}`);
               }}>Pay &amp; activate</button>
             )}
@@ -317,7 +335,7 @@ export function RestaurantWorkspaceModules({
         <label>{couponType === "PERCENT" ? "Percent" : "Amount (USD)"}<input type="number" min="1" step={couponType === "PERCENT" ? "1" : "0.01"} value={couponValue} onChange={(e) => setCouponValue(e.target.value)} required /></label>
         <label>Min order (USD)<input type="number" min="0" step="0.01" value={couponMinDollars} onChange={(e) => setCouponMinDollars(e.target.value)} /></label>
         <label>Usage limit<input type="number" min="1" placeholder="Unlimited" value={couponLimit} onChange={(e) => setCouponLimit(e.target.value)} /></label>
-        <button type="submit" disabled={busy}>{busy ? "Creating…" : "Create coupon"}</button>
+        <button type="submit" className="owner-primary" disabled={busy}>{busy ? "Creating…" : "Create coupon"}</button>
       </form>
       {promoCoupons.length === 0 ? <p>No restaurant coupon codes yet.</p> : promoCoupons.map((c) => (
         <article className="owner-breakdown-row" key={c.id}>
@@ -325,7 +343,7 @@ export function RestaurantWorkspaceModules({
             <strong>{c.code} · {c.discountType === "PERCENT" ? `${c.discountValue}% off` : `$${(c.discountValue / 100).toFixed(2)} off`}</strong>
             <small>Applies only to your restaurant when customer enters code · Min ${(c.minOrderCents / 100).toFixed(2)} · Used {c.usedCount}{c.usageLimit ? `/${c.usageLimit}` : ""} · {c.isActive ? "Active" : "Inactive"}</small>
           </div>
-          <button type="button" disabled={busy} onClick={async () => {
+          <button type="button" className="owner-action-pill" disabled={busy} onClick={async () => {
             setBusy(true);
             try {
               const updated = await toggleOwnedCoupon(c.id, !c.isActive);
@@ -346,12 +364,20 @@ export function RestaurantWorkspaceModules({
     const maxSlots = marketingOverview?.maxSlots ?? 10;
     const isFull = marketingOverview?.isFull ?? false;
     const weeks = Math.max(1, Math.min(52, Math.floor(Number(marketingWeeks) || 1)));
+    const slotsList = marketingOverview?.slots ?? [];
+    const liveOwnSlots = slotsList.filter((s) => s.status === "ACTIVE").length;
     return <section className="owner-breakdown-panel">
       <div className="owner-breakdown-heading">
         <h3>Homepage Marketing &amp; Highlights ($10 / week)</h3>
         <span className={`restaurant-marketing-capacity${isFull ? " is-full" : " has-space"}`}>
           {isFull ? `Slot is full (${activeCount}/${maxSlots} active)` : `${activeCount}/${maxSlots} slots active · ${maxSlots - activeCount} free`}
         </span>
+      </div>
+      <div className="bw-kpi-grid" aria-label="Marketing summary" style={{ marginBottom: 14 }}>
+        <article className="bw-kpi-card"><span>PLATFORM CAPACITY</span><strong>{activeCount}/{maxSlots}</strong><small>Active homepage slots</small></article>
+        <article className="bw-kpi-card"><span>OPEN SLOTS</span><strong>{Math.max(0, maxSlots - activeCount)}</strong><small>Available to book</small></article>
+        <article className="bw-kpi-card"><span>YOUR CAMPAIGNS</span><strong>{slotsList.length}</strong><small>Total booked slots</small></article>
+        <article className="bw-kpi-card"><span>LIVE NOW</span><strong>{liveOwnSlots}</strong><small>Shown on homepage</small></article>
       </div>
       {error && <p className="owner-operations-error" role="alert">{error}</p>}
       {notice && <p className="owner-operations-success" role="status">{notice}</p>}
@@ -407,7 +433,7 @@ export function RestaurantWorkspaceModules({
           />
         </label>
         <label>Weeks ($10 / week)<input type="number" min="1" max="52" step="1" value={marketingWeeks} onChange={(e) => setMarketingWeeks(e.target.value)} required /></label>
-        <button type="submit" disabled={busy || isFull}>{isFull ? "Slot is full" : busy ? "Uploading…" : `Book slot ($${weeks * 10})`}</button>
+        <button type="submit" className="owner-primary" disabled={busy || isFull}>{isFull ? "Slot is full" : busy ? "Uploading…" : `Book slot ($${weeks * 10})`}</button>
       </form>
       {(marketingOverview?.slots.length ?? 0) === 0 ? (
         <p>No homepage marketing slots yet.</p>
@@ -425,6 +451,7 @@ export function RestaurantWorkspaceModules({
               {slot.paymentStatus === "PAID" && (
                 <button
                   type="button"
+                  className="owner-action-pill"
                   disabled={busy}
                   onClick={async () => {
                     setBusy(true);
@@ -445,6 +472,7 @@ export function RestaurantWorkspaceModules({
               {slot.paymentStatus === "UNPAID" && (
                 <button
                   type="button"
+                  className="owner-primary"
                   disabled={busy || isFull}
                   onClick={() => {
                     window.location.assign(`/restaurant/marketing/payment?slot_id=${encodeURIComponent(slot.id)}`);
@@ -461,10 +489,18 @@ export function RestaurantWorkspaceModules({
   }
 
   if (section === "reviews") {
+    const avgRating = reviews.length ? (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1) : "—";
+    const awaitingReply = reviews.filter((r) => !r.restaurantReply).length;
     return <section className="owner-breakdown-panel">
       <div className="owner-breakdown-heading">
         <h3>Customer Reviews</h3>
         <span>{reviews.length} reviews</span>
+      </div>
+      <div className="bw-kpi-grid" aria-label="Reviews summary" style={{ marginBottom: 14 }}>
+        <article className="bw-kpi-card"><span>TOTAL REVIEWS</span><strong>{reviews.length}</strong><small>Verified order feedback</small></article>
+        <article className="bw-kpi-card"><span>AVERAGE RATING</span><strong>{avgRating}</strong><small>Out of 5.0 stars</small></article>
+        <article className="bw-kpi-card"><span>NEEDS REPLY</span><strong>{awaitingReply}</strong><small>Open customer feedback</small></article>
+        <article className="bw-kpi-card"><span>RESTAURANT COUPONS</span><strong>{coupons.length}</strong><small>Active loyalty offers</small></article>
       </div>
       {error && <p className="owner-operations-error" role="alert">{error}</p>}
       {notice && <p className="owner-operations-success" role="status">{notice}</p>}
@@ -486,7 +522,7 @@ export function RestaurantWorkspaceModules({
                 onChange={(e) => setReplyDrafts((prev) => ({ ...prev, [rev.id]: e.target.value }))}
                 className="bw-flex-1"
               />
-              <button type="button" disabled={busy || !(replyDrafts[rev.id] ?? "").trim()} onClick={async () => {
+              <button type="button" className="owner-primary" disabled={busy || !(replyDrafts[rev.id] ?? "").trim()} onClick={async () => {
                 setBusy(true);
                 setError("");
                 try {
@@ -540,7 +576,7 @@ export function RestaurantWorkspaceModules({
         <label>{couponType === "PERCENT" ? "Percent" : "Amount (USD)"}<input type="number" min="1" step={couponType === "PERCENT" ? "1" : "0.01"} value={couponValue} onChange={(e) => setCouponValue(e.target.value)} required /></label>
         <label>Min order (USD)<input type="number" min="0" step="0.01" value={couponMinDollars} onChange={(e) => setCouponMinDollars(e.target.value)} /></label>
         <label>Usage limit<input type="number" min="1" placeholder="Unlimited" value={couponLimit} onChange={(e) => setCouponLimit(e.target.value)} /></label>
-        <button type="submit" disabled={busy}>{busy ? "Creating…" : "Create coupon"}</button>
+        <button type="submit" className="owner-primary" disabled={busy}>{busy ? "Creating…" : "Create coupon"}</button>
       </form>
       {coupons.length === 0 ? <p>No restaurant coupon codes yet.</p> : coupons.map((c) => (
         <article className="owner-breakdown-row" key={c.id}>
@@ -548,7 +584,7 @@ export function RestaurantWorkspaceModules({
             <strong>{c.code} · {c.discountType === "PERCENT" ? `${c.discountValue}% off` : `$${(c.discountValue / 100).toFixed(2)} off`}</strong>
             <small>Min ${(c.minOrderCents / 100).toFixed(2)} · Used {c.usedCount}{c.usageLimit ? `/${c.usageLimit}` : ""} · {c.isActive ? "Active" : "Inactive"}</small>
           </div>
-          <button type="button" disabled={busy} onClick={async () => {
+          <button type="button" className="owner-action-pill" disabled={busy} onClick={async () => {
             setBusy(true);
             try {
               const updated = await toggleOwnedCoupon(c.id, !c.isActive);

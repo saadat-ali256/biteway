@@ -128,13 +128,15 @@ function DealPaymentContent() {
 
   if (!deal) {
     return (
-      <main className="tracking-page">
+      <main className="tracking-page csp-inline-48cc02fb7da0">
         <Header />
-        <section className="tracking-shell">
+        <section className="tracking-shell csp-inline-50d3e03d8db8">
           <div className="tracking-content checkout-content">
-            <Link className="checkout-back-link" href="/restaurant/dashboard">← Back to restaurant dashboard</Link>
-            <h1>Deal unavailable</h1>
-            <p className="tracking-error" role="alert">{error || "We could not find this promotion deal."}</p>
+            <Link className="checkout-back-link csp-inline-53bddaf1e89e" href="/restaurant/dashboard">← Back to restaurant dashboard</Link>
+            <div className="checkout-panel csp-inline-fee2acb08693" style={{ marginTop: 14 }}>
+              <h1 className="csp-inline-af12975d0662" style={{ marginBottom: 8 }}>Deal unavailable</h1>
+              <p className="tracking-error csp-inline-c2082e775903" role="alert">{error || "We could not find this promotion deal."}</p>
+            </div>
           </div>
         </section>
       </main>

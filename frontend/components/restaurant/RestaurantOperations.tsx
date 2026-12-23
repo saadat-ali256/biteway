@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import {
   bulkUpdateMenuItems,
@@ -31,7 +31,9 @@ import {
   getOwnedCustomizationGroups,
   type OwnerCustomizationGroup
 } from "@/services/restaurantOperationsService";
-import { Download } from "lucide-react";
+import { Download, Eye, Sparkles } from "lucide-react";
+import { RestaurantMenuItemDialog } from "@/components/restaurant/RestaurantMenuItemDialog";
+import type { PublicCustomizationGroup, RestaurantMenu, RestaurantMenuItem } from "@/types/api";
 import { NOTIFICATION_RECEIVED_EVENT } from "@/services/notificationService";
 import type { AppNotification } from "@/services/notificationService";
 import { acquireSharedSocket, releaseSharedSocket } from "@/services/socketClient";
@@ -240,10 +242,13 @@ async function prepareMenuImagePayload(file: File): Promise<{ fileName: string; 
 
 export function RestaurantOperations({ view, adminRestaurantId, onPendingOrdersChange }: RestaurantOperationsProps) {
   const [items, setItems] = useState<OwnerMenuItem[]>([]);
+  const [restaurantMeta, setRestaurantMeta] = useState<{ id: string; name: string }>({ id: "", name: "Your Restaurant" });
   const [customizationGroups, setCustomizationGroups] = useState<OwnerCustomizationGroup[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
   const [orders, setOrders] = useState<OwnerOrder[]>([]);
   const [form, setForm] = useState<MenuForm>(EMPTY_FORM);
+  const [previewFileUrl, setPreviewFileUrl] = useState<string | null>(null);
+  const [modalPreviewOpen, setModalPreviewOpen] = useState(false);
   const [newCategory, setNewCategory] = useState("");
   const [editingId, setEditingId] = useState("");
   const [loading, setLoading] = useState(true);
@@ -275,8 +280,108 @@ export function RestaurantOperations({ view, adminRestaurantId, onPendingOrdersC
     ]);
     setItems(menu.items);
     setCategories(menu.categories);
+    setRestaurantMeta({ id: menu.restaurant.id, name: menu.restaurant.name });
     setCustomizationGroups(customRes.groups);
   }, [adminRestaurantId, loadOrders]);
+
+  useEffect(() => {
+    if (!form.image) {
+      setPreviewFileUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(form.image);
+    setPreviewFileUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [form.image]);
+
+  const draftPreviewData = useMemo(() => {
+    const parsedPrice = Number(form.price);
+    const priceCents = Number.isFinite(parsedPrice) && parsedPrice > 0 ? Math.round(parsedPrice * 100) : 0;
+    const discountPct = Math.max(0, Math.min(90, Math.round(Number(form.discountPercent) || 0)));
+    const effectiveCents = discountPct > 0 ? Math.max(0, priceCents - Math.round((priceCents * discountPct) / 100)) : priceCents;
+    const existingImg = editingId ? items.find((i) => i.id === editingId)?.imageUrl ?? null : null;
+    const resolvedImgSrc = previewFileUrl ?? (existingImg ? apiAssetUrl(existingImg) : null);
+
+    const attachedGroups: PublicCustomizationGroup[] = customizationGroups
+      .filter((g) => form.customizationGroupIds.includes(g.id))
+      .map((g) => ({
+        id: g.id,
+        name: g.name,
+        description: g.description,
+        categoryType: g.categoryType,
+        selectionType: g.selectionType,
+        isRequired: g.isRequired,
+        minSelections: g.minSelections,
+        maxSelections: g.maxSelections,
+        displayOrder: g.displayOrder,
+        options: g.options
+          .filter((o) => o.isActive)
+          .map((o) => ({
+            id: o.id,
+            name: o.name,
+            description: o.description,
+            priceCents: o.priceCents,
+            isDefault: o.isDefault,
+            isAvailable: o.isAvailable,
+            displayOrder: o.displayOrder
+          }))
+      }));
+
+    const addons = form.addonsText
+      .split(",")
+      .map((seg) => seg.trim())
+      .filter(Boolean)
+      .map((seg) => {
+        const [rawName, rawAmt] = seg.split(":");
+        const cents = Math.max(0, Math.round((Number(rawAmt) || 0) * 100));
+        return { name: (rawName ?? "").trim() || "Extra", priceCents: cents };
+      });
+
+    const previewItem: RestaurantMenuItem = {
+      id: editingId || "draft-preview-item",
+      name: form.name.trim() || "Your New Dish",
+      description: form.description.trim() || "Live customer preview updates automatically while you type.",
+      category: form.category.trim() || "Menu",
+      price: priceCents,
+      discountPercent: discountPct,
+      isDeal: form.isDeal,
+      spiceLevel: form.spiceLevel,
+      allergens: form.allergensText.split(",").map((s) => s.trim()).filter(Boolean),
+      dietaryTags: form.dietaryTagsText.split(",").map((s) => s.trim()).filter(Boolean),
+      isAvailable: form.isAvailable,
+      addons,
+      customizationGroups: attachedGroups,
+      isCustomizable: attachedGroups.length > 0,
+      imageUrl: existingImg,
+      selectedOptions: []
+    };
+
+    const previewMenu: RestaurantMenu = {
+      restaurant: {
+        id: restaurantMeta.id || "draft-restaurant",
+        name: restaurantMeta.name || "Your Restaurant",
+        description: null,
+        address: "",
+        cuisineCategory: null,
+        operatingHours: null,
+        status: "APPROVED",
+        isAvailable: true,
+        logoUrl: null,
+        coverImageUrl: null
+      },
+      items: [previewItem]
+    };
+
+    return {
+      priceCents,
+      discountPct,
+      effectiveCents,
+      resolvedImgSrc,
+      attachedGroups,
+      previewItem,
+      previewMenu
+    };
+  }, [customizationGroups, editingId, form, items, previewFileUrl, restaurantMeta]);
 
   useEffect(() => {
     reload().catch((requestError) => setError(requestError instanceof Error ? requestError.message : "Unable to load restaurant operations."))
@@ -510,7 +615,7 @@ export function RestaurantOperations({ view, adminRestaurantId, onPendingOrdersC
     {success && <p className="owner-operations-success" role="status">{success}</p>}
     {view !== "orders" && <>
       <section className="owner-operations-panel owner-category-manager">
-        <div className="owner-operations-heading"><h3>Menu categories <small>{categories.length}</small></h3></div>
+        <div className="owner-operations-heading"><div><span>CATEGORY SETUP</span><h3>Menu categories <small>{categories.length}</small></h3></div></div>
         <p>Add a category here, then select it when adding a product.</p>
         <form className="owner-menu-form owner-category-form" onSubmit={(event) => void saveCategory(event)}>
           <label>New category<input required maxLength={60} placeholder="e.g. Burgers" value={newCategory} onChange={(event) => setNewCategory(event.target.value)} /></label>
@@ -520,6 +625,12 @@ export function RestaurantOperations({ view, adminRestaurantId, onPendingOrdersC
           ? <div className="owner-category-tags" aria-label="Saved menu categories">{categories.map((category) => <span key={category}>{category}</span>)}</div>
           : <p className="owner-category-empty">No categories saved yet.</p>}
       </section>
+      <div className="bw-kpi-grid" aria-label="Menu summary">
+        <article className="bw-kpi-card"><span>MENU ITEMS</span><strong>{items.length}</strong><small>Total dishes saved</small></article>
+        <article className="bw-kpi-card"><span>AVAILABLE</span><strong>{items.filter((i) => i.isAvailable).length}</strong><small>Live for customers</small></article>
+        <article className="bw-kpi-card"><span>DEALS</span><strong>{items.filter((i) => i.isDeal).length}</strong><small>Featured item deals</small></article>
+        <article className="bw-kpi-card"><span>CATEGORIES</span><strong>{categories.length}</strong><small>Saved menu groups</small></article>
+      </div>
       <div id="restaurant-menu" className="owner-operations-grid">
       <section className="owner-operations-panel"><h3>{editingId ? "Edit menu item" : "Add menu item"}</h3>
         <form className="owner-menu-form" onSubmit={(event) => void saveItem(event)}>
@@ -599,15 +710,77 @@ export function RestaurantOperations({ view, adminRestaurantId, onPendingOrdersC
               {form.isAvailable ? "Customers can order this product." : "Customers cannot order this product."}
             </small>
           </fieldset>
-          <div className="owner-menu-form-actions"><button className="owner-primary" disabled={busy}>{busy ? "Saving…" : editingId ? "Save changes" : "Add item"}</button>{editingId && <button type="button" onClick={() => { setEditingId(""); setForm(EMPTY_FORM); }}>Cancel</button>}</div>
+          <div className="owner-menu-form-actions"><button className="owner-primary" disabled={busy}>{busy ? "Saving…" : editingId ? "Save changes" : "Add item"}</button>{editingId && <button type="button" className="owner-action-pill" onClick={() => { setEditingId(""); setForm(EMPTY_FORM); }}>Cancel</button>}</div>
         </form>
       </section>
-      <section className="owner-operations-panel"><h3>Current menu <small>{items.length}</small></h3>
+      <section className="owner-operations-panel">
+        <div className="bw-live-preview-box" aria-label="Live customer product preview">
+          <div className="owner-operations-heading" style={{ marginBottom: 10 }}>
+            <div>
+              <span>LIVE CUSTOMER PREVIEW</span>
+              <h3>{editingId ? "Live edit preview" : "Live product card preview"}</h3>
+            </div>
+            <button
+              type="button"
+              className="owner-action-pill"
+              onClick={() => setModalPreviewOpen(true)}
+            >
+              <Eye size={14} style={{ marginRight: 5 }} /> Preview split modal
+            </button>
+          </div>
+          <article className="bw-live-card-shell">
+            <div className="bw-live-card-thumb">
+              {draftPreviewData.resolvedImgSrc ? (
+                <img src={draftPreviewData.resolvedImgSrc} alt={draftPreviewData.previewItem.name} />
+              ) : (
+                <span aria-hidden="true">🍽️</span>
+              )}
+              {(draftPreviewData.previewItem.isDeal || draftPreviewData.discountPct > 0) && (
+                <span className="bw-live-deal-pill">
+                  {draftPreviewData.discountPct > 0 ? `${draftPreviewData.discountPct}% OFF` : "DEAL"}
+                </span>
+              )}
+            </div>
+            <div className="bw-live-card-info">
+              <div className="bw-live-card-top">
+                <small>{(draftPreviewData.previewItem.category || "Menu").toUpperCase()}</small>
+                <span className={`owner-menu-availability ${form.isAvailable ? "available" : "unavailable"}`}>
+                  {form.isAvailable ? "Available" : "Unavailable"}
+                </span>
+              </div>
+              <strong>{draftPreviewData.previewItem.name}</strong>
+              <p>{draftPreviewData.previewItem.description}</p>
+              <div className="bw-cust-badges">
+                {draftPreviewData.attachedGroups.length > 0 && (
+                  <span className="bw-chip bw-chip--customizable">
+                    <Sparkles size={11} aria-hidden="true" /> Customizable ({draftPreviewData.attachedGroups.length})
+                  </span>
+                )}
+                {form.spiceLevel !== "NONE" && (
+                  <span className="bw-chip bw-chip--optional">Spice: {form.spiceLevel}</span>
+                )}
+              </div>
+              <div className="bw-live-card-price-row">
+                <div>
+                  {draftPreviewData.discountPct > 0 && (
+                    <s style={{ marginRight: 6, color: "#64748b", fontSize: 12 }}>{price(draftPreviewData.priceCents)}</s>
+                  )}
+                  <b>{price(draftPreviewData.effectiveCents)}</b>
+                </div>
+                <span className="bw-live-order-chip">
+                  {draftPreviewData.attachedGroups.length > 0 ? "Customize & Add" : "Add to cart"}
+                </span>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <h3 style={{ marginTop: 16 }}>Current menu <small>{items.length}</small></h3>
         {!adminRestaurantId && items.length > 0 && (
           <div className="csp-inline-564bf109db18">
             <small>{selectedMenuIds.length} selected</small>
-            <button type="button" disabled={busy || selectedMenuIds.length === 0} onClick={() => void runBulkAvailability(true)}>Bulk Available</button>
-            <button type="button" disabled={busy || selectedMenuIds.length === 0} onClick={() => void runBulkAvailability(false)}>Bulk Unavailable</button>
+            <button type="button" className="owner-action-pill" disabled={busy || selectedMenuIds.length === 0} onClick={() => void runBulkAvailability(true)}>Bulk Available</button>
+            <button type="button" className="owner-action-pill" disabled={busy || selectedMenuIds.length === 0} onClick={() => void runBulkAvailability(false)}>Bulk Unavailable</button>
           </div>
         )}
         {!items.length ? <p>No menu items have been added.</p> : <div className="owner-menu-list">{items.map((item) => <article key={item.id}>
@@ -644,6 +817,12 @@ export function RestaurantOperations({ view, adminRestaurantId, onPendingOrdersC
       </div>
     </>}
     {view !== "menu" && <section id="restaurant-orders" className="owner-operations-panel owner-orders-panel">
+      <div className="bw-kpi-grid" aria-label="Incoming orders summary" style={{ marginBottom: 18 }}>
+        <article className="bw-kpi-card"><span>TOTAL ORDERS</span><strong>{orders.length}</strong><small>All restaurant orders</small></article>
+        <article className="bw-kpi-card"><span>NEEDS ACTION</span><strong>{orders.filter((o) => o.status === "PLACED").length}</strong><small>Waiting acceptance</small></article>
+        <article className="bw-kpi-card"><span>IN KITCHEN / READY</span><strong>{orders.filter((o) => ["ACCEPTED", "PREPARING", "READY"].includes(o.status)).length}</strong><small>Active fulfillment</small></article>
+        <article className="bw-kpi-card"><span>DELIVERED / DONE</span><strong>{orders.filter((o) => ["DELIVERED", "COMPLETED"].includes(o.status)).length}</strong><small>Finished orders</small></article>
+      </div>
       <div className="owner-operations-heading csp-inline-51396c44e05f" >
         <h3>Incoming orders <small>{orders.length}</small></h3>
         <div className="csp-inline-3da19ad58f2e">
@@ -774,7 +953,7 @@ export function RestaurantOperations({ view, adminRestaurantId, onPendingOrdersC
                   className="csp-inline-47f91a43de34"
                 />
               )}
-              <button disabled={busy} onClick={() => void moveOrder(order, NEXT_ORDER_STATUS[order.status])}>{order.status === "PREPARING" ? "Mark ready" : order.status === "PLACED" ? "Accept order" : "Start preparing"}</button>
+              <button type="button" className="owner-primary" disabled={busy} onClick={() => void moveOrder(order, NEXT_ORDER_STATUS[order.status])}>{order.status === "PREPARING" ? "Mark ready" : order.status === "PLACED" ? "Accept order" : "Start preparing"}</button>
             </div>
           )}
           {!adminRestaurantId && order.type === "PICKUP" && order.status === "READY" && order.paymentMethod === "COD" && order.collectionStatus === "OUTSTANDING" && <button className="owner-collect-payment" disabled={busy} onClick={() => void collectPickupCash(order)}>{busy ? "Recording…" : `Confirm ${price(order.total)} cash received`}</button>}
@@ -818,5 +997,13 @@ export function RestaurantOperations({ view, adminRestaurantId, onPendingOrdersC
       onClose={() => setCancellationTarget(null)}
       onConfirm={(reason, confirmed) => void cancelOrder(reason, confirmed)}
     />
+    {modalPreviewOpen && (
+      <RestaurantMenuItemDialog
+        menu={draftPreviewData.previewMenu}
+        item={draftPreviewData.previewItem}
+        mode="preview"
+        onClose={() => setModalPreviewOpen(false)}
+      />
+    )}
   </section>;
 }
