@@ -52,6 +52,10 @@ const menuItemSchema = new Schema({
     }],
     default: []
   },
+  customizationGroupIds: {
+    type: [{ type: Schema.Types.ObjectId, ref: "CustomizationGroup" }],
+    default: []
+  },
   image: {
     type: new Schema({
       imageId: { type: String, required: true },
@@ -66,6 +70,7 @@ const menuItemSchema = new Schema({
 }, { timestamps: true });
 
 menuItemSchema.index({ restaurantId: 1, category: 1, isAvailable: 1 });
+menuItemSchema.index({ customizationGroupIds: 1 });
 menuItemSchema.index({ isDeal: 1, isAvailable: 1 });
 menuItemSchema.index({ isAvailable: 1, price: 1, category: 1 });
 menuItemSchema.index(

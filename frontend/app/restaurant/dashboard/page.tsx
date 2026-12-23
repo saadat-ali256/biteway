@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Home, MessageCircle, MessageSquareHeart, X } from "lucide-react";
-import { BadgePercent, Banknote, Bell, Boxes, ChartNoAxesColumn, ClipboardList, LayoutDashboard, Megaphone, Settings, Star, Tags, Utensils } from "lucide-react";
+import { BadgePercent, Banknote, Bell, Boxes, ChartNoAxesColumn, ClipboardList, LayoutDashboard, Megaphone, Settings, SlidersHorizontal, Star, Tags, Utensils } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { useMobileDrawerEffect } from "@/utils/useMobileDrawerEffect";
 import { logout } from "@/services/authService";
@@ -53,8 +53,12 @@ const RestaurantWorkspaceModules = dynamic(
   () => import("@/components/restaurant/RestaurantWorkspaceModules").then((m) => m.RestaurantWorkspaceModules),
   { loading: () => <WorkspaceLoadingSkeleton label="Loading workspace module…" /> }
 );
+const MenuCustomizationsPanel = dynamic(
+  () => import("@/components/restaurant/MenuCustomizationsPanel").then((m) => m.MenuCustomizationsPanel),
+  { loading: () => <WorkspaceLoadingSkeleton label="Loading menu customizations…" /> }
+);
 
-type RestaurantSection = "overview" | "orders" | "menu" | "inventory" | "promotions" | "marketing" | "reviews" | "earnings" | "cash-returns" | "account";
+type RestaurantSection = "overview" | "orders" | "menu" | "customizations" | "inventory" | "promotions" | "marketing" | "reviews" | "earnings" | "cash-returns" | "account";
 
 export default function RestaurantOwnerDashboardPage() {
   const router = useRouter();
@@ -166,6 +170,7 @@ export default function RestaurantOwnerDashboardPage() {
   const heading = activeSection === "overview" ? adminRestaurantId ? "Management overview" : "Restaurant overview"
     : activeSection === "orders" ? "Incoming orders"
       : activeSection === "menu" ? "Menu and products"
+        : activeSection === "customizations" ? "Menu Customizations & Add-ons"
         : activeSection === "inventory" ? "Menu inventory"
           : activeSection === "promotions" ? "Promotions & deals"
             : activeSection === "marketing" ? "Marketing & highlights"
@@ -189,6 +194,7 @@ export default function RestaurantOwnerDashboardPage() {
           <button className={activeSection === "overview" ? "active" : ""} type="button" onClick={() => navigateTo("overview")}><span><LayoutDashboard size={17} strokeWidth={1.8} aria-hidden="true" /></span> Overview</button>
           {operationsEnabled && <>
             <button className={activeSection === "menu" ? "active" : ""} type="button" onClick={() => navigateTo("menu")}><span><Utensils size={17} strokeWidth={1.8} aria-hidden="true" /></span> Menu</button>
+            <button className={activeSection === "customizations" ? "active" : ""} type="button" onClick={() => navigateTo("customizations")}><span><SlidersHorizontal size={17} strokeWidth={1.8} aria-hidden="true" /></span> Customizations</button>
             <button type="button" onClick={() => navigateTo("menu")}><span><Tags size={17} strokeWidth={1.8} aria-hidden="true" /></span> Categories</button>
             <button className={activeSection === "orders" ? "active" : ""} type="button" onClick={() => navigateTo("orders")}><span><ClipboardList size={17} strokeWidth={1.8} aria-hidden="true" /></span> Orders{pendingOrders > 0 && <small className="owner-nav-badge">{pendingOrders > 99 ? "99+" : pendingOrders}</small>}</button>
             <button className={activeSection === "inventory" ? "active" : ""} type="button" onClick={() => navigateTo("inventory")}><span><Boxes size={17} strokeWidth={1.8} aria-hidden="true" /></span> Inventory</button>
@@ -234,6 +240,9 @@ export default function RestaurantOwnerDashboardPage() {
         {operationsEnabled && activeSection === "cash-returns" && !adminRestaurantId && <RestaurantCashReturnsPanel />}
         {operationsEnabled && (activeSection === "inventory" || activeSection === "promotions" || activeSection === "marketing" || activeSection === "reviews") && (
           <RestaurantWorkspaceModules section={activeSection} adminRestaurantId={adminRestaurantId ?? undefined} />
+        )}
+        {operationsEnabled && activeSection === "customizations" && (
+          <MenuCustomizationsPanel adminRestaurantId={adminRestaurantId ?? undefined} />
         )}
         {operationsEnabled && (activeSection === "menu" || activeSection === "orders") && <div className="owner-operations-slot">
           {activeSection === "orders" && !adminRestaurantId && <OwnerLiveMapPanel />}

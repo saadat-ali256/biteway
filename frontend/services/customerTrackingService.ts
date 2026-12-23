@@ -1,4 +1,4 @@
-import { apiClient } from "@/services/apiClient";
+import { apiBaseUrl, apiClient } from "@/services/apiClient";
 import type { OrderTimelineEvent } from "@/types/api";
 
 export interface CustomerOrderTracking {
@@ -18,6 +18,8 @@ export interface CustomerOrderTracking {
   failureReason: string | null;
   rider: {
     name: string;
+    phone?: string | null;
+    photoUrl?: string | null;
     vehicleType?: string | null;
     vehicleMakeModel?: string | null;
     vehicleColor?: string | null;
@@ -51,6 +53,26 @@ export interface CustomerOrderTracking {
     instructions: string;
     collectedAt: string | null;
   };
+}
+
+export function resolveTrackingAssetUrl(path: string | null | undefined): string | null {
+  if (!path) return null;
+  if (/^https?:\/\//i.test(path)) return path;
+  const normalizedBase = apiBaseUrl.replace(/\/+$/, "");
+  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+  return `${normalizedBase}${normalizedPath}`;
+}
+
+export async function fetchTrackingPhotoObjectUrl(
+  path: string,
+  signal?: AbortSignal
+): Promise<string> {
+  const url = resolveTrackingAssetUrl(path);
+  if (!url) throw new Error("Rider photo URL is unavailable.");
+  const response = await fetch(url, { credentials: "include", signal });
+  if (!response.ok) throw new Error("Unable to load rider photo.");
+  const blob = await response.blob();
+  return URL.createObjectURL(blob);
 }
 
 export async function getCustomerOrderTracking(orderId: string, signal?: AbortSignal): Promise<CustomerOrderTracking> {

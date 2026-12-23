@@ -1,5 +1,5 @@
 import { apiClient } from "@/services/apiClient";
-import type { ApiResponse, CustomerCart } from "@/types/api";
+import type { ApiResponse, CartCustomizationSelectionInput, CustomerCart } from "@/types/api";
 
 export const CUSTOMER_CART_UPDATED_EVENT = "biteway:customer-cart-updated";
 
@@ -19,8 +19,17 @@ export async function refreshCart(signal?: AbortSignal): Promise<CustomerCart> {
   return publishCart(await getCart(signal));
 }
 
-export async function addCartItem(menuItemId: string, quantity = 1): Promise<CustomerCart> {
-  const response = await apiClient.post<ApiResponse<CustomerCart>>("/api/customer/cart/items", { menuItemId, quantity });
+export async function addCartItem(
+  menuItemId: string,
+  quantity = 1,
+  options?: { selections?: CartCustomizationSelectionInput[]; specialInstructions?: string }
+): Promise<CustomerCart> {
+  const response = await apiClient.post<ApiResponse<CustomerCart>>("/api/customer/cart/items", {
+    menuItemId,
+    quantity,
+    ...(options?.selections !== undefined ? { selections: options.selections } : {}),
+    ...(options?.specialInstructions !== undefined ? { specialInstructions: options.specialInstructions } : {})
+  });
   return publishCart(response.data);
 }
 
@@ -29,7 +38,8 @@ export async function addCartItemFromRestaurant(
   quantity: number,
   restaurantId: string,
   restaurantName: string,
-  confirmSwitch: (currentRestaurantName: string, nextRestaurantName: string) => Promise<boolean>
+  confirmSwitch: (currentRestaurantName: string, nextRestaurantName: string) => Promise<boolean>,
+  options?: { selections?: CartCustomizationSelectionInput[]; specialInstructions?: string }
 ): Promise<CustomerCart | null> {
   const cart = await getCart();
   if (cart.items.length > 0 && cart.restaurant?.id !== restaurantId) {
@@ -39,16 +49,25 @@ export async function addCartItemFromRestaurant(
     }
     await clearCart();
   }
-  return addCartItem(menuItemId, quantity);
+  return addCartItem(menuItemId, quantity, options);
 }
 
-export async function updateCartItem(menuItemId: string, quantity: number): Promise<CustomerCart> {
-  const response = await apiClient.patch<ApiResponse<CustomerCart>>(`/api/customer/cart/items/${encodeURIComponent(menuItemId)}`, { quantity });
+export async function updateCartItem(
+  itemKey: string,
+  payload: number | { quantity?: number; selections?: CartCustomizationSelectionInput[]; specialInstructions?: string }
+): Promise<CustomerCart> {
+  const body = typeof payload === "number" ? { quantity: payload } : payload;
+  const response = await apiClient.patch<ApiResponse<CustomerCart>>(`/api/customer/cart/items/${encodeURIComponent(itemKey)}`, body);
   return publishCart(response.data);
 }
 
-export async function removeCartItem(menuItemId: string): Promise<CustomerCart> {
-  const response = await apiClient.delete<ApiResponse<CustomerCart>>(`/api/customer/cart/items/${encodeURIComponent(menuItemId)}`);
+export async function confirmCartPrices(): Promise<CustomerCart> {
+  const response = await apiClient.post<ApiResponse<CustomerCart>>("/api/customer/cart/confirm-prices", {});
+  return publishCart(response.data);
+}
+
+export async function removeCartItem(itemKey: string): Promise<CustomerCart> {
+  const response = await apiClient.delete<ApiResponse<CustomerCart>>(`/api/customer/cart/items/${encodeURIComponent(itemKey)}`);
   return publishCart(response.data);
 }
 

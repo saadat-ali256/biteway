@@ -33,6 +33,24 @@ async function testStripeConfigCases(): Promise<void> {
     webhookSecret: "whsec_local"
   });
 
+  // 3b. Mixed Stripe test/live keys rejected
+  assert.throws(
+    () => resolveStripeConfig({
+      STRIPE_SECRET_KEY: "sk_test_local",
+      STRIPE_WEBHOOK_SECRET: "whsec_local",
+      STRIPE_PUBLISHABLE_KEY: "pk_live_local"
+    }),
+    /mix test and live modes/
+  );
+  assert.throws(
+    () => resolveStripeConfig({
+      STRIPE_SECRET_KEY: "sk_live_local",
+      STRIPE_WEBHOOK_SECRET: "whsec_local",
+      NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: "pk_test_local"
+    }),
+    /mix test and live modes/
+  );
+
   // 4. Runtime behavior when Stripe is disabled
   const prevSecret = process.env.STRIPE_SECRET_KEY;
   const prevWebhook = process.env.STRIPE_WEBHOOK_SECRET;

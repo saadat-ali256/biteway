@@ -150,9 +150,19 @@ async function run(): Promise<void> {
     assert(tracking.deliveryAddress?.streetAddress === "200 Delivery Street", "Customer tracking did not return the owned immutable snapshot.");
 
     await CustomerCart.create({ customerId: customer.id, restaurantId: restaurant._id, items: [{ menuItemId: menuItem._id, quantity: 2 }] });
+    await expectReject(
+      createOwnedCustomerOrder(customer.id, {
+        type: "PICKUP",
+        paymentMethod: "COD",
+        idempotencyKey: `address-order-${suffix}-pickup-cod`
+      }),
+      "Pickup checkout accepted COD instead of advance card payment."
+    );
+    process.env.STRIPE_SECRET_KEY = "sk_test_synthetic_address_key";
+    process.env.STRIPE_WEBHOOK_SECRET = "whsec_synthetic_address_secret";
     const pickupOrder = await createOwnedCustomerOrder(customer.id, {
       type: "PICKUP",
-      paymentMethod: "COD",
+      paymentMethod: "STRIPE",
       idempotencyKey: `address-order-${suffix}-pickup`
     });
     const pickupOrderRecord = await Order.findById(pickupOrder.id).lean() as any;

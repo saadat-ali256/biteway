@@ -17,7 +17,7 @@ import { cancelCustomerOrder, getCustomerCancellation } from "../controllers/ord
 import { confirmCustomerStripePayment, createCustomerStripeCheckout, createCustomerStripePaymentIntent } from "../controllers/stripePaymentController";
 import { createCustomerRefundRequest, listCustomerRefundRequests } from "../controllers/refundController";
 import { getCustomerReview, postCustomerReview, validateCustomerCoupon } from "../controllers/marketplaceExtensionsController";
-import { getCustomerOrderProofPhoto } from "../controllers/riderDeliveryController";
+import { getCustomerOrderProofPhoto, getCustomerOrderRiderPhoto } from "../controllers/riderDeliveryController";
 
 const router = Router();
 router.use(authenticate, authorizePermission("orders.view_own"));
@@ -40,5 +40,6 @@ router.get("/:orderId/review", getCustomerReview);
 router.post("/:orderId/review", authorizePermission("reviews.manage_own"), requireCsrfToken, postCustomerReview);
 router.get("/:orderId", getCustomerOrder);
 router.get("/:orderId/proof-photo", getCustomerOrderProofPhoto);
+router.get("/:orderId/rider-photo", getCustomerOrderRiderPhoto);
 router.get("/:orderId/delivery", getCustomerTracking);
 export default router;

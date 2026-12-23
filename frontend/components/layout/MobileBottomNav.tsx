@@ -30,7 +30,7 @@ export function MobileBottomNav() {
   ];
 
   return (
-    <nav className="bw-mobile-bottom-nav" aria-label="Mobile navigation">
+    <nav className="bw-mobile-bottom-nav" aria-label="Mobile quick navigation">
       {items.map(({ href, label, Icon, active }) => (
         <Link
           key={href}

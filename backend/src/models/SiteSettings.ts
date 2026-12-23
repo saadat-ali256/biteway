@@ -29,6 +29,26 @@ const homepageCategoryImageSchema = new Schema({
   image: { type: siteImageSchema, required: true }
 }, { _id: false });
 
+const heroShowcaseItemSchema = new Schema({
+  id: { type: String, required: true },
+  menuItemId: { type: Schema.Types.ObjectId, ref: "MenuItem", required: true },
+  customTitle: { type: String, trim: true, maxlength: 80, default: null },
+  customSubtitle: { type: String, trim: true, maxlength: 140, default: null },
+  badgeText: { type: String, trim: true, maxlength: 32, default: null },
+  ratingOverride: { type: Number, min: 1, max: 5, default: null },
+  reviewCountOverride: { type: Number, min: 0, max: 100000, default: null },
+  customImageUrl: { type: String, default: null, match: /^\/api\/site-settings\/hero-showcase-images\/[a-f0-9]{32}$/ },
+  isActive: { type: Boolean, default: true },
+  displayOrder: { type: Number, default: 0, min: 0, max: 50 }
+}, { _id: false });
+
+const heroShowcaseConfigSchema = new Schema({
+  enabled: { type: Boolean, default: true },
+  autoPlay: { type: Boolean, default: true },
+  intervalMs: { type: Number, default: 4200, min: 2000, max: 15000 },
+  items: { type: [heroShowcaseItemSchema], default: [], validate: (value: unknown[]) => value.length <= 10 }
+}, { _id: false });
+
 const homepageStepSchema = new Schema({
   title: { type: String, required: true, trim: true, minlength: 1, maxlength: 80 },
   description: { type: String, required: true, trim: true, minlength: 1, maxlength: 240 }
@@ -87,6 +107,11 @@ const siteSettingsSchema = new Schema({
   homepageContent: { type: homepageContentSchema, default: undefined },
   promotions: { type: [homepagePromotionSchema], default: [] },
   categoryImages: { type: [homepageCategoryImageSchema], default: [] },
+  heroShowcaseImages: { type: [homepageCategoryImageSchema], default: [] },
+  heroShowcaseConfig: {
+    type: heroShowcaseConfigSchema,
+    default: () => ({ enabled: true, autoPlay: true, intervalMs: 4200, items: [] })
+  },
   platformAnnouncement: {
     type: new Schema({
       enabled: { type: Boolean, default: false },

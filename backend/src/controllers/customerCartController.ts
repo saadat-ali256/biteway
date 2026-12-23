@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import type { AuthenticatedRequest } from "../types/auth";
 import { AuthError } from "../utils/authErrors";
-import { addItemToCustomerCart, clearCustomerCart, getCustomerCart, removeCustomerCartItem, updateCustomerCartItem } from "../services/customerCartService";
+import { addItemToCustomerCart, clearCustomerCart, confirmCustomerCartPrices, getCustomerCart, removeCustomerCartItem, updateCustomerCartItem } from "../services/customerCartService";
 import { maybeSendAbandonedCartReminder } from "../services/loyaltyService";
 
 function customerId(req: Request): string {
@@ -26,6 +26,11 @@ export async function addCartItem(req: Request, res: Response, next: NextFunctio
 
 export async function updateCartItem(req: Request, res: Response, next: NextFunction): Promise<void> {
   try { res.json({ success: true, message: "Cart item updated.", data: await updateCustomerCartItem(customerId(req), req.params.menuItemId, req.body) }); }
+  catch (error) { next(error); }
+}
+
+export async function confirmCartPrices(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try { res.json({ success: true, message: "Cart prices updated.", data: await confirmCustomerCartPrices(customerId(req)) }); }
   catch (error) { next(error); }
 }
 

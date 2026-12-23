@@ -6,6 +6,10 @@ import { Review } from "../models/Review";
 import { getActiveRestaurantPromoDiscountMap } from "./promotionalDealService";
 import { User } from "../models/User";
 import type { RestaurantDiscoveryQuery } from "../utils/restaurantQuery";
+import {
+  computeProductCustomizationSummary,
+  loadPublicCustomizationGroupsByMenuItems
+} from "./productCustomizationService";
 
 export interface PublicRestaurant {
   _id: string;
@@ -169,7 +173,7 @@ export async function getPublicMarketplaceHighlights() {
         isAvailable: true,
         $or: [{ stockQuantity: null }, { stockQuantity: { $exists: false } }, { stockQuantity: { $gt: 0 } }]
       })
-        .select("_id restaurantId name description category price isAvailable stockQuantity ingredients allergens cuisineTags dietaryTags spiceLevel discountPercent addons image.imageId createdAt")
+        .select("_id restaurantId name description category price isAvailable stockQuantity ingredients allergens cuisineTags dietaryTags spiceLevel discountPercent addons customizationGroupIds image.imageId createdAt")
         .sort({ discountPercent: -1, createdAt: -1 })
         .limit(60)
         .lean()
@@ -185,6 +189,7 @@ export async function getPublicMarketplaceHighlights() {
   const orderCountMap = new Map(orderStats.map((o) => [String(o._id), o.count]));
   const itemPopularityMap = new Map(itemOrderAgg.map((i) => [String(i._id), i.qty]));
   const promoDiscountMap = await getActiveRestaurantPromoDiscountMap(restaurantIds.map((id) => String(id)));
+  const customGroupsMap = await loadPublicCustomizationGroupsByMenuItems(availableItems);
 
   const mappedRestaurants = restaurants.map((restaurant) => {
     const id = restaurant._id.toString();
@@ -249,24 +254,34 @@ export async function getPublicMarketplaceHighlights() {
           },
           items: []
         },
-        item: {
-          id: item._id.toString(),
-          name: item.name,
-          description: item.description ?? null,
-          category: item.category ?? null,
-          price: item.price,
-          isAvailable: true,
-          stockQuantity: item.stockQuantity ?? null,
-          ingredients: item.ingredients ?? [],
-          allergens: item.allergens ?? [],
-          cuisineTags: item.cuisineTags ?? [],
-          dietaryTags: item.dietaryTags ?? [],
-          spiceLevel: item.spiceLevel ?? null,
-          discountPercent: Math.max(item.discountPercent ?? 0, promoDiscountMap.get(rest._id.toString()) ?? 0),
-          addons: (item.addons ?? []).map((a: any) => ({ name: a.name, priceCents: a.priceCents })),
-          imageUrl: item.image?.imageId ? `/api/restaurants/${rest._id}/menu-images/${item.image.imageId}` : null,
-          selectedOptions: []
-        },
+        item: (() => {
+          const customizationGroups = customGroupsMap.get(item._id.toString()) ?? [];
+          const customSummary = computeProductCustomizationSummary(item.price, customizationGroups);
+          return {
+            id: item._id.toString(),
+            name: item.name,
+            description: item.description ?? null,
+            category: item.category ?? null,
+            price: item.price,
+            isAvailable: true,
+            stockQuantity: item.stockQuantity ?? null,
+            ingredients: item.ingredients ?? [],
+            allergens: item.allergens ?? [],
+            cuisineTags: item.cuisineTags ?? [],
+            dietaryTags: item.dietaryTags ?? [],
+            spiceLevel: item.spiceLevel ?? null,
+            discountPercent: Math.max(item.discountPercent ?? 0, promoDiscountMap.get(rest._id.toString()) ?? 0),
+            addons: (item.addons ?? []).map((a: any) => ({ name: a.name, priceCents: a.priceCents })),
+            customizationGroups,
+            isCustomizable: customSummary.isCustomizable,
+            startingPriceCents: customSummary.startingPriceCents,
+            hasVariableVariantPricing: customSummary.hasVariableVariantPricing,
+            orderCount: orderedQty,
+            isBestseller: orderedQty >= 3,
+            imageUrl: item.image?.imageId ? `/api/restaurants/${rest._id}/menu-images/${item.image.imageId}` : null,
+            selectedOptions: []
+          };
+        })(),
         orderedQty
       };
     })

@@ -57,10 +57,30 @@ const orderSchema = new Schema({
     category: String,
     selectedOptions: [{
       _id: false,
+      groupId: { type: Schema.Types.ObjectId, ref: "CustomizationGroup", default: null },
+      optionId: { type: Schema.Types.ObjectId, default: null },
+      categoryType: { type: String, trim: true, maxlength: 40, default: null },
       name: String,
       value: String,
       additionalPrice: { type: Number, min: 0, validate: { validator: isValidCents, message: "Option price must be stored as non-negative USD cents." } }
     }],
+    basePriceCents: {
+      type: Number,
+      min: 0,
+      validate: { validator: isValidCents, message: "Base price must be stored as non-negative USD cents." }
+    },
+    customizationTotalCents: {
+      type: Number,
+      default: 0,
+      min: 0,
+      validate: { validator: isValidCents, message: "Customization total must be stored as non-negative USD cents." }
+    },
+    unitTotalBeforeDiscountCents: {
+      type: Number,
+      min: 0,
+      validate: { validator: isValidCents, message: "Pre-discount unit total must be stored as non-negative USD cents." }
+    },
+    specialInstructions: { type: String, trim: true, maxlength: 300, default: "" },
     unitPrice: {
       type: Number,
       required: true,

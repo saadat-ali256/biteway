@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { getAdminAuditAndSecurity, getAdminDashboardSummary } from "../controllers/adminController";
-import { createHomepageAdVideo, createHomepageCategoryImage, createHomepagePromotion, deleteHomepageAdVideo, deleteHomepagePromotion, editHomepagePromotion, saveAdminAnnouncement, saveHomepageContent, updateHomepageAdVideoVisibility, updateHeroImage } from "../controllers/siteSettingsController";
+import { createHomepageAdVideo, createHomepageCategoryImage, createHomepagePromotion, deleteHomepageAdVideo, deleteHomepagePromotion, editHomepagePromotion, getAdminHeroShowcaseCatalogController, getAdminHeroShowcaseController, saveAdminAnnouncement, saveAdminHeroShowcaseController, saveHomepageContent, updateHomepageAdVideoVisibility, updateHeroImage, uploadAdminHeroShowcaseImageController } from "../controllers/siteSettingsController";
 import {
   approveRestaurant,
   getRestaurantDetails,
@@ -37,6 +37,14 @@ import {
   getAdminRestaurantMenu,
   updateAdminRestaurantMenuItemController
 } from "../controllers/restaurantOwnerMenuController";
+import {
+  createAdminManagedCustomizationGroupController,
+  getAdminManagedCustomizationGroupsController,
+  listAdminCustomizationsController,
+  patchAdminCustomizationGroupStatusController,
+  patchAdminCustomizationOptionStatusController,
+  updateAdminManagedCustomizationGroupController
+} from "../controllers/productCustomizationController";
 import {
   getAdminRestaurantOrders,
   getAdminRestaurantSalesSummary,
@@ -102,6 +110,10 @@ router.get("/dashboard/summary", authorizePermission("platform.dashboard"), getA
 router.patch("/site/homepage", authorizePermission("platform.settings"), requireCsrfToken, saveHomepageContent);
 router.patch("/site/announcement", authorizePermission("platform.settings"), requireCsrfToken, saveAdminAnnouncement);
 router.patch("/site/hero-image", authorizePermission("platform.settings"), requireCsrfToken, updateHeroImage);
+router.get("/site/hero-showcase", authorizePermission("platform.settings"), getAdminHeroShowcaseController);
+router.get("/site/hero-showcase/catalog", authorizePermission("platform.settings"), getAdminHeroShowcaseCatalogController);
+router.post("/site/hero-showcase/image", authorizePermission("platform.settings"), requireCsrfToken, uploadAdminHeroShowcaseImageController);
+router.patch("/site/hero-showcase", authorizePermission("platform.settings"), requireCsrfToken, saveAdminHeroShowcaseController);
 router.post("/site/homepage-ad-video", authorizePermission("platform.settings"), requireCsrfToken, createHomepageAdVideo);
 router.patch("/site/homepage-ad-video", authorizePermission("platform.settings"), requireCsrfToken, updateHomepageAdVideoVisibility);
 router.delete("/site/homepage-ad-video/:videoId", authorizePermission("platform.settings"), requireCsrfToken, deleteHomepageAdVideo);
@@ -143,6 +155,12 @@ router.get("/restaurants/:restaurantId/management/menu", authorizePermission("re
 router.post("/restaurants/:restaurantId/management/menu/categories", authorizePermission("restaurants.manage"), requireCsrfToken, createAdminRestaurantMenuCategoryController);
 router.post("/restaurants/:restaurantId/management/menu/items", authorizePermission("restaurants.manage"), requireCsrfToken, createAdminRestaurantMenuItemController);
 router.patch("/restaurants/:restaurantId/management/menu/items/:menuItemId", authorizePermission("restaurants.manage"), requireCsrfToken, updateAdminRestaurantMenuItemController);
+router.get("/restaurants/:restaurantId/management/customizations", authorizePermission("restaurants.manage"), getAdminManagedCustomizationGroupsController);
+router.post("/restaurants/:restaurantId/management/customizations", authorizePermission("restaurants.manage"), requireCsrfToken, createAdminManagedCustomizationGroupController);
+router.patch("/restaurants/:restaurantId/management/customizations/:groupId", authorizePermission("restaurants.manage"), requireCsrfToken, updateAdminManagedCustomizationGroupController);
+router.get("/customizations", authorizePermission("restaurants.manage"), listAdminCustomizationsController);
+router.patch("/customizations/:groupId/status", authorizePermission("restaurants.manage"), requireCsrfToken, patchAdminCustomizationGroupStatusController);
+router.patch("/customizations/:groupId/options/:optionId/status", authorizePermission("restaurants.manage"), requireCsrfToken, patchAdminCustomizationOptionStatusController);
 router.get("/restaurants/:restaurantId/management/orders", authorizePermission("restaurants.manage"), getAdminRestaurantOrders);
 router.get("/restaurants/:restaurantId/management/sales", authorizePermission("restaurants.manage"), getAdminRestaurantSalesSummary);
 router.patch("/restaurants/:restaurantId/management/orders/:orderId/status", authorizePermission("restaurants.manage"), requireCsrfToken, updateAdminRestaurantOrderStatus);

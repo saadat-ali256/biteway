@@ -237,6 +237,8 @@ async function run(): Promise<void> {
 
     const postAcceptTracking = await getCustomerOrderTracking(customer.id, createdOrder.id);
     assert(postAcceptTracking.rider?.name === "Usman Courier", "Rider name missing after accept.");
+    assert(postAcceptTracking.rider?.phone === "+923001234567", "Verified rider phone missing during active delivery.");
+    assert(postAcceptTracking.rider?.photoUrl === `/api/orders/${createdOrder.id}/rider-photo`, "Rider profile photo URL missing during active delivery.");
     assert(postAcceptTracking.rider?.vehicleMakeModel === "Honda CD 70", "Rider bike model missing from tracking response.");
 
     // 6. Rider shares live GPS updates -> Customer, Owner & Admin live maps update in real time
@@ -268,6 +270,7 @@ async function run(): Promise<void> {
 
     const completedTracking = await getCustomerOrderTracking(customer.id, createdOrder.id);
     assert(completedTracking.orderStatus === "DELIVERED" && completedTracking.riderLocation === null && completedTracking.deliveryLocation === null, "Completed order did not clear live coordinates.");
+    assert(!completedTracking.rider?.phone && !completedTracking.rider?.photoUrl, "Rider phone or photo remained exposed after delivery completion.");
     assert(!(await CustomerDeliveryLocation.exists({ orderId: createdOrder.id })), "CustomerDeliveryLocation was not removed.");
     assert((await RiderProfile.findById(riderProfile._id).lean())?.availabilityStatus === "ONLINE", "Rider did not return ONLINE after completion.");
 

@@ -125,6 +125,20 @@
   animation: bwStatusPulse 1.8s infinite;
 }
 
+.bw-live-dot.stale {
+  background: #f59e0b;
+  box-shadow: none;
+}
+
+.bw-hud-warnchip {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.25);
+  color: #fde68a;
+  font-size: 11px;
+  font-weight: 700;
+}
+
 .bw-radio-live {
   color: #4ade80;
 }
@@ -137,8 +151,40 @@
 
 .bw-map-controls {
   display: inline-flex;
+  align-items: center;
   gap: 6px;
   flex-wrap: wrap;
+}
+
+.bw-map-zoom-group {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: rgba(255, 255, 255, 0.94);
+  overflow: hidden;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.1);
+}
+
+.bw-map-zoom-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  background: transparent;
+  color: #0f172a;
+  cursor: pointer;
+}
+
+.bw-map-zoom-btn:hover {
+  background: #f0fdfa;
+  color: #0f766e;
+}
+
+.bw-map-zoom-btn + .bw-map-zoom-btn {
+  border-left: 1px solid #e2e8f0;
 }
 
 .bw-map-ctrl-btn {
@@ -265,6 +311,16 @@
 
 .bw-bike-live .bw-bike-pulse {
   animation: bwBikeSonar 2s ease-out infinite;
+}
+
+.bw-bike-stale .bw-bike-pulse {
+  background: rgba(245, 158, 11, 0.22);
+  border-color: rgba(217, 119, 6, 0.65);
+  animation: none;
+}
+
+.bw-bike-stale .bw-bike-tag-dot {
+  background: #f59e0b;
 }
 
 @keyframes bwBikeSonar {
@@ -415,6 +471,10 @@
   border: 1px solid #dbe7e4;
 }
 
+.bw-tracking-stepper.is-four-steps {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
 .bw-step-pill {
   display: grid;
   gap: 4px;
@@ -468,13 +528,22 @@
 }
 
 .bw-rider-bike-badge {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  overflow: hidden;
   background: rgba(255, 255, 255, 0.14);
   display: grid;
   place-items: center;
   color: #5eead4;
+  flex-shrink: 0;
+}
+
+.bw-rider-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 .bw-rider-card-meta h3 {
@@ -497,7 +566,8 @@
   .bw-hud-legend {
     grid-column: 1 / -1;
   }
-  .bw-tracking-stepper {
+  .bw-tracking-stepper,
+  .bw-tracking-stepper.is-four-steps {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -903,9 +973,17 @@
   color: #52656a;
 }
 
+.bw-track-hero-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .bw-track-receipt-btn {
   display: inline-flex;
   align-items: center;
+  gap: 6px;
   min-height: 36px;
   padding: 0 14px;
   border-radius: 10px;
@@ -916,6 +994,21 @@
   font-weight: 700;
   text-decoration: none;
   white-space: nowrap;
+  cursor: pointer;
+}
+
+.bw-socket-banner {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 8px 13px;
+  border-radius: 12px;
+  border: 1px solid #fde68a;
+  background: #fffbeb;
+  color: #92400e;
+  font-size: 12.5px;
+  font-weight: 600;
 }
 
 .bw-track-receipt-btn:hover {
@@ -977,6 +1070,12 @@
   background: #14b8a6;
   border-color: #14b8a6;
   color: #042f2e;
+}
+
+.bw-rider-chat-btn.call {
+  background: #16a34a;
+  border-color: #16a34a;
+  color: #ffffff;
 }
 
 .bw-rider-chat-btn:hover {

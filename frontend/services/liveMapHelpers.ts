@@ -82,8 +82,8 @@ export function formatEtaLabel(durationSeconds: number): string {
 }
 
 /**
- * Fetches an OSRM road route across waypoints with a graceful straight-line fallback
- * so distance & ETA always render even when external routing is unavailable.
+ * Fetches an OSRM road route across waypoints. Returns null if routing fails or no
+ * road route is available — never substitutes a straight line or fabricated ETA.
  */
 export async function resolveRoutePath(points: LatLngCoord[], signal?: AbortSignal): Promise<RouteSummary | null> {
   if (points.length < 2) return null;
@@ -116,21 +116,149 @@ export async function resolveRoutePath(points: LatLngCoord[], signal?: AbortSign
     if (error instanceof Error && error.name === "AbortError") {
       return null;
     }
-    // Fall back gracefully when OSRM cannot compute a road route.
+    return null;
   }
+  return null;
+}
 
-  let distanceMeters = 0;
-  for (let i = 1; i < points.length; i++) {
-    distanceMeters += haversineDistanceMeters(points[i - 1], points[i]);
+export type GpsFreshnessTone = "live" | "stale" | "offline";
+
+export function formatGpsFreshness(
+  updatedAt: string | null | undefined,
+  nowMs: number = Date.now(),
+  staleThresholdMs = 60_000
+): { label: string; ageSeconds: number | null; tone: GpsFreshnessTone } {
+  if (!updatedAt) {
+    return { label: "Waiting for GPS", ageSeconds: null, tone: "offline" };
   }
-  // Assume ~24 km/h (~6.67 m/s) urban courier speed as fallback when OSRM cannot respond.
-  const durationSeconds = Math.max(60, Math.round(distanceMeters / 6.67));
+  const parsed = Date.parse(updatedAt);
+  if (Number.isNaN(parsed)) {
+    return { label: "Timestamp unavailable", ageSeconds: null, tone: "offline" };
+  }
+  const ageMs = Math.max(0, nowMs - parsed);
+  const ageSeconds = Math.floor(ageMs / 1000);
+  if (ageSeconds < 8) {
+    return { label: "Live · just now", ageSeconds, tone: "live" };
+  }
+  if (ageMs <= staleThresholdMs) {
+    return { label: `Live · ${ageSeconds}s ago`, ageSeconds, tone: "live" };
+  }
+  const mins = Math.floor(ageSeconds / 60);
   return {
-    points: points.map((p) => ({ latitude: p.latitude, longitude: p.longitude })),
-    distanceMeters,
-    durationSeconds,
-    isRoadRoute: false
+    label: mins < 60 ? `Signal paused · ${mins}m ago` : "Signal paused",
+    ageSeconds,
+    tone: "stale"
   };
+}
+
+function createSvgElement<K extends keyof SVGElementTagNameMap>(
+  tag: K,
+  attrs: Record<string, string>
+): SVGElementTagNameMap[K] {
+  const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    el.setAttribute(k, v);
+  }
+  return el;
+}
+
+/** Builds a strict-CSP-compliant DOM marker element for the moving rider motorcycle on MapLibre. */
+export function createMapLibreBikeElement(options: {
+  headingDeg?: number;
+  label?: string;
+  live?: boolean;
+} = {}): { root: HTMLDivElement; rotor: SVGGElement; tagText: HTMLSpanElement; pulse: HTMLSpanElement } {
+  const heading = Number.isFinite(options.headingDeg) ? (options.headingDeg as number) : 0;
+  const root = document.createElement("div");
+  root.className = `bw-bike-marker-wrap${options.live !== false ? " bw-bike-live" : " bw-bike-stale"}`;
+
+  const pulse = document.createElement("span");
+  pulse.className = "bw-bike-pulse";
+  pulse.setAttribute("aria-hidden", "true");
+  root.appendChild(pulse);
+
+  const svg = createSvgElement("svg", {
+    class: "bw-bike-svg",
+    viewBox: "0 0 64 64",
+    width: "50",
+    height: "50",
+    "aria-hidden": "true"
+  });
+  const rotor = createSvgElement("g", {
+    class: "bw-bike-rotor",
+    transform: `rotate(${heading.toFixed(1)} 32 32)`
+  });
+
+  rotor.appendChild(createSvgElement("ellipse", { cx: "32", cy: "34", rx: "15", ry: "23", fill: "rgba(15, 23, 42, 0.22)" }));
+  rotor.appendChild(createSvgElement("rect", { x: "29", y: "6", width: "6", height: "12", rx: "3", fill: "#0f172a" }));
+  rotor.appendChild(createSvgElement("rect", { x: "29", y: "45", width: "6", height: "13", rx: "3", fill: "#0f172a" }));
+  rotor.appendChild(createSvgElement("path", { d: "M17 19 C22 14, 42 14, 47 19", stroke: "#1e293b", "stroke-width": "3.8", "stroke-linecap": "round", fill: "none" }));
+  rotor.appendChild(createSvgElement("circle", { cx: "16.5", cy: "19", r: "2.3", fill: "#10b981" }));
+  rotor.appendChild(createSvgElement("circle", { cx: "47.5", cy: "19", r: "2.3", fill: "#10b981" }));
+  rotor.appendChild(createSvgElement("path", { d: "M27 11 Q32 7 37 11 L35 16 H29 Z", fill: "#fef08a", opacity: "0.95" }));
+  rotor.appendChild(createSvgElement("rect", { x: "25", y: "16", width: "14", height: "22", rx: "7", fill: "#0f766e", stroke: "#ffffff", "stroke-width": "2.2" }));
+  rotor.appendChild(createSvgElement("rect", { x: "22.5", y: "34", width: "19", height: "14", rx: "4.5", fill: "#16a34a", stroke: "#ffffff", "stroke-width": "2" }));
+  rotor.appendChild(createSvgElement("rect", { x: "27", y: "37", width: "10", height: "4", rx: "1.5", fill: "#dcfce7" }));
+  rotor.appendChild(createSvgElement("circle", { cx: "32", cy: "24", r: "7", fill: "#0f172a", stroke: "#ffffff", "stroke-width": "2" }));
+  rotor.appendChild(createSvgElement("path", { d: "M28 21 Q32 18 36 21", stroke: "#38bdf8", "stroke-width": "2.2", "stroke-linecap": "round", fill: "none" }));
+
+  svg.appendChild(rotor);
+  root.appendChild(svg);
+
+  const tag = document.createElement("div");
+  tag.className = "bw-bike-tag";
+  const dot = document.createElement("span");
+  dot.className = "bw-bike-tag-dot";
+  const tagText = document.createElement("span");
+  tagText.textContent = options.label || "Rider";
+  tag.appendChild(dot);
+  tag.appendChild(tagText);
+  root.appendChild(tag);
+
+  return { root, rotor, tagText, pulse };
+}
+
+/** Builds a strict-CSP-compliant DOM marker element for restaurant or customer pins on MapLibre. */
+export function createMapLibrePinElement(kind: "restaurant" | "customer", label: string): HTMLDivElement {
+  const root = document.createElement("div");
+  root.className = `bw-pin-marker bw-pin-${kind}`;
+
+  const head = document.createElement("div");
+  head.className = "bw-pin-head";
+
+  const svg = createSvgElement("svg", {
+    viewBox: "0 0 24 24",
+    width: "16",
+    height: "16",
+    fill: "none",
+    stroke: "#ffffff",
+    "stroke-width": "2.2",
+    "stroke-linecap": "round",
+    "stroke-linejoin": "round",
+    "aria-hidden": "true"
+  });
+
+  if (kind === "restaurant") {
+    svg.appendChild(createSvgElement("path", { d: "M3 10h18" }));
+    svg.appendChild(createSvgElement("path", { d: "M5 10v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9" }));
+    svg.appendChild(createSvgElement("path", { d: "M4 10l1.5-5h13L20 10" }));
+  } else {
+    svg.appendChild(createSvgElement("path", { d: "M3 11l9-8 9 8" }));
+    svg.appendChild(createSvgElement("path", { d: "M5 10v10h14V10" }));
+  }
+  head.appendChild(svg);
+
+  const stem = document.createElement("div");
+  stem.className = "bw-pin-stem";
+
+  const labelEl = document.createElement("span");
+  labelEl.className = "bw-pin-label";
+  labelEl.textContent = label;
+
+  root.appendChild(head);
+  root.appendChild(stem);
+  root.appendChild(labelEl);
+  return root;
 }
 
 function escapeHtml(text: string): string {

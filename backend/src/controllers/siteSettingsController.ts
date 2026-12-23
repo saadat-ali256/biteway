@@ -6,15 +6,20 @@ import {
   addHomepagePromotion,
   addHomepageCategoryImage,
   addHomepageAdVideo,
+  addHeroShowcaseImage,
+  getAdminHeroShowcaseSettings,
   getPlatformAnnouncement,
   getPublicHomepageSettings,
   getPublicHeroSettings,
+  listAdminHeroShowcaseCatalog,
+  readPublicHeroShowcaseImage,
   readPublicHomepageAdVideo,
   readPublicHomepageCategoryImage,
   readPublicHomepagePromotion,
   readPublicHeroImage,
   removeHomepagePromotion,
   removeHomepageAdVideo,
+  updateHeroShowcaseConfig,
   updateHomepagePromotion,
   updateHomepageAdVideoEnabled,
   updateHomepageContent,
@@ -231,6 +236,59 @@ export async function updateHeroImage(req: Request, res: Response, next: NextFun
   try {
     const data = await updateHomepageHeroImage(req.body);
     res.json({ success: true, message: "Homepage hero image updated successfully.", data });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getHeroShowcaseImage(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const image = await readPublicHeroShowcaseImage(req.params.imageId);
+    res.setHeader("Content-Type", image.mimeType);
+    res.setHeader("Content-Length", String(image.size));
+    res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+    res.send(image.buffer);
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getAdminHeroShowcaseController(_req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const data = await getAdminHeroShowcaseSettings();
+    res.json({ success: true, message: "Admin hero showcase retrieved successfully.", data });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getAdminHeroShowcaseCatalogController(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const search = typeof req.query.search === "string" ? req.query.search : undefined;
+    const data = await listAdminHeroShowcaseCatalog(search);
+    res.json({ success: true, message: "Hero showcase catalog items retrieved successfully.", data });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function uploadAdminHeroShowcaseImageController(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const data = await addHeroShowcaseImage(req.body);
+    res.status(201).json({ success: true, message: "Hero showcase image uploaded successfully.", data });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function saveAdminHeroShowcaseController(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const adminId = (req as AuthenticatedRequest).authenticatedUserId?.toString();
+    if (!adminId) throw new AuthError(401, "AUTHENTICATION_REQUIRED", "Authentication is required.");
+    const data = await updateHeroShowcaseConfig(adminId, req.body);
+    res.json({ success: true, message: "Homepage hero showcase saved successfully.", data });
   } catch (error) {
     next(error);
   }

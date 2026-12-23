@@ -236,7 +236,13 @@ export function RiderDeliveryMap({
 
     const controller = new AbortController();
     void resolveRoutePath([routeOrigin, routeDestination], controller.signal).then((summary) => {
-      if (controller.signal.aborted || !mapRef.current || !leafletRef.current || !summary) return;
+      if (controller.signal.aborted || !mapRef.current || !leafletRef.current) return;
+      if (!summary) {
+        setRouteSummary(null);
+        if (routeCasingRef.current) { routeCasingRef.current.remove(); routeCasingRef.current = null; }
+        if (routeLineRef.current) { routeLineRef.current.remove(); routeLineRef.current = null; }
+        return;
+      }
       setRouteSummary(summary);
       const latLngs: Array<[number, number]> = summary.points.map((p) => [p.latitude, p.longitude]);
 
@@ -246,7 +252,7 @@ export function RiderDeliveryMap({
       routeCasingRef.current = leafletRef.current
         .polyline(latLngs, {
           color: "#ffffff",
-          weight: summary.isRoadRoute ? 8 : 5,
+          weight: 8,
           opacity: 0.92,
           lineCap: "round"
         })
@@ -254,10 +260,9 @@ export function RiderDeliveryMap({
 
       routeLineRef.current = leafletRef.current
         .polyline(latLngs, {
-          color: summary.isRoadRoute ? "#0f766e" : "#0284c7",
-          weight: summary.isRoadRoute ? 4.5 : 3,
-          opacity: 0.95,
-          ...(summary.isRoadRoute ? {} : { dashArray: "8 7" })
+          color: "#16a34a",
+          weight: 4.5,
+          opacity: 0.95
         })
         .addTo(mapRef.current);
     });

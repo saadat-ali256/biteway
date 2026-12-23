@@ -7,12 +7,14 @@ import { Header } from "@/components/layout/Header";
 import { CustomerPageLoading } from "@/components/loading/CustomerPageLoading";
 import { CheckoutProgress } from "@/components/checkout/CheckoutProgress";
 import { CheckoutLocationPickerMap } from "@/components/checkout/CheckoutLocationPickerMap";
+import { OrderItemSnapshotBreakdown } from "@/components/orders/OrderItemSnapshotBreakdown";
 import { BiteWayLoading } from "@/components/loading/BiteWayLoading";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { createClientUuid } from "@/utils/uuid";
 import { createAddress, listAddresses, updateAddress } from "@/services/addressService";
 import type { CustomerAddress, CustomerAddressInput } from "@/services/addressService";
-import { getCart } from "@/services/cartService";
+import { confirmCartPrices, getCart } from "@/services/cartService";
+import "@/components/restaurant/customization-ui.css";
 import type { CustomerCart } from "@/types/api";
 import { createCustomerOrder, getCustomerOrder, type CustomerOrder } from "@/services/orderService";
 import { getPlatformConfig, validateCoupon, type CouponValidationResult, type PlatformConfig } from "@/services/marketplaceService";
@@ -131,6 +133,13 @@ function ResumedCheckout({ order }: { order: CustomerOrder }) {
                     <div key={`${item.itemName}-${index}`}>
                       <span>
                         {item.quantity} × {item.itemName}
+                        <OrderItemSnapshotBreakdown
+                          basePriceCents={item.basePriceCents}
+                          selectedOptions={item.selectedOptions}
+                          specialInstructions={item.specialInstructions}
+                          quantity={item.quantity}
+                          unitPriceCents={item.unitPrice}
+                        />
                         {productDiscountCents > 0 && <small className="checkout-item-savings">{price(productDiscountCents)} saved · {formatConfiguredDiscountPercent(item.discountPercent)}</small>}
                         {offerItem && offerItem.discountCents > 0 && discountPercent && (
                           <small className="checkout-item-discount">{price(offerItem.discountCents)} saved · {discountPercent}</small>
@@ -279,6 +288,7 @@ export default function CheckoutPage() {
 
   async function submitOrder() {
     if (!cart?.items.length || !cart.isValid) { setSubmitError("Your cart is empty or contains unavailable items."); return; }
+    if (cart.hasPriceChanges) { setSubmitError("Menu prices in your cart changed. Confirm the updated prices in your order summary before placing your order."); return; }
     if (orderType === "DELIVERY" && !addressId) { setSubmitError("Select a saved delivery address or add one to your account."); return; }
     if (orderType === "PICKUP" && paymentMethod !== "STRIPE") {
       setSubmitError("Pickup orders require advance card payment.");
@@ -315,6 +325,7 @@ export default function CheckoutPage() {
         ...(orderType === "DELIVERY" && deliveryLocation ? { deliveryLocation } : {}),
         ...(appliedCoupon ? { couponCode: appliedCoupon.code } : {}),
         ...(scheduledForIso ? { scheduledFor: scheduledForIso } : {}),
+        expectedSubtotalCents: cart.subtotal,
         paymentMethod,
         idempotencyKey: idempotencyKey.current
       });
@@ -327,7 +338,11 @@ export default function CheckoutPage() {
       router.replace(`/orders/${encodeURIComponent(order.id)}`);
     } catch (requestError) {
       idempotencyKey.current = "";
-      setSubmitError(requestError instanceof Error ? requestError.message : "Unable to place your order.");
+      const message = requestError instanceof Error ? requestError.message : "Unable to place your order.";
+      if (message.toLowerCase().includes("prices changed")) {
+        void getCart().then((fresh) => setCart(fresh)).catch(() => undefined);
+      }
+      setSubmitError(message);
     } finally {
       setBusy(false);
     }
@@ -579,11 +594,28 @@ export default function CheckoutPage() {
             {orderType === "PICKUP" && platformConfig.stripeEnabled === false && <p className="tracking-error" role="alert">Pickup orders require advance card payment, which is currently unavailable.</p>}
             {!platformConfig.orderingEnabled && <p className="tracking-error" role="alert">{platformConfig.maintenanceMessage || "Ordering is temporarily paused."}</p>}
             {orderType === "DELIVERY" && !addressId && <p className="tracking-error" role="alert">Please select or add a delivery address above to place your order.</p>}
-            <button type="button" className={`auth-submit checkout-submit ${orderType === "DELIVERY" && addressEditorOpen ? "checkout-submit--address-editing" : ""}`} disabled={(orderType === "DELIVERY" && addressEditorOpen) || busy || !platformConfig.orderingEnabled || !cart.isValid || (orderType === "DELIVERY" && !addressId) || (orderType === "PICKUP" && (paymentMethod !== "STRIPE" || platformConfig.stripeEnabled === false)) || (paymentMethod === "STRIPE" && platformConfig.stripeEnabled === false)} onClick={() => void submitOrder()}>{busy && <BiteWayLoading variant="button" message="Placing order" />}{busy ? "Preparing checkout…" : paymentMethod === "STRIPE" ? `Pay ${price(orderTotalCents)} securely` : "Place COD order"}</button>
+            <button type="button" className={`auth-submit checkout-submit ${orderType === "DELIVERY" && addressEditorOpen ? "checkout-submit--address-editing" : ""}`} disabled={(orderType === "DELIVERY" && addressEditorOpen) || busy || !platformConfig.orderingEnabled || !cart.isValid || Boolean(cart.hasPriceChanges) || (orderType === "DELIVERY" && !addressId) || (orderType === "PICKUP" && (paymentMethod !== "STRIPE" || platformConfig.stripeEnabled === false)) || (paymentMethod === "STRIPE" && platformConfig.stripeEnabled === false)} onClick={() => void submitOrder()}>{busy && <BiteWayLoading variant="button" message="Placing order" />}{busy ? "Preparing checkout…" : paymentMethod === "STRIPE" ? `Pay ${price(orderTotalCents)} securely` : "Place COD order"}</button>
           </div>
           <aside className="checkout-order-summary">
             <span className="tracking-eyebrow">YOUR ORDER</span>
             <h2>{cart.restaurant?.name || "Restaurant"}</h2>
+            {cart.hasPriceChanges && cart.priceChanges && cart.priceChanges.length > 0 && (
+              <div className="bw-price-change-banner" role="status">
+                <strong>Updated menu prices detected</strong>
+                {cart.priceChanges.map((change) => (
+                  <small key={change.lineId}>
+                    {change.name}: {price(change.previousUnitPriceCents)} → <strong>{price(change.currentUnitPriceCents)}</strong> each
+                  </small>
+                ))}
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void confirmCartPrices().then(setCart).catch((e) => setSubmitError(e instanceof Error ? e.message : "Unable to update cart prices."))}
+                >
+                  Confirm updated prices
+                </button>
+              </div>
+            )}
             <div className="checkout-items">{cart.items.map((item) => {
               const itemDiscount = appliedCoupon ? 0 : item.discountCents ?? 0;
               const productDiscount = item.itemDiscountCents ?? 0;
@@ -593,9 +625,20 @@ export default function CheckoutPage() {
                 ? null
                 : appliedCoupon ? (item.unitPrice ?? 0) * item.quantity : item.lineTotal;
               const configuredDiscount = formatConfiguredDiscountPercent(item.discountPercent);
-              return <div key={item.menuItemId}>
+              return <div key={item.lineId || item.menuItemId}>
                 <span>
                   {item.quantity} × {item.name}
+                  <OrderItemSnapshotBreakdown
+                    basePriceCents={item.basePriceCents}
+                    selectedOptions={(item.selections ?? []).map((sel) => ({
+                      name: sel.groupName,
+                      value: sel.optionName,
+                      additionalPrice: sel.priceCents
+                    }))}
+                    specialInstructions={item.specialInstructions}
+                    quantity={item.quantity}
+                    unitPriceCents={item.unitPrice ?? 0}
+                  />
                   {productDiscount > 0 && <small className="checkout-item-savings">{price(productDiscount)} saved · {configuredDiscount}</small>}
                   {itemDiscount > 0 && discountPercent && <small className="checkout-item-discount">{price(itemDiscount)} saved · {discountPercent}</small>}
                 </span>

@@ -107,7 +107,9 @@ export async function getCustomerOrderTracking(customerUserId: string, orderId: 
   const assignment = await AssignmentHistory.findOne({ deliveryId: delivery._id, status: "ACCEPTED" }).lean();
   const assignedRiderId = delivery.assignedRiderId ?? assignment?.riderId;
   const profile = assignedRiderId
-    ? await RiderProfile.findById(assignedRiderId).select("name userId status availabilityStatus vehicleType vehicleMakeModel vehicleColor").lean()
+    ? await RiderProfile.findById(assignedRiderId)
+        .select("name phone userId status availabilityStatus vehicleType vehicleMakeModel vehicleColor profilePhoto.documentId profilePhoto.mimeType")
+        .lean()
     : null;
   const riderAccount = profile ? await User.findById(profile.userId).select("status emailVerified").lean() : null;
   const riderLocationPoint = activeDeliveryLocation?.riderLocation;
@@ -130,9 +132,25 @@ export async function getCustomerOrderTracking(customerUserId: string, orderId: 
         updatedAt: locationUpdatedAt
       }
     : null;
-  const snapshot = delivery.deliveryAddressSnapshot && Object.keys(delivery.deliveryAddressSnapshot).length
-    ? delivery.deliveryAddressSnapshot
-    : null;
+  const activeTrackingWindow =
+    isActiveDelivery &&
+    !["CANCELLED", "DELIVERED", "COMPLETED"].includes(order.status) &&
+    !["DELIVERED", "FAILED", "CANCELLED"].includes(delivery.deliveryStatus ?? "");
+  const riderPhone =
+    activeTrackingWindow &&
+    profile?.status === "APPROVED" &&
+    riderAccount?.status === "ACTIVE" &&
+    riderAccount.emailVerified === true &&
+    typeof profile.phone === "string" &&
+    profile.phone.trim()
+      ? profile.phone.trim()
+      : null;
+  const riderPhotoUrl =
+    activeTrackingWindow &&
+    profile?.profilePhoto?.documentId &&
+    profile.profilePhoto.mimeType?.startsWith("image/")
+      ? `/api/orders/${order._id.toString()}/rider-photo`
+      : null;
   return {
     orderId: order._id.toString(),
     orderReference: order._id.toString().slice(-8).toUpperCase(),
@@ -153,6 +171,8 @@ export async function getCustomerOrderTracking(customerUserId: string, orderId: 
           name: profile.name,
           ...(isActiveDelivery
             ? {
+                phone: riderPhone,
+                photoUrl: riderPhotoUrl,
                 vehicleType: profile.vehicleType ?? null,
                 vehicleMakeModel: profile.vehicleMakeModel ?? null,
                 vehicleColor: profile.vehicleColor ?? null
@@ -162,7 +182,9 @@ export async function getCustomerOrderTracking(customerUserId: string, orderId: 
       : null,
     riderLocation,
     deliveryLocation: canShowCustomerPin ? deliveryLocation : null,
-    deliveryAddress: snapshot,
+    deliveryAddress: delivery.deliveryAddressSnapshot && Object.keys(delivery.deliveryAddressSnapshot).length
+      ? delivery.deliveryAddressSnapshot
+      : null,
     history: deliveryHistory.map((entry) => ({ newStatus: entry.newStatus, at: entry.at })),
     timeline,
     cancellation: cancellation ? {

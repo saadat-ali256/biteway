@@ -1,4 +1,69 @@
 import { apiClient } from "@/services/apiClient";
+import type { CustomizationCategoryType } from "@/types/api";
+
+export interface OwnerCustomizationOption {
+  id: string;
+  name: string;
+  description: string;
+  priceCents: number;
+  isDefault: boolean;
+  isAvailable: boolean;
+  isActive: boolean;
+  adminDisabled?: boolean;
+  adminDisabledReason?: string | null;
+  displayOrder: number;
+}
+
+export interface OwnerCustomizationGroup {
+  id: string;
+  restaurantId: string;
+  name: string;
+  description: string;
+  categoryType: CustomizationCategoryType;
+  selectionType: "SINGLE" | "MULTI";
+  isRequired: boolean;
+  minSelections: number;
+  maxSelections: number;
+  displayOrder: number;
+  isActive: boolean;
+  adminDisabled: boolean;
+  adminDisabledReason?: string | null;
+  adminDisabledAt?: string | null;
+  options: OwnerCustomizationOption[];
+  attachedMenuItemIds: string[];
+  attachedMenuItems: Array<{ id: string; name: string }>;
+  pricingHistory?: Array<{
+    actorRole: string;
+    action: string;
+    summary: string;
+    priceChanges: Array<{ optionName: string; previousPriceCents: number | null; newPriceCents: number | null }>;
+    at: string;
+  }>;
+  updatedAt?: string;
+}
+
+export interface OwnerCustomizationGroupInput {
+  name: string;
+  description?: string;
+  categoryType: CustomizationCategoryType;
+  selectionType: "SINGLE" | "MULTI";
+  isRequired: boolean;
+  minSelections: number;
+  maxSelections: number;
+  displayOrder?: number;
+  isActive: boolean;
+  menuItemIds?: string[];
+  options: Array<{
+    id?: string;
+    name: string;
+    description?: string;
+    priceCents: number;
+    isDefault: boolean;
+    isAvailable: boolean;
+    isActive: boolean;
+    displayOrder?: number;
+  }>;
+}
 
 export interface OwnerMenuItem {
   id: string;
@@ -15,6 +80,7 @@ export interface OwnerMenuItem {
   isDeal?: boolean;
   discountPercent?: number;
   addons?: Array<{ name: string; priceCents: number }>;
+  customizationGroupIds?: string[];
   imageUrl: string | null;
   updatedAt: string;
 }
@@ -27,7 +93,11 @@ export interface OwnerOrder {
   items: Array<{
     menuItemId?: string | null;
     itemName: string;
-    selectedOptions: unknown[];
+    selectedOptions: Array<{ name: string; value: string; additionalPrice: number; categoryType?: string | null }>;
+    basePriceCents?: number;
+    customizationTotalCents?: number;
+    unitTotalBeforeDiscountCents?: number;
+    specialInstructions?: string;
     quantity: number;
     unitPrice: number;
     originalUnitPrice?: number;
@@ -91,6 +161,7 @@ export type MenuItemInput = {
   isDeal?: boolean;
   discountPercent?: number;
   addons?: Array<{ name: string; priceCents: number }>;
+  customizationGroupIds?: string[];
   image?: { fileName: string; mimeType: string; base64: string };
 };
 
@@ -228,5 +299,53 @@ export async function cancelOwnedOrder(orderId: string, reason: string) {
     occurredAt: string;
   } }>(`/api/restaurant-owner/orders/${encodeURIComponent(orderId)}/cancel`, { reason });
   if (!response.success) throw new Error("Unable to cancel this order.");
+  return response.data;
+}
+
+export async function getOwnedCustomizationGroups(): Promise<{ groups: OwnerCustomizationGroup[] }> {
+  const response = await apiClient.get<{ success: boolean; data: { groups: OwnerCustomizationGroup[] } }>("/api/restaurant-owner/customizations");
+  return response.data;
+}
+
+export async function getAdminManagedCustomizationGroups(restaurantId: string): Promise<{ groups: OwnerCustomizationGroup[] }> {
+  const response = await apiClient.get<{ success: boolean; data: { groups: OwnerCustomizationGroup[] } }>(
+    `/api/admin/restaurants/${encodeURIComponent(restaurantId)}/management/customizations`
+  );
+  return response.data;
+}
+
+export async function createOwnedCustomizationGroup(input: OwnerCustomizationGroupInput): Promise<OwnerCustomizationGroup> {
+  const response = await apiClient.post<{ success: boolean; data: OwnerCustomizationGroup }>("/api/restaurant-owner/customizations", input);
+  return response.data;
+}
+
+export async function createAdminManagedCustomizationGroup(restaurantId: string, input: OwnerCustomizationGroupInput): Promise<OwnerCustomizationGroup> {
+  const response = await apiClient.post<{ success: boolean; data: OwnerCustomizationGroup }>(
+    `/api/admin/restaurants/${encodeURIComponent(restaurantId)}/management/customizations`,
+    input
+  );
+  return response.data;
+}
+
+export async function updateOwnedCustomizationGroup(groupId: string, input: Partial<OwnerCustomizationGroupInput>): Promise<OwnerCustomizationGroup> {
+  const response = await apiClient.patch<{ success: boolean; data: OwnerCustomizationGroup }>(
+    `/api/restaurant-owner/customizations/${encodeURIComponent(groupId)}`,
+    input
+  );
+  return response.data;
+}
+
+export async function updateAdminManagedCustomizationGroup(restaurantId: string, groupId: string, input: Partial<OwnerCustomizationGroupInput>): Promise<OwnerCustomizationGroup> {
+  const response = await apiClient.patch<{ success: boolean; data: OwnerCustomizationGroup }>(
+    `/api/admin/restaurants/${encodeURIComponent(restaurantId)}/management/customizations/${encodeURIComponent(groupId)}`,
+    input
+  );
+  return response.data;
+}
+
+export async function deleteOwnedCustomizationGroup(groupId: string): Promise<{ id: string; deleted: boolean }> {
+  const response = await apiClient.delete<{ success: boolean; data: { id: string; deleted: boolean } }>(
+    `/api/restaurant-owner/customizations/${encodeURIComponent(groupId)}`
+  );
   return response.data;
 }

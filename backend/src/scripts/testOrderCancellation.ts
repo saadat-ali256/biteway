@@ -19,7 +19,7 @@ import { User } from "../models/User";
 import { confirmCashReturn } from "../services/cashReturnService";
 import { initiateAssignment, acceptAssignment } from "../services/assignmentOfferService";
 import { failDelivery, pickupDelivery } from "../services/deliveryExecutionService";
-import { cancelOrder } from "../services/orderCancellationService";
+import { cancelOrder, releaseCancellationLockForRequest } from "../services/orderCancellationService";
 import { confirmPickupCashCollection, getCustomerPaymentDetails } from "../services/paymentService";
 import { listAdminPayments } from "../services/adminPaymentService";
 import { ACCESS_COOKIE, CSRF_COOKIE } from "../utils/authCookies";
@@ -385,6 +385,70 @@ async function run(): Promise<void> {
     }
     assert((await Order.findById(paidStripeOrder._id).lean())?.status === "PLACED", "Paid online order cancellation completed without starting a Stripe refund.");
     assert(!(await OrderCancellationHistory.exists({ orderId: paidStripeOrder._id })), "Paid online cancellation history was recorded before its Stripe refund could start.");
+    assert(!(await Order.findById(paidStripeOrder._id).select("+cancellationLock").lean())?.cancellationLock, "Failed Stripe cancellation left an order cancellation lock.");
+
+    const ownershipOrder = await Order.create({
+      customerId: customer._id,
+      restaurantId: restaurant._id,
+      type: "PICKUP",
+      status: "PLACED",
+      items: [{ itemName: "Lock ownership meal", unitPrice: 500, quantity: 1 }],
+      subtotal: 500,
+      paymentMethod: PAYMENT_METHOD.COD,
+      paymentStatus: PAYMENT_STATUS.UNPAID
+    });
+    const ownershipRequestedAt = new Date();
+    await Order.updateOne(
+      { _id: ownershipOrder._id },
+      {
+        $set: {
+          cancellationLock: {
+            actorId: customer._id,
+            actorRole: "CUSTOMER",
+            reason: "Ownership-protected cancellation",
+            requestedAt: ownershipRequestedAt,
+            previousOrderStatus: "PLACED",
+            restaurantId: restaurant._id,
+            paymentMethod: PAYMENT_METHOD.COD,
+            confirmNotHandedOff: false
+          }
+        }
+      }
+    );
+    const wrongOwnerReleased = await releaseCancellationLockForRequest(ownershipOrder.id, {
+      actorId: otherCustomer._id,
+      actorRole: "CUSTOMER",
+      reason: "Ownership-protected cancellation",
+      requestedAt: ownershipRequestedAt,
+      confirmNotHandedOff: false
+    });
+    assert(wrongOwnerReleased === false, "Cancellation lock cleanup released a lock belonging to another actor.");
+    assert(Boolean((await Order.findById(ownershipOrder.id).select("+cancellationLock").lean())?.cancellationLock), "Wrong-owner cleanup removed the cancellation lock.");
+    await Order.updateOne({ _id: ownershipOrder._id }, { $unset: { cancellationLock: "" } });
+
+    const missingRefundReferenceOrder = await Order.create({
+      customerId: customer._id,
+      restaurantId: restaurant._id,
+      type: "PICKUP",
+      status: "PLACED",
+      items: [{ itemName: "Missing refund reference meal", unitPrice: 1500, quantity: 1 }],
+      subtotal: 1500,
+      paymentMethod: PAYMENT_METHOD.STRIPE,
+      paymentStatus: PAYMENT_STATUS.PAID
+    });
+    process.env.STRIPE_SECRET_KEY = "sk_test_cancellation_lock_cleanup";
+    try {
+      await expectReject(
+        cancelOrder(customer.id, "CUSTOMER", missingRefundReferenceOrder.id, { reason: "Cancel missing Stripe reference" }),
+        "A paid Stripe order with no refund reference unexpectedly cancelled."
+      );
+    } finally {
+      if (previousStripeSecret === undefined) delete process.env.STRIPE_SECRET_KEY;
+      else process.env.STRIPE_SECRET_KEY = previousStripeSecret;
+    }
+    const missingReferenceState = await Order.findById(missingRefundReferenceOrder.id).select("+cancellationLock").lean();
+    assert(missingReferenceState?.status === "PLACED", "Unexpected Stripe refund-reference failure cancelled the order.");
+    assert(!missingReferenceState?.cancellationLock, "Unexpected Stripe refund-reference failure left a cancellation lock.");
 
     console.log("Order cancellation integration checks passed: customer ownership and policy, restaurant scope, admin exception/audit, offer invalidation, capacity release, pickup restrictions, COD return confirmation, duplicate protection, and online-refund fail-closed behavior.");
   } finally {

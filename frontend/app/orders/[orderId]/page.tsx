@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Header } from "@/components/layout/Header";
 import { CustomerPageLoading } from "@/components/loading/CustomerPageLoading";
 import { CancellationDialog } from "@/components/orders/CancellationDialog";
+import { OrderItemSnapshotBreakdown } from "@/components/orders/OrderItemSnapshotBreakdown";
 import { OrderReviewPrompt } from "@/components/orders/OrderReviewPrompt";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { AssetImage } from "@/components/common/AssetImage";
@@ -15,10 +16,11 @@ import {
   canShowOrderTracking,
   getCustomerOrder,
   getCustomerPaymentDetails,
+  listCustomerRefundRequests,
   needsStripePayment,
   reorderCustomerOrder
 } from "@/services/orderService";
-import type { CustomerOrder, CustomerPaymentDetails } from "@/services/orderService";
+import type { CustomerOrder, CustomerPaymentDetails, CustomerRefundRequest } from "@/services/orderService";
 import { acquireSharedSocket, releaseSharedSocket } from "@/services/socketClient";
 import { formatConfiguredDiscountPercent, formatPercentOff, summarizeConfiguredDiscounts } from "@/utils/discount";
 
@@ -39,6 +41,9 @@ export default function OrderDetailsPage() {
   const { user, loading: sessionLoading } = useAuth();
   const [order, setOrder] = useState<CustomerOrder | null>(null);
   const [payment, setPayment] = useState<CustomerPaymentDetails | null>(null);
+  const [refundRequests, setRefundRequests] = useState<CustomerRefundRequest[]>([]);
+  const [refundRequestsLoading, setRefundRequestsLoading] = useState(true);
+  const [refundRequestsError, setRefundRequestsError] = useState("");
   const [paymentLoading, setPaymentLoading] = useState(true);
   const [paymentError, setPaymentError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -90,11 +95,32 @@ export default function OrderDetailsPage() {
           setPaymentLoading(false);
         }
       });
+    let refundRequestSequence = 0;
+    const loadRefundRequests = (signal?: AbortSignal) => {
+      const sequence = ++refundRequestSequence;
+      setRefundRequestsLoading(true);
+      setRefundRequestsError("");
+      return listCustomerRefundRequests(orderId, signal)
+        .then((requests) => {
+          if (!controller.signal.aborted && sequence === refundRequestSequence) setRefundRequests(requests);
+        })
+        .catch((requestError) => {
+          if (!controller.signal.aborted && sequence === refundRequestSequence) {
+            setRefundRequests([]);
+            setRefundRequestsError(requestError instanceof Error ? requestError.message : "Unable to load refund history.");
+          }
+        })
+        .finally(() => {
+          if (!controller.signal.aborted && sequence === refundRequestSequence) setRefundRequestsLoading(false);
+        });
+    };
+    void loadRefundRequests(controller.signal);
     const socket = acquireSharedSocket();
     const onOrderStatus = (event: unknown) => {
       if (typeof event === "object" && event !== null && (event as { orderId?: string }).orderId === orderId) {
         getCustomerOrder(orderId).then(setOrder).catch(() => {});
         getCustomerPaymentDetails(orderId).then(setPayment).catch(() => {});
+        void loadRefundRequests();
       }
     };
     socket.on("order:status", onOrderStatus);
@@ -161,6 +187,13 @@ export default function OrderDetailsPage() {
         ? "Your order was cancelled. A refund has been started to the original payment method; your bank or card provider may take a few business days to post it."
         : "Your order was cancelled.");
       setCancellationDialogOpen(false);
+      getCustomerPaymentDetails(order.id).then(setPayment).catch(() => {});
+      listCustomerRefundRequests(order.id)
+        .then((requests) => {
+          setRefundRequests(requests);
+          setRefundRequestsError("");
+        })
+        .catch(() => {});
     } catch (requestError) {
       setCancellationError(requestError instanceof Error ? requestError.message : "Unable to cancel this order.");
     } finally {
@@ -246,7 +279,17 @@ export default function OrderDetailsPage() {
                 .flatMap((offer) => offer.items.map((offerItem) => ({ offerTitle: offer.offerTitle, ...offerItem })))
                 .find((offerItem) => offerItem.menuItemId === item.menuItemId);
               return <article key={`${item.menuItemId ?? item.itemName}-${index}`}>
-                <div><strong>{item.quantity} × {item.itemName}</strong>{formatConfiguredDiscountPercent(item.discountPercent) && <small className="customer-order-item-discount">{formatConfiguredDiscountPercent(item.discountPercent)}</small>}{item.description && <p>{item.description}</p>}{item.selectedOptions.length > 0 && <small>{item.selectedOptions.map((option) => `${option.name}: ${option.value}`).join(" · ")}</small>}
+                <div>
+                  <strong>{item.quantity} × {item.itemName}</strong>
+                  {formatConfiguredDiscountPercent(item.discountPercent) && <small className="customer-order-item-discount">{formatConfiguredDiscountPercent(item.discountPercent)}</small>}
+                  {item.description && <p>{item.description}</p>}
+                  <OrderItemSnapshotBreakdown
+                    basePriceCents={item.basePriceCents}
+                    selectedOptions={item.selectedOptions}
+                    specialInstructions={item.specialInstructions}
+                    quantity={item.quantity}
+                    unitPriceCents={item.unitPrice}
+                  />
                   {appliedItemOffer && appliedItemOffer.discountCents > 0 && <small className="customer-order-item-discount">{appliedItemOffer.offerTitle}: −{amount(appliedItemOffer.discountCents)} · {formatPercentOff(appliedItemOffer.discountCents, appliedItemOffer.originalLineTotalCents)} · final {amount(appliedItemOffer.finalLineTotalCents)}</small>}
                 </div>
                 <span>{amount(appliedItemOffer?.finalLineTotalCents ?? item.lineTotal)}</span>
@@ -307,6 +350,10 @@ export default function OrderDetailsPage() {
             {payment?.collectedAt && <p className="customer-order-muted">Cash recorded {new Date(payment.collectedAt).toLocaleString()}</p>}
             {payment?.cashReturnedAt && <p className="customer-order-muted">Cash return recorded {new Date(payment.cashReturnedAt).toLocaleString()}</p>}
             {payment?.history.length ? <div className="customer-payment-history"><strong>Payment history</strong>{payment.history.map((event, index) => <div key={`${event.eventType}-${index}`}><span>{event.eventType.replaceAll("_", " ")}</span><time>{new Date(event.occurredAt).toLocaleString()}</time></div>)}</div> : null}
+            {refundRequestsLoading && <p className="customer-order-muted" role="status">Loading refund history…</p>}
+            {refundRequestsError && <p className="commerce-error" role="alert">{refundRequestsError}</p>}
+            {!refundRequestsLoading && !refundRequestsError && refundRequests.length === 0 && <p className="customer-order-muted">No refund history.</p>}
+            {!refundRequestsLoading && !refundRequestsError && refundRequests.length > 0 && <div className="customer-payment-history"><strong>Refund history</strong>{refundRequests.map((refund) => <div key={refund.id}><span>{refund.status.replaceAll("_", " ")} · {amount(refund.amount)}</span><time>{refund.failureReason || refund.reviewReason || new Date(refund.createdAt).toLocaleString()}</time></div>)}</div>}
             {order.delivery?.rider && <p className="customer-order-rider">Assigned rider <strong>{order.delivery.rider.name}</strong></p>}
             {order.delivery?.failureReason && <p className="commerce-error">Delivery issue: {order.delivery.failureReason}</p>}
             {order.delivery?.deliveredAt && <p className="customer-order-muted">Delivered {new Date(order.delivery.deliveredAt).toLocaleString()}</p>}
@@ -369,7 +416,7 @@ export default function OrderDetailsPage() {
             {reorderMessage && <p className="commerce-success" role="status">{reorderMessage}</p>}
             {reorderError && <p className="commerce-error" role="alert">{reorderError}</p>}
             {reorderMessage && <Link className="commerce-action" href="/cart">Review current cart</Link>}
-            {["PLACED", "ACCEPTED", "PREPARING", "READY"].includes(order.status) && <p className="customer-order-muted">Self-service cancellation is not available for this order.</p>}
+            {!order.canCancel && ["PLACED", "ACCEPTED", "PREPARING", "READY"].includes(order.status) && <p className="customer-order-muted">Self-service cancellation is not available for this order.</p>}
           </section>
         </aside>
       </div>

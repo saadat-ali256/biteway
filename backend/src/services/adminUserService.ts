@@ -106,7 +106,11 @@ export async function updateAdminUser(administratorId: string, userId: string, i
     }
     updates.customPermissions = permissions;
   }
-  const updated = await User.findByIdAndUpdate(userId, { $set: updates }, { new: true }).lean();
+  const updateQuery: Record<string, unknown> = { $set: updates };
+  if (updates.status === "SUSPENDED") {
+    updateQuery.$inc = { tokenVersion: 1 };
+  }
+  const updated = await User.findByIdAndUpdate(userId, updateQuery, { new: true }).lean();
   if ("status" in updates || "customPermissions" in updates) {
     disconnectNotificationUser(userId);
   }

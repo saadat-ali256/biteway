@@ -175,7 +175,19 @@ async function recordSuccessfulRefund(request: RefundRequestRecord, refund: Stri
     eventType: PAYMENT_EVENT_TYPE.PAYMENT_CONFIRMED
   }).sort({ occurredAt: -1 }).lean();
   const paymentIntentId = typeof refund.payment_intent === "string" ? refund.payment_intent : refund.payment_intent?.id;
-  if (!payment?.providerReference || !paymentIntentId || payment.providerReference !== paymentIntentId) {
+  const knownIntentMatches = Boolean(
+    paymentIntentId &&
+    (order.stripePaymentIntentId === paymentIntentId || payment?.providerReference === paymentIntentId)
+  );
+  const conflictingOrderIntent = Boolean(
+    order.stripePaymentIntentId && paymentIntentId && order.stripePaymentIntentId !== paymentIntentId
+  );
+  const conflictingPaymentIntent = Boolean(
+    payment?.providerReference?.startsWith("pi_") &&
+    paymentIntentId &&
+    payment.providerReference !== paymentIntentId
+  );
+  if (!payment || !paymentIntentId || !knownIntentMatches || conflictingOrderIntent || conflictingPaymentIntent) {
     throw new Error("Stripe refund does not match the confirmed payment intent.");
   }
   const previouslyRefunded = await getRefundedAmount(order._id);
@@ -415,9 +427,17 @@ export async function decideRefundRequest(
     paymentMethod: PAYMENT_METHOD.STRIPE,
     eventType: PAYMENT_EVENT_TYPE.PAYMENT_CONFIRMED
   }).sort({ occurredAt: -1 }).lean();
-  const paymentIntentId = payment?.providerReference;
+  let paymentIntentId = order.stripePaymentIntentId ?? payment?.providerReference ?? null;
+  if ((!paymentIntentId || !paymentIntentId.startsWith("pi_")) && order.stripeCheckoutSessionId) {
+    const session = await stripe.checkout.sessions.retrieve(order.stripeCheckoutSessionId);
+    const intent = session.payment_intent;
+    paymentIntentId = typeof intent === "string" ? intent : intent?.id ?? null;
+  }
   if (!paymentIntentId || !paymentIntentId.startsWith("pi_")) {
     throw new RiderError(409, "INVALID_STATUS_TRANSITION", "A confirmed Stripe payment reference is unavailable for this order.");
+  }
+  if (payment?.providerReference?.startsWith("pi_") && payment.providerReference !== paymentIntentId) {
+    throw new Error("Stored Stripe payment reference does not match the order's payment intent.");
   }
   const previousRefundedAmount = await getRefundedAmount(order._id);
   if (request.amount > payableAmount(order) - previousRefundedAmount) {

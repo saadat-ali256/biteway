@@ -162,3 +162,88 @@ export async function reactivateAdminRestaurant(id: string, reason?: string): Pr
   if (!isDetail(response.data)) throw new ApiError("The restaurant management API returned invalid reactivation data.");
   return response.data;
 }
+
+export interface AdminCustomizationGroupOverview {
+  id: string;
+  restaurantId: string;
+  restaurantName: string;
+  restaurantStatus: string;
+  name: string;
+  description: string;
+  categoryType: string;
+  selectionType: "SINGLE" | "MULTI";
+  isRequired: boolean;
+  minSelections: number;
+  maxSelections: number;
+  displayOrder: number;
+  isActive: boolean;
+  adminDisabled: boolean;
+  adminDisabledReason?: string | null;
+  options: Array<{
+    id: string;
+    name: string;
+    description: string;
+    priceCents: number;
+    isDefault: boolean;
+    isAvailable: boolean;
+    isActive: boolean;
+    adminDisabled: boolean;
+    adminDisabledReason?: string | null;
+  }>;
+  attachedProducts: Array<{ id: string; name: string; category: string | null; price: number }>;
+  pricingHistory?: Array<{
+    actorRole: string;
+    action: string;
+    summary: string;
+    priceChanges: Array<{ optionName: string; previousPriceCents: number | null; newPriceCents: number | null }>;
+    at: string;
+  }>;
+  updatedAt?: string;
+}
+
+export interface AdminCustomizationAuditLog {
+  id: string;
+  action: string;
+  entityId: string;
+  administratorId: string;
+  reason: string;
+  metadata: Record<string, unknown>;
+  at: string;
+}
+
+export async function listAdminCustomizations(
+  params: { search?: string; restaurantId?: string; status?: "ALL" | "ACTIVE" | "DISABLED" | "ADMIN_DISABLED" } = {},
+  signal?: AbortSignal
+): Promise<{ groups: AdminCustomizationGroupOverview[]; auditLogs: AdminCustomizationAuditLog[] }> {
+  const qs = new URLSearchParams();
+  if (params.search) qs.set("search", params.search);
+  if (params.restaurantId) qs.set("restaurantId", params.restaurantId);
+  if (params.status) qs.set("status", params.status);
+  const response: unknown = await apiClient.get(`/api/admin/customizations?${qs.toString()}`, signal);
+  assertApiSuccess(response);
+  return response.data as { groups: AdminCustomizationGroupOverview[]; auditLogs: AdminCustomizationAuditLog[] };
+}
+
+export async function setAdminCustomizationGroupDisabled(
+  groupId: string,
+  disabled: boolean,
+  reason: string
+): Promise<{ id: string; adminDisabled: boolean; isActive: boolean; adminDisabledReason: string | null }> {
+  const response: unknown = await apiClient.patch(`/api/admin/customizations/${encodeURIComponent(groupId)}/status`, { disabled, reason });
+  assertApiSuccess(response);
+  return response.data as { id: string; adminDisabled: boolean; isActive: boolean; adminDisabledReason: string | null };
+}
+
+export async function setAdminCustomizationOptionDisabled(
+  groupId: string,
+  optionId: string,
+  disabled: boolean,
+  reason: string
+): Promise<{ id: string; adminDisabled: boolean; isActive: boolean }> {
+  const response: unknown = await apiClient.patch(
+    `/api/admin/customizations/${encodeURIComponent(groupId)}/options/${encodeURIComponent(optionId)}/status`,
+    { disabled, reason }
+  );
+  assertApiSuccess(response);
+  return response.data as { id: string; adminDisabled: boolean; isActive: boolean };
+}

@@ -70,7 +70,7 @@ function securityPolicy(nonce: string, api: string, routing: string, isHttps: bo
     `'nonce-${nonce}'`,
     "https://fonts.googleapis.com"
   ];
-  const imageSources = ["'self'", "data:", "blob:", api, "https://*.stripe.com", "https://*.tile.openstreetmap.org"];
+  const imageSources = ["'self'", "data:", "blob:", api, "https://*.stripe.com", "https://tile.openstreetmap.org", "https://*.tile.openstreetmap.org"];
   if (process.env.NODE_ENV !== "production") scriptSources.push("'unsafe-eval'");
 
   return [
@@ -81,7 +81,7 @@ function securityPolicy(nonce: string, api: string, routing: string, isHttps: bo
     "font-src 'self' https://fonts.gstatic.com data:",
     `img-src ${imageSources.join(" ")}`,
     `media-src 'self' ${api}`,
-    `connect-src 'self' ${api} ${socket} ${routing} https://api.stripe.com https://r.stripe.com https://m.stripe.network https://nominatim.openstreetmap.org`,
+    `connect-src 'self' ${api} ${socket} ${routing} https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://api.stripe.com https://r.stripe.com https://m.stripe.network https://nominatim.openstreetmap.org`,
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

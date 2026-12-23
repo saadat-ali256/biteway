@@ -16,13 +16,17 @@ import { handleStripeRefundUpdated } from "./refundService";
 import { accrueCommissionForOrder } from "./commissionLedgerService";
 
 let stripeClient: Stripe | undefined;
+let stripeClientSecretKey: string | undefined;
 
 export function getStripeClient(): Stripe {
   const secretKey = process.env.STRIPE_SECRET_KEY;
   if (!secretKey) {
     throw new RiderError(503, "PAYMENT_PROVIDER_UNAVAILABLE", "Online payments are not configured.");
   }
-  stripeClient ??= new Stripe(secretKey);
+  if (!stripeClient || stripeClientSecretKey !== secretKey) {
+    stripeClient = new Stripe(secretKey);
+    stripeClientSecretKey = secretKey;
+  }
   return stripeClient;
 }
 
@@ -810,6 +814,7 @@ export async function handleStripeWebhookEvent(event: Stripe.Event): Promise<voi
       await finishFailedPaymentIntent(intent, intent.last_payment_error?.message || event.type);
       return;
     }
+    case "refund.created":
     case "refund.updated": {
       await handleStripeRefundUpdated(event.data.object as Stripe.Refund);
       return;

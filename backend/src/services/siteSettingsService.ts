@@ -1,15 +1,22 @@
 import { randomBytes } from "node:crypto";
 import { isIPv4 } from "node:net";
+import mongoose from "mongoose";
+import { MenuItem } from "../models/MenuItem";
+import { Restaurant } from "../models/Restaurant";
+import { Review } from "../models/Review";
 import { SiteSettings } from "../models/SiteSettings";
 import { DocumentValidationError, decodePrivateDocument, documentExtension, safeDocumentOriginalName, validatePrivateDocumentSignature } from "../utils/documentValidation";
 import { getPrivateDocumentStorage, PrivateDocumentStorageError } from "../utils/privateDocumentStorage";
+import { calculateDiscountedUnitPriceCents } from "../utils/money";
 import { logger } from "../utils/logger";
 import { RiderError } from "../utils/riderErrors";
 import { listActivePublicMarketingSlots } from "./marketingSlotService";
+import { publicMenuItemImageUrl } from "./restaurantMenuService";
 
 const SETTINGS_KEY = "homepage";
 const PLATFORM_ASSETS = "platform-assets";
 const HERO_IMAGE_URL = "/api/site-settings/hero-image";
+const HERO_SHOWCASE_IMAGE_URL = "/api/site-settings/hero-showcase-images";
 const PROMOTION_IMAGE_URL = "/api/site-settings/promotional-images";
 const CATEGORY_IMAGE_URL = "/api/site-settings/category-images";
 const HOMEPAGE_AD_VIDEO_URL = "/api/site-settings/homepage-ad-video";
@@ -18,6 +25,59 @@ const ALLOWED_HOMEPAGE_AD_VIDEO_TYPES = new Set(["video/mp4", "video/webm"]);
 const MAX_HOMEPAGE_AD_VIDEO_BYTES = 30 * 1024 * 1024;
 const MAX_HOMEPAGE_PROMOTIONS = 12;
 const MAX_HOMEPAGE_CATEGORY_IMAGES = 36;
+const MAX_HERO_SHOWCASE_ITEMS = 10;
+const MAX_HERO_SHOWCASE_IMAGES = 24;
+
+export interface HeroShowcaseSlide {
+  id: string;
+  menuItemId: string;
+  restaurantId: string;
+  restaurantName: string;
+  itemName: string;
+  title: string;
+  subtitle: string | null;
+  badgeText: string | null;
+  customTitle: string | null;
+  customSubtitle: string | null;
+  imageUrl: string | null;
+  customImageUrl: string | null;
+  menuImageUrl: string | null;
+  priceCents: number;
+  originalPriceCents: number;
+  discountPercent: number;
+  averageRating: number | null;
+  reviewCount: number | null;
+  ratingOverride: number | null;
+  reviewCountOverride: number | null;
+  verifiedAverageRating: number | null;
+  verifiedReviewCount: number;
+  isAvailable: boolean;
+  isActive: boolean;
+  displayOrder: number;
+  href: string;
+}
+
+export interface HeroShowcaseSettings {
+  enabled: boolean;
+  autoPlay: boolean;
+  intervalMs: number;
+  items: HeroShowcaseSlide[];
+}
+
+export interface HeroShowcaseCatalogItem {
+  menuItemId: string;
+  restaurantId: string;
+  restaurantName: string;
+  name: string;
+  description: string | null;
+  category: string | null;
+  priceCents: number;
+  originalPriceCents: number;
+  discountPercent: number;
+  imageUrl: string | null;
+  averageRating: number | null;
+  reviewCount: number;
+}
 
 export interface HomepagePromotion {
   id: string;
@@ -500,6 +560,7 @@ export async function getPublicHomepageSettings(): Promise<{
   adVideos: HomepageAdVideo[];
   adVideoUrl: string | null;
   adVideoEnabled: boolean;
+  heroShowcase: HeroShowcaseSettings;
 }> {
   const settings = await SiteSettings.findOne({ key: SETTINGS_KEY })
     .select("+heroImage.storagePath +promotions.image.storagePath")
@@ -507,7 +568,10 @@ export async function getPublicHomepageSettings(): Promise<{
   const content = { ...DEFAULT_HOMEPAGE_CONTENT, ...(settings?.homepageContent ?? {}) } as HomepageContent;
   const adminAdVideos = buildHomepageAdVideoPlaylist(settings?.homepageAdVideo, settings?.homepageAdVideos);
   const adminPromotions = publicPromotions(settings?.promotions);
-  const marketing = await listActivePublicMarketingSlots();
+  const [marketing, heroShowcase] = await Promise.all([
+    listActivePublicMarketingSlots(),
+    hydrateHeroShowcase((settings as any)?.heroShowcaseConfig, false)
+  ]);
   const promotions = [...marketing.imagePromotions, ...adminPromotions].slice(0, MAX_HOMEPAGE_PROMOTIONS);
   const adVideos = [...marketing.adVideos.map((v) => ({ ...v, fileName: v.title, uploadedAt: new Date().toISOString() })), ...adminAdVideos];
   return {
@@ -523,7 +587,8 @@ export async function getPublicHomepageSettings(): Promise<{
     promotions,
     adVideos,
     adVideoUrl: adVideos[0]?.url ?? null,
-    adVideoEnabled: settings?.homepageAdVideoEnabled === true || marketing.adVideos.length > 0
+    adVideoEnabled: settings?.homepageAdVideoEnabled === true || marketing.adVideos.length > 0,
+    heroShowcase
   };
 }
 
@@ -1190,4 +1255,429 @@ export async function updatePlatformAnnouncement(administratorId: string, input:
     metadata: nextAnnouncement
   });
   return nextAnnouncement;
+}
+
+function heroShowcaseImageIdFromUrl(imageUrl: string): string | null {
+  const match = /^\/api\/site-settings\/hero-showcase-images\/([a-f0-9]{32})$/.exec(imageUrl);
+  return match?.[1] ?? null;
+}
+
+function publicHeroShowcaseImageUrl(imageId: string): string {
+  return `${HERO_SHOWCASE_IMAGE_URL}/${encodeURIComponent(imageId)}`;
+}
+
+async function hydrateHeroShowcase(rawConfig: any, includeInactiveAndUnavailable: boolean): Promise<HeroShowcaseSettings> {
+  const enabled = rawConfig?.enabled !== false;
+  const autoPlay = rawConfig?.autoPlay !== false;
+  const rawInterval = Number(rawConfig?.intervalMs);
+  const intervalMs = Number.isSafeInteger(rawInterval) && rawInterval >= 2000 && rawInterval <= 15000 ? rawInterval : 4200;
+  const rawItems: any[] = Array.isArray(rawConfig?.items) ? rawConfig.items : [];
+  if (rawItems.length === 0 || (!includeInactiveAndUnavailable && !enabled)) {
+    return { enabled, autoPlay, intervalMs, items: [] };
+  }
+
+  const menuItemIds = Array.from(new Set(rawItems.map((entry) => String(entry.menuItemId)).filter((id) => mongoose.Types.ObjectId.isValid(id))));
+  if (menuItemIds.length === 0) {
+    return { enabled, autoPlay, intervalMs, items: [] };
+  }
+
+  const menuItems = await MenuItem.find({ _id: { $in: menuItemIds } })
+    .select("_id restaurantId name description price discountPercent isAvailable isSuggested catalogPreviewEnabled approvalStatus priceStatus image imageSourceType imageSourceUrl imageLicense")
+    .lean();
+  const restaurantIds = Array.from(new Set(menuItems.map((m) => String(m.restaurantId))));
+  const objectMenuItemIds = menuItems.map((m) => m._id);
+  const [restaurants, ratingsAgg] = await Promise.all([
+    restaurantIds.length
+      ? Restaurant.find({ _id: { $in: restaurantIds } }).select("_id name status isAvailable catalogPreviewEnabled").lean()
+      : Promise.resolve([]),
+    objectMenuItemIds.length
+      ? Review.aggregate<{ _id: unknown; avgRating: number; count: number }>([
+          { $match: { menuItemId: { $in: objectMenuItemIds }, status: "VISIBLE" } },
+          { $group: { _id: "$menuItemId", avgRating: { $avg: "$rating" }, count: { $sum: 1 } } }
+        ])
+      : Promise.resolve([])
+  ]);
+
+  const itemById = new Map(menuItems.map((m) => [m._id.toString(), m]));
+  const restaurantById = new Map(restaurants.map((r) => [r._id.toString(), r]));
+  const ratingByItemId = new Map(
+    ratingsAgg.map((row) => [String(row._id), { avg: Math.round(row.avgRating * 10) / 10, count: row.count }])
+  );
+
+  const hydrated: HeroShowcaseSlide[] = [];
+  for (const [index, raw] of rawItems.entries()) {
+    const item = itemById.get(String(raw.menuItemId));
+    const restaurant = item ? restaurantById.get(String(item.restaurantId)) : null;
+    if (!item || !restaurant) continue;
+    const isOrderable =
+      (restaurant.status === "APPROVED" || restaurant.status === "ACTIVE") &&
+      restaurant.catalogPreviewEnabled !== true &&
+      restaurant.isAvailable !== false &&
+      item.isAvailable !== false &&
+      item.isSuggested !== true &&
+      item.catalogPreviewEnabled !== true &&
+      (item.approvalStatus === "APPROVED" || item.approvalStatus === undefined || item.approvalStatus === null) &&
+      (item.priceStatus === "VERIFIED" || item.priceStatus === undefined || item.priceStatus === null);
+    const isActive = raw.isActive !== false;
+    if (!includeInactiveAndUnavailable && (!isActive || !isOrderable)) continue;
+
+    const discountPercent = item.discountPercent ?? 0;
+    const priceBreakdown = calculateDiscountedUnitPriceCents(item.price, discountPercent);
+    const menuImageUrl = publicMenuItemImageUrl(restaurant._id, item);
+    const customImageUrl = typeof raw.customImageUrl === "string" ? raw.customImageUrl : null;
+    const verifiedRating = ratingByItemId.get(item._id.toString());
+    const ratingOverride = typeof raw.ratingOverride === "number" && Number.isFinite(raw.ratingOverride) ? Math.round(raw.ratingOverride * 10) / 10 : null;
+    const reviewCountOverride = typeof raw.reviewCountOverride === "number" && Number.isSafeInteger(raw.reviewCountOverride) ? raw.reviewCountOverride : null;
+
+    hydrated.push({
+      id: typeof raw.id === "string" && raw.id ? raw.id : `${item._id.toString()}-${index}`,
+      menuItemId: item._id.toString(),
+      restaurantId: restaurant._id.toString(),
+      restaurantName: restaurant.name,
+      itemName: item.name,
+      title: typeof raw.customTitle === "string" && raw.customTitle.trim() ? raw.customTitle.trim() : item.name,
+      subtitle: typeof raw.customSubtitle === "string" && raw.customSubtitle.trim()
+        ? raw.customSubtitle.trim()
+        : item.description ?? null,
+      badgeText: typeof raw.badgeText === "string" && raw.badgeText.trim() ? raw.badgeText.trim() : null,
+      customTitle: typeof raw.customTitle === "string" && raw.customTitle.trim() ? raw.customTitle.trim() : null,
+      customSubtitle: typeof raw.customSubtitle === "string" && raw.customSubtitle.trim() ? raw.customSubtitle.trim() : null,
+      imageUrl: customImageUrl ?? menuImageUrl ?? null,
+      customImageUrl,
+      menuImageUrl,
+      priceCents: priceBreakdown.discountedUnitPriceCents,
+      originalPriceCents: item.price,
+      discountPercent,
+      averageRating: ratingOverride ?? verifiedRating?.avg ?? null,
+      reviewCount: reviewCountOverride ?? (verifiedRating ? verifiedRating.count : null),
+      ratingOverride,
+      reviewCountOverride,
+      verifiedAverageRating: verifiedRating?.avg ?? null,
+      verifiedReviewCount: verifiedRating?.count ?? 0,
+      isAvailable: isOrderable,
+      isActive,
+      displayOrder: Number.isSafeInteger(raw.displayOrder) ? raw.displayOrder : index,
+      href: `/restaurants/${encodeURIComponent(restaurant._id.toString())}?item=${encodeURIComponent(item._id.toString())}`
+    });
+  }
+
+  hydrated.sort((a, b) => a.displayOrder - b.displayOrder);
+  return { enabled, autoPlay, intervalMs, items: hydrated };
+}
+
+export async function getAdminHeroShowcaseSettings(): Promise<HeroShowcaseSettings> {
+  const settings = await SiteSettings.findOne({ key: SETTINGS_KEY }).select("heroShowcaseConfig").lean();
+  return hydrateHeroShowcase((settings as any)?.heroShowcaseConfig, true);
+}
+
+export async function listAdminHeroShowcaseCatalog(search?: string): Promise<HeroShowcaseCatalogItem[]> {
+  const restaurants = await Restaurant.find({
+    status: { $in: ["APPROVED", "ACTIVE"] },
+    catalogPreviewEnabled: { $ne: true },
+    isAvailable: { $ne: false }
+  })
+    .select("_id name")
+    .lean();
+  if (restaurants.length === 0) return [];
+  const restaurantById = new Map(restaurants.map((r) => [r._id.toString(), r]));
+  const restaurantIds = restaurants.map((r) => r._id);
+
+  const cleanSearch = typeof search === "string" ? search.trim().slice(0, 80) : "";
+  const escaped = cleanSearch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const itemFilter: Record<string, unknown> = {
+    restaurantId: { $in: restaurantIds },
+    isAvailable: true,
+    isSuggested: { $ne: true },
+    catalogPreviewEnabled: { $ne: true },
+    approvalStatus: { $in: ["APPROVED", null] },
+    priceStatus: { $in: ["VERIFIED", null] }
+  };
+  if (escaped) {
+    const matchingRestaurantIds = restaurants
+      .filter((r) => new RegExp(escaped, "i").test(r.name))
+      .map((r) => r._id);
+    const regex = new RegExp(escaped, "i");
+    itemFilter.$or = [
+      { name: regex },
+      { category: regex },
+      ...(matchingRestaurantIds.length > 0 ? [{ restaurantId: { $in: matchingRestaurantIds } }] : [])
+    ];
+  }
+
+  const items = await MenuItem.find(itemFilter)
+    .sort({ updatedAt: -1 })
+    .limit(36)
+    .select("_id restaurantId name description category price discountPercent isSuggested image imageSourceType imageSourceUrl imageLicense")
+    .lean();
+  if (items.length === 0) return [];
+
+  const ratingsAgg = await Review.aggregate<{ _id: unknown; avgRating: number; count: number }>([
+    { $match: { menuItemId: { $in: items.map((m) => m._id) }, status: "VISIBLE" } },
+    { $group: { _id: "$menuItemId", avgRating: { $avg: "$rating" }, count: { $sum: 1 } } }
+  ]);
+  const ratingByItem = new Map(ratingsAgg.map((row) => [String(row._id), { avg: Math.round(row.avgRating * 10) / 10, count: row.count }]));
+
+  return items.map((item) => {
+    const restaurant = restaurantById.get(String(item.restaurantId));
+    const discountPercent = item.discountPercent ?? 0;
+    const priceBreakdown = calculateDiscountedUnitPriceCents(item.price, discountPercent);
+    const rating = ratingByItem.get(item._id.toString());
+    return {
+      menuItemId: item._id.toString(),
+      restaurantId: String(item.restaurantId),
+      restaurantName: restaurant?.name ?? "Restaurant",
+      name: item.name,
+      description: item.description ?? null,
+      category: item.category ?? null,
+      priceCents: priceBreakdown.discountedUnitPriceCents,
+      originalPriceCents: item.price,
+      discountPercent,
+      imageUrl: publicMenuItemImageUrl(item.restaurantId, item),
+      averageRating: rating?.avg ?? null,
+      reviewCount: rating?.count ?? 0
+    };
+  });
+}
+
+export async function addHeroShowcaseImage(input: unknown): Promise<{ imageUrl: string }> {
+  const file = parseHomepageImageInput(input, "hero showcase image");
+  const buffer = decodePrivateDocument(file.base64);
+  validatePrivateDocumentSignature(buffer, file.mimeType);
+  const imageId = randomBytes(16).toString("hex");
+  const storagePath = `${imageId}${documentExtension(file.mimeType)}`;
+  const storage = getPrivateDocumentStorage();
+  await storage.put(PLATFORM_ASSETS, storagePath, buffer);
+
+  const showcaseImage = {
+    id: imageId,
+    image: {
+      imageId,
+      storagePath,
+      originalName: safeDocumentOriginalName(file.fileName),
+      mimeType: file.mimeType,
+      size: buffer.length,
+      uploadedAt: new Date()
+    }
+  };
+  try {
+    await SiteSettings.findOneAndUpdate(
+      { key: SETTINGS_KEY },
+      { $setOnInsert: { key: SETTINGS_KEY } },
+      { upsert: true, new: true, setDefaultsOnInsert: true }
+    ).exec();
+    const updated = await SiteSettings.findOneAndUpdate(
+      {
+        key: SETTINGS_KEY,
+        $expr: { $lt: [{ $size: { $ifNull: ["$heroShowcaseImages", []] } }, MAX_HERO_SHOWCASE_IMAGES] }
+      },
+      { $push: { heroShowcaseImages: showcaseImage } },
+      { new: true, runValidators: true }
+    ).exec();
+    if (!updated) {
+      throw new RiderError(400, "VALIDATION_ERROR", `At most ${MAX_HERO_SHOWCASE_IMAGES} hero showcase images can be stored.`, ["heroShowcaseImages"]);
+    }
+  } catch (error) {
+    try {
+      await storage.delete(PLATFORM_ASSETS, storagePath);
+    } catch (cleanupError) {
+      logger.error("site.hero_showcase_image_cleanup_failed", {
+        errorName: cleanupError instanceof Error ? cleanupError.name : "UnknownError"
+      });
+    }
+    throw error;
+  }
+  return { imageUrl: publicHeroShowcaseImageUrl(imageId) };
+}
+
+export async function readPublicHeroShowcaseImage(imageId: string): Promise<{ buffer: Buffer; mimeType: string; size: number }> {
+  if (!/^[a-f0-9]{32}$/.test(imageId)) {
+    throw new RiderError(404, "NOT_FOUND", "Hero showcase image was not found.");
+  }
+  const settings = await SiteSettings.findOne({ key: SETTINGS_KEY })
+    .select("+heroShowcaseImages.image.storagePath")
+    .lean();
+  const showcaseImage = (settings as any)?.heroShowcaseImages?.find((image: any) => image.id === imageId)?.image;
+  if (!showcaseImage || !ALLOWED_IMAGE_TYPES.has(showcaseImage.mimeType)) {
+    throw new RiderError(404, "NOT_FOUND", "Hero showcase image was not found.");
+  }
+  const buffer = await getPrivateDocumentStorage().get(PLATFORM_ASSETS, showcaseImage.storagePath);
+  if (buffer.length !== showcaseImage.size) {
+    throw new PrivateDocumentStorageError("DOCUMENT_UNAVAILABLE", "The requested document is unavailable.");
+  }
+  try {
+    validatePrivateDocumentSignature(buffer, showcaseImage.mimeType);
+  } catch (error) {
+    if (error instanceof DocumentValidationError) {
+      throw new PrivateDocumentStorageError("DOCUMENT_UNAVAILABLE", "The requested document is unavailable.");
+    }
+    throw error;
+  }
+  return { buffer, mimeType: showcaseImage.mimeType, size: buffer.length };
+}
+
+export async function updateHeroShowcaseConfig(administratorId: string, input: unknown): Promise<HeroShowcaseSettings> {
+  if (!isRecord(input)) {
+    throw new RiderError(400, "VALIDATION_ERROR", "Hero showcase configuration must be an object.");
+  }
+  const allowedKeys = new Set(["enabled", "autoPlay", "intervalMs", "items"]);
+  const unsupported = Object.keys(input).filter((k) => !allowedKeys.has(k));
+  if (unsupported.length) {
+    throw new RiderError(400, "VALIDATION_ERROR", "Hero showcase contains unsupported fields.", unsupported);
+  }
+
+  const enabled = input.enabled !== false;
+  const autoPlay = input.autoPlay !== false;
+  const intervalMs = typeof input.intervalMs === "number" ? Math.round(input.intervalMs) : 4200;
+  if (!Number.isSafeInteger(intervalMs) || intervalMs < 2000 || intervalMs > 15000) {
+    throw new RiderError(400, "VALIDATION_ERROR", "Showcase interval must be between 2000 and 15000 ms.", ["intervalMs"]);
+  }
+  if (!Array.isArray(input.items) || input.items.length > MAX_HERO_SHOWCASE_ITEMS) {
+    throw new RiderError(400, "VALIDATION_ERROR", `Select up to ${MAX_HERO_SHOWCASE_ITEMS} hero showcase products.`, ["items"]);
+  }
+
+  const previousSettings = await SiteSettings.findOne({ key: SETTINGS_KEY })
+    .select("+heroShowcaseImages.image.storagePath heroShowcaseConfig")
+    .lean();
+  const availableImageIds = new Set(((previousSettings as any)?.heroShowcaseImages ?? []).map((img: any) => img.id));
+
+  const parsedItems: Array<{
+    id: string;
+    menuItemId: mongoose.Types.ObjectId;
+    customTitle: string | null;
+    customSubtitle: string | null;
+    badgeText: string | null;
+    ratingOverride: number | null;
+    reviewCountOverride: number | null;
+    customImageUrl: string | null;
+    isActive: boolean;
+    displayOrder: number;
+  }> = [];
+
+  const requestedIds: string[] = [];
+  for (const [index, raw] of input.items.entries()) {
+    if (!isRecord(raw) || typeof raw.menuItemId !== "string" || !mongoose.Types.ObjectId.isValid(raw.menuItemId)) {
+      throw new RiderError(400, "VALIDATION_ERROR", `Hero showcase item #${index + 1} has an invalid menuItemId.`, [`items.${index}.menuItemId`]);
+    }
+    requestedIds.push(raw.menuItemId);
+
+    const customTitle = typeof raw.customTitle === "string" && raw.customTitle.trim() ? raw.customTitle.trim().slice(0, 80) : null;
+    const customSubtitle = typeof raw.customSubtitle === "string" && raw.customSubtitle.trim() ? raw.customSubtitle.trim().slice(0, 140) : null;
+    const badgeText = typeof raw.badgeText === "string" && raw.badgeText.trim() ? raw.badgeText.trim().slice(0, 32) : null;
+
+    let ratingOverride: number | null = null;
+    if (raw.ratingOverride !== undefined && raw.ratingOverride !== null && raw.ratingOverride !== "") {
+      const ratingNum = Number(raw.ratingOverride);
+      if (!Number.isFinite(ratingNum) || ratingNum < 1 || ratingNum > 5) {
+        throw new RiderError(400, "VALIDATION_ERROR", `Rating override for item #${index + 1} must be between 1.0 and 5.0.`, [`items.${index}.ratingOverride`]);
+      }
+      ratingOverride = Math.round(ratingNum * 10) / 10;
+    }
+
+    let reviewCountOverride: number | null = null;
+    if (raw.reviewCountOverride !== undefined && raw.reviewCountOverride !== null && raw.reviewCountOverride !== "") {
+      const countNum = Number(raw.reviewCountOverride);
+      if (!Number.isSafeInteger(countNum) || countNum < 0 || countNum > 100000) {
+        throw new RiderError(400, "VALIDATION_ERROR", `Review count override for item #${index + 1} must be between 0 and 100000.`, [`items.${index}.reviewCountOverride`]);
+      }
+      reviewCountOverride = countNum;
+    }
+
+    let customImageUrl: string | null = null;
+    if (raw.customImageUrl !== undefined && raw.customImageUrl !== null && raw.customImageUrl !== "") {
+      if (typeof raw.customImageUrl !== "string") {
+        throw new RiderError(400, "VALIDATION_ERROR", "Hero showcase custom image URL is invalid.", [`items.${index}.customImageUrl`]);
+      }
+      const imgId = heroShowcaseImageIdFromUrl(raw.customImageUrl);
+      if (!imgId || !availableImageIds.has(imgId)) {
+        throw new RiderError(400, "VALIDATION_ERROR", "Upload the hero showcase custom image before saving.", [`items.${index}.customImageUrl`]);
+      }
+      customImageUrl = raw.customImageUrl;
+    }
+
+    parsedItems.push({
+      id: typeof raw.id === "string" && raw.id.trim() ? raw.id.trim().slice(0, 64) : randomBytes(8).toString("hex"),
+      menuItemId: new mongoose.Types.ObjectId(raw.menuItemId),
+      customTitle,
+      customSubtitle,
+      badgeText,
+      ratingOverride,
+      reviewCountOverride,
+      customImageUrl,
+      isActive: raw.isActive !== false,
+      displayOrder: index
+    });
+  }
+
+  if (requestedIds.length > 0) {
+    const foundItems = await MenuItem.find({ _id: { $in: requestedIds } }).select("_id restaurantId isSuggested catalogPreviewEnabled").lean();
+    const foundItemIds = new Set(foundItems.map((m) => m._id.toString()));
+    for (const id of requestedIds) {
+      if (!foundItemIds.has(id)) {
+        throw new RiderError(404, "NOT_FOUND", "One or more selected menu items no longer exist.");
+      }
+    }
+    const restaurantIds = Array.from(new Set(foundItems.map((m) => String(m.restaurantId))));
+    const validRestaurants = await Restaurant.find({
+      _id: { $in: restaurantIds },
+      status: { $in: ["APPROVED", "ACTIVE"] },
+      catalogPreviewEnabled: { $ne: true }
+    }).select("_id").lean();
+    const validRestSet = new Set(validRestaurants.map((r) => r._id.toString()));
+    for (const item of foundItems) {
+      if (!validRestSet.has(String(item.restaurantId)) || item.isSuggested || item.catalogPreviewEnabled) {
+        throw new RiderError(400, "VALIDATION_ERROR", "Only approved live restaurant dishes can be added to the hero showcase.");
+      }
+    }
+  }
+
+  const nextImageIds = new Set(
+    parsedItems
+      .map((item) => item.customImageUrl ? heroShowcaseImageIdFromUrl(item.customImageUrl) : null)
+      .filter((id): id is string => typeof id === "string")
+  );
+  const previousShowcaseItems: unknown[] = Array.isArray((previousSettings as any)?.heroShowcaseConfig?.items)
+    ? (previousSettings as any).heroShowcaseConfig.items
+    : [];
+  const previousImageIds = new Set(
+    previousShowcaseItems
+      .map((item: any) => typeof item?.customImageUrl === "string" ? heroShowcaseImageIdFromUrl(item.customImageUrl) : null)
+      .filter((id): id is string => typeof id === "string")
+  );
+  const obsoleteImageIds = [...previousImageIds].filter((id) => !nextImageIds.has(id));
+  const obsoleteImages = (((previousSettings as any)?.heroShowcaseImages ?? []) as Array<{ id: string; image: { storagePath: string } }>)
+    .filter((img) => obsoleteImageIds.includes(img.id));
+
+  const nextConfig = { enabled, autoPlay, intervalMs, items: parsedItems };
+  const update: Record<string, unknown> = { $set: { heroShowcaseConfig: nextConfig } };
+  if (obsoleteImageIds.length > 0) {
+    update.$pull = { heroShowcaseImages: { id: { $in: obsoleteImageIds } } };
+  }
+  await SiteSettings.findOneAndUpdate(
+    { key: SETTINGS_KEY },
+    update,
+    { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true }
+  ).exec();
+
+  for (const image of obsoleteImages) {
+    try {
+      await getPrivateDocumentStorage().delete(PLATFORM_ASSETS, image.image.storagePath);
+    } catch (error) {
+      logger.error("site.hero_showcase_old_file_cleanup_failed", {
+        errorName: error instanceof Error ? error.name : "UnknownError"
+      });
+    }
+  }
+
+  const { AdminAuditLog } = await import("../models/AdminAuditLog");
+  await AdminAuditLog.create({
+    administratorId,
+    action: "PLATFORM_SETTINGS_UPDATE",
+    entityType: "SITE_SETTINGS",
+    entityId: SETTINGS_KEY,
+    at: new Date(),
+    reason: `Updated homepage hero showcase (${parsedItems.length} item(s), enabled=${enabled})`,
+    metadata: { enabled, autoPlay, intervalMs, itemCount: parsedItems.length }
+  });
+
+  return hydrateHeroShowcase(nextConfig, true);
 }

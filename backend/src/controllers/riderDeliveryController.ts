@@ -2,7 +2,7 @@ import type { NextFunction, Request, Response } from "express";
 import type { AuthenticatedRequest } from "../types/auth";
 import { AuthError } from "../utils/authErrors";
 import { RiderError } from "../utils/riderErrors";
-import { completeDelivery, failDelivery, getCurrentRiderDelivery, pickupDelivery, readCustomerOrderProofPhoto, readRiderProofPhoto, startDelivery } from "../services/deliveryExecutionService";
+import { completeDelivery, failDelivery, getCurrentRiderDelivery, pickupDelivery, readCustomerOrderProofPhoto, readCustomerOrderRiderPhoto, readRiderProofPhoto, startDelivery } from "../services/deliveryExecutionService";
 
 function riderUserId(req: Request): string {
   const authenticated = req as AuthenticatedRequest;
@@ -49,6 +49,20 @@ export async function getCustomerOrderProofPhoto(req: Request, res: Response, ne
     const authenticated = req as AuthenticatedRequest;
     if (!authenticated.authenticatedUserId) throw new AuthError(401, "AUTHENTICATION_REQUIRED", "Authentication is required.");
     const file = await readCustomerOrderProofPhoto(authenticated.authenticatedUserId.toString(), req.params.orderId);
+    res.setHeader("Content-Type", file.mimeType);
+    res.setHeader("Content-Length", String(file.size));
+    res.setHeader("Cache-Control", "private, no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Content-Disposition", `inline; filename="${file.originalName.replace(/[^A-Za-z0-9_.-]/g, "_")}"`);
+    res.send(file.buffer);
+  } catch (error) { next(error); }
+}
+
+export async function getCustomerOrderRiderPhoto(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const authenticated = req as AuthenticatedRequest;
+    if (!authenticated.authenticatedUserId) throw new AuthError(401, "AUTHENTICATION_REQUIRED", "Authentication is required.");
+    const file = await readCustomerOrderRiderPhoto(authenticated.authenticatedUserId.toString(), req.params.orderId);
     res.setHeader("Content-Type", file.mimeType);
     res.setHeader("Content-Length", String(file.size));
     res.setHeader("Cache-Control", "private, no-store");

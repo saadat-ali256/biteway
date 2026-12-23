@@ -1,16 +1,19 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type L from "leaflet";
-import { Compass, LocateFixed, Navigation, Route } from "lucide-react";
-import "leaflet/dist/leaflet.css";
+import * as maplibregl from "maplibre-gl";
+import { Compass, LocateFixed, Minus, Navigation, Plus, Route } from "lucide-react";
+import "maplibre-gl/dist/maplibre-gl.css";
 import {
-  animateBikeMarker,
-  createAnimatedBikeIcon,
-  createLocationPinIcon,
+  calculateBearingDegrees,
+  createMapLibreBikeElement,
+  createMapLibrePinElement,
+  easeOutCubic,
   formatDistanceLabel,
   formatEtaLabel,
+  formatGpsFreshness,
   haversineDistanceMeters,
+  interpolateBearing,
   resolveRoutePath,
   type LatLngCoord,
   type RouteSummary
@@ -27,17 +30,68 @@ export interface LiveTrackingMapProps {
   vehicleLabel?: string | null;
   estimatedPrepMinutes?: number | null;
   lastLocationUpdatedAt?: string | null;
+  socketStatus?: "live" | "reconnecting";
+  isTerminal?: boolean;
+}
+
+const OSM_RASTER_STYLE: maplibregl.StyleSpecification = {
+  version: 8,
+  sources: {
+    osm: {
+      type: "raster",
+      tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+      tileSize: 256,
+      maxzoom: 19,
+      attribution: "&copy; OpenStreetMap contributors"
+    }
+  },
+  layers: [
+    {
+      id: "osm-tiles",
+      type: "raster",
+      source: "osm"
+    }
+  ]
+};
+
+const ROUTE_SOURCE_ID = "bw-route";
+const TRAIL_SOURCE_ID = "bw-trail";
+
+function emptyLineFeatureCollection(): GeoJSON.FeatureCollection<GeoJSON.LineString> {
+  return {
+    type: "FeatureCollection",
+    features: []
+  };
+}
+
+function lineFeatureCollection(coords: Array<[number, number]>): GeoJSON.FeatureCollection<GeoJSON.LineString> {
+  if (coords.length < 2) return emptyLineFeatureCollection();
+  return {
+    type: "FeatureCollection",
+    features: [
+      {
+        type: "Feature",
+        properties: {},
+        geometry: {
+          type: "LineString",
+          coordinates: coords
+        }
+      }
+    ]
+  };
 }
 
 function stageBadgeText(orderStatus: string | null | undefined, deliveryStatus: string | null): string {
-  if (deliveryStatus === "OUT_FOR_DELIVERY") return "Rider on the way to you";
+  if (orderStatus === "CANCELLED") return "Order cancelled";
+  if (deliveryStatus === "DELIVERED" || orderStatus === "DELIVERED") return "Delivered";
+  if (deliveryStatus === "OUT_FOR_DELIVERY") return "Rider is on the way";
   if (deliveryStatus === "PICKED_UP") return "Order picked up — heading out";
-  if (deliveryStatus === "ASSIGNED") return "Rider heading to restaurant";
-  if (deliveryStatus === "DELIVERED") return "Delivered";
+  if (deliveryStatus === "ASSIGNED" || deliveryStatus === "ACCEPTED") return "Rider heading to restaurant";
+  if (deliveryStatus === "OFFERED" || deliveryStatus === "PENDING_ASSIGNMENT") return "Matching a nearby rider";
   if (orderStatus === "READY") return "Order ready for pickup";
-  if (orderStatus === "PREPARING") return "Kitchen preparing your order";
-  if (orderStatus === "ACCEPTED") return "Restaurant confirmed order";
-  if (orderStatus === "PLACED") return "Order received";
+  if (orderStatus === "PREPARING") return "Preparing your order";
+  if (orderStatus === "ACCEPTED") return "Order confirmed";
+  if (orderStatus === "PLACED") return "Order placed";
   return "Live delivery map";
 }
 
@@ -51,18 +105,23 @@ export function LiveTrackingMap({
   orderStatus,
   vehicleLabel,
   estimatedPrepMinutes,
-  lastLocationUpdatedAt
+  lastLocationUpdatedAt,
+  socketStatus = "live",
+  isTerminal = false
 }: LiveTrackingMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const mapRef = useRef<L.Map | null>(null);
-  const leafletRef = useRef<typeof L | null>(null);
-  const restaurantMarkerRef = useRef<L.Marker | null>(null);
-  const customerMarkerRef = useRef<L.Marker | null>(null);
-  const bikeMarkerRef = useRef<L.Marker | null>(null);
-  const routeCasingRef = useRef<L.Polyline | null>(null);
-  const routeLineRef = useRef<L.Polyline | null>(null);
-  const trailLineRef = useRef<L.Polyline | null>(null);
-  const trailPointsRef = useRef<Array<[number, number]>>([]);
+  const mapRef = useRef<maplibregl.Map | null>(null);
+  const styleReadyRef = useRef(false);
+  const restaurantMarkerRef = useRef<maplibregl.Marker | null>(null);
+  const customerMarkerRef = useRef<maplibregl.Marker | null>(null);
+  const bikeMarkerRef = useRef<maplibregl.Marker | null>(null);
+  const bikeElementsRef = useRef<{
+    root: HTMLDivElement;
+    rotor: SVGGElement;
+    tagText: HTMLSpanElement;
+  } | null>(null);
+  const pendingRouteCoordsRef = useRef<Array<[number, number]>>([]);
+  const trailCoordsRef = useRef<Array<[number, number]>>([]);
   const hasFittedInitialRef = useRef(false);
   const lastRoutedKeyRef = useRef<string>("");
   const lastRoutedOriginRef = useRef<LatLngCoord | null>(null);
@@ -77,10 +136,25 @@ export function LiveTrackingMap({
   });
 
   const [mapReady, setMapReady] = useState(false);
+  const [mapError, setMapError] = useState("");
   const [followRider, setFollowRider] = useState(true);
   const [routeSummary, setRouteSummary] = useState<RouteSummary | null>(null);
+  const [routeState, setRouteState] = useState<"idle" | "loading" | "ready" | "unavailable">("idle");
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (isTerminal) return;
+    const timer = window.setInterval(() => setNowMs(Date.now()), 5000);
+    return () => window.clearInterval(timer);
+  }, [isTerminal]);
+
+  const gpsFreshness = useMemo(
+    () => formatGpsFreshness(lastLocationUpdatedAt, nowMs),
+    [lastLocationUpdatedAt, nowMs]
+  );
 
   const routeTargetWaypoints = useMemo<LatLngCoord[]>(() => {
+    if (isTerminal) return [];
     const pickedUp = deliveryStatus === "PICKED_UP" || deliveryStatus === "OUT_FOR_DELIVERY";
     if (riderLocation && pickedUp && deliveryLocation) {
       return [riderLocation, deliveryLocation];
@@ -98,106 +172,175 @@ export function LiveTrackingMap({
       return [restaurantLocation, deliveryLocation];
     }
     return [];
-  }, [riderLocation, restaurantLocation, deliveryLocation, deliveryStatus]);
+  }, [isTerminal, riderLocation, restaurantLocation, deliveryLocation, deliveryStatus]);
+
+  const setGeoJsonLine = useCallback((sourceId: string, coords: Array<[number, number]>) => {
+    const map = mapRef.current;
+    if (!map || !styleReadyRef.current) return;
+    const source = map.getSource(sourceId) as maplibregl.GeoJSONSource | undefined;
+    source?.setData(lineFeatureCollection(coords));
+  }, []);
 
   const fitAllMarkers = useCallback((animate = true) => {
     const map = mapRef.current;
     if (!map) return;
-    const pts: Array<[number, number]> = [];
-    if (restaurantLocation) pts.push([restaurantLocation.latitude, restaurantLocation.longitude]);
-    if (riderLocation) pts.push([riderLocation.latitude, riderLocation.longitude]);
-    if (deliveryLocation) pts.push([deliveryLocation.latitude, deliveryLocation.longitude]);
-    if (pts.length === 0) return;
-    if (pts.length === 1) {
-      map.setView(pts[0], 15, { animate });
-    } else {
-      map.fitBounds(pts, { padding: [56, 56], maxZoom: 16, animate });
+    const lngLats: Array<[number, number]> = [];
+    if (restaurantLocation) lngLats.push([restaurantLocation.longitude, restaurantLocation.latitude]);
+    if (!isTerminal && riderLocation) lngLats.push([riderLocation.longitude, riderLocation.latitude]);
+    if (deliveryLocation) lngLats.push([deliveryLocation.longitude, deliveryLocation.latitude]);
+    for (const pt of pendingRouteCoordsRef.current) {
+      lngLats.push(pt);
     }
-  }, [restaurantLocation, riderLocation, deliveryLocation]);
+    if (lngLats.length === 0) return;
+    if (lngLats.length === 1) {
+      map.easeTo({ center: lngLats[0], zoom: 15, duration: animate ? 500 : 0 });
+      return;
+    }
+    const bounds = new maplibregl.LngLatBounds(lngLats[0], lngLats[0]);
+    for (const coord of lngLats.slice(1)) {
+      bounds.extend(coord);
+    }
+    map.fitBounds(bounds, {
+      padding: { top: 82, right: 64, bottom: 110, left: 48 },
+      maxZoom: 16,
+      duration: animate ? 650 : 0
+    });
+  }, [deliveryLocation, isTerminal, restaurantLocation, riderLocation]);
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
-    let active = true;
     let observer: ResizeObserver | null = null;
 
-    void import("leaflet").then((mod) => {
-      if (!active || !containerRef.current || mapRef.current) return;
-      const leaflet = mod.default ?? mod;
-      leafletRef.current = leaflet;
-
-      const initialCenter: [number, number] = riderLocation
-        ? [riderLocation.latitude, riderLocation.longitude]
+    const initialCenter: [number, number] = riderLocation
+      ? [riderLocation.longitude, riderLocation.latitude]
+      : deliveryLocation
+        ? [deliveryLocation.longitude, deliveryLocation.latitude]
         : restaurantLocation
-          ? [restaurantLocation.latitude, restaurantLocation.longitude]
-          : deliveryLocation
-            ? [deliveryLocation.latitude, deliveryLocation.longitude]
-            : [31.5204, 74.3587];
+          ? [restaurantLocation.longitude, restaurantLocation.latitude]
+          : [74.3587, 31.5204];
 
-      const map = leaflet.map(containerRef.current, {
+    let map: maplibregl.Map;
+    try {
+      if (typeof maplibregl.setWorkerUrl === "function") {
+        maplibregl.setWorkerUrl("/maplibre-gl-worker.mjs");
+      }
+      map = new maplibregl.Map({
+        container: containerRef.current,
+        style: OSM_RASTER_STYLE,
         center: initialCenter,
         zoom: 14,
-        zoomControl: false,
-        attributionControl: true
+        attributionControl: { compact: true }
       });
-      leaflet.control.zoom({ position: "bottomright" }).addTo(map);
-      leaflet.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        maxZoom: 19,
-        attribution: "&copy; OpenStreetMap"
-      }).addTo(map);
+    } catch (initError) {
+      setMapError(initError instanceof Error ? initError.message : "Interactive WebGL map could not initialize on this device.");
+      return;
+    }
 
-      map.on("dragstart", () => setFollowRider(false));
+    map.dragRotate.disable();
+    map.touchZoomRotate.disableRotation();
 
-      mapRef.current = map;
-      setMapReady(true);
-      window.requestAnimationFrame(() => map.invalidateSize());
+    map.on("dragstart", () => setFollowRider(false));
 
-      if (typeof ResizeObserver !== "undefined" && containerRef.current) {
-        observer = new ResizeObserver(() => {
-          mapRef.current?.invalidateSize();
+    map.on("load", () => {
+      styleReadyRef.current = true;
+      if (!map.getSource(TRAIL_SOURCE_ID)) {
+        map.addSource(TRAIL_SOURCE_ID, {
+          type: "geojson",
+          data: lineFeatureCollection(trailCoordsRef.current)
         });
-        observer.observe(containerRef.current);
+        map.addLayer({
+          id: "bw-trail-line",
+          type: "line",
+          source: TRAIL_SOURCE_ID,
+          layout: { "line-cap": "round", "line-join": "round" },
+          paint: {
+            "line-color": "#0d9488",
+            "line-width": 3,
+            "line-opacity": 0.5,
+            "line-dasharray": [2, 2]
+          }
+        });
       }
+      if (!map.getSource(ROUTE_SOURCE_ID)) {
+        map.addSource(ROUTE_SOURCE_ID, {
+          type: "geojson",
+          data: lineFeatureCollection(pendingRouteCoordsRef.current)
+        });
+        map.addLayer({
+          id: "bw-route-casing",
+          type: "line",
+          source: ROUTE_SOURCE_ID,
+          layout: { "line-cap": "round", "line-join": "round" },
+          paint: {
+            "line-color": "#ffffff",
+            "line-width": 10,
+            "line-opacity": 0.96
+          }
+        });
+        map.addLayer({
+          id: "bw-route-line",
+          type: "line",
+          source: ROUTE_SOURCE_ID,
+          layout: { "line-cap": "round", "line-join": "round" },
+          paint: {
+            "line-color": "#16a34a",
+            "line-width": 6,
+            "line-opacity": 0.98
+          }
+        });
+      }
+      setMapReady(true);
     });
 
+    map.on("error", () => {
+      // Avoid crashing on temporary OSM tile hiccups; route status stays honest.
+    });
+
+    mapRef.current = map;
+
+    if (typeof ResizeObserver !== "undefined" && containerRef.current) {
+      observer = new ResizeObserver(() => {
+        mapRef.current?.resize();
+      });
+      observer.observe(containerRef.current);
+    }
+
     return () => {
-      active = false;
       observer?.disconnect();
       if (bikeAnimRef.current.frameId !== null) {
         window.cancelAnimationFrame(bikeAnimRef.current.frameId);
         bikeAnimRef.current.frameId = null;
       }
-      if (mapRef.current) {
-        mapRef.current.remove();
-        mapRef.current = null;
-      }
+      restaurantMarkerRef.current?.remove();
       restaurantMarkerRef.current = null;
+      customerMarkerRef.current?.remove();
       customerMarkerRef.current = null;
+      bikeMarkerRef.current?.remove();
       bikeMarkerRef.current = null;
-      routeCasingRef.current = null;
-      routeLineRef.current = null;
-      trailLineRef.current = null;
-      leafletRef.current = null;
+      bikeElementsRef.current = null;
+      styleReadyRef.current = false;
+      map.remove();
+      mapRef.current = null;
       hasFittedInitialRef.current = false;
+      setMapReady(false);
     };
-    // Initialize map container once on mount.
+    // MapLibre instance mounts once cleanly.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Update stationary pins (restaurant & customer) and smooth moving bike marker
+  // Update stationary pins and smoothly interpolate the motorcycle marker between real GPS updates
   useEffect(() => {
     const map = mapRef.current;
-    const leaflet = leafletRef.current;
-    if (!mapReady || !map || !leaflet) return;
+    if (!map) return;
 
     if (restaurantLocation) {
-      const icon = createLocationPinIcon(leaflet, "restaurant", restaurantName || "Restaurant");
       if (!restaurantMarkerRef.current) {
-        restaurantMarkerRef.current = leaflet
-          .marker([restaurantLocation.latitude, restaurantLocation.longitude], { icon, zIndexOffset: 200 })
+        const el = createMapLibrePinElement("restaurant", restaurantName || "Restaurant");
+        restaurantMarkerRef.current = new maplibregl.Marker({ element: el, anchor: "bottom" })
+          .setLngLat([restaurantLocation.longitude, restaurantLocation.latitude])
           .addTo(map);
       } else {
-        restaurantMarkerRef.current.setLatLng([restaurantLocation.latitude, restaurantLocation.longitude]);
-        restaurantMarkerRef.current.setIcon(icon);
+        restaurantMarkerRef.current.setLngLat([restaurantLocation.longitude, restaurantLocation.latitude]);
       }
     } else if (restaurantMarkerRef.current) {
       restaurantMarkerRef.current.remove();
@@ -205,93 +348,135 @@ export function LiveTrackingMap({
     }
 
     if (deliveryLocation) {
-      const icon = createLocationPinIcon(leaflet, "customer", "Your drop-off");
       if (!customerMarkerRef.current) {
-        customerMarkerRef.current = leaflet
-          .marker([deliveryLocation.latitude, deliveryLocation.longitude], { icon, zIndexOffset: 300 })
+        const el = createMapLibrePinElement("customer", "Your home");
+        customerMarkerRef.current = new maplibregl.Marker({ element: el, anchor: "bottom" })
+          .setLngLat([deliveryLocation.longitude, deliveryLocation.latitude])
           .addTo(map);
       } else {
-        customerMarkerRef.current.setLatLng([deliveryLocation.latitude, deliveryLocation.longitude]);
-        customerMarkerRef.current.setIcon(icon);
+        customerMarkerRef.current.setLngLat([deliveryLocation.longitude, deliveryLocation.latitude]);
       }
     } else if (customerMarkerRef.current) {
       customerMarkerRef.current.remove();
       customerMarkerRef.current = null;
     }
 
-    if (riderLocation) {
-      const target = { latitude: riderLocation.latitude, longitude: riderLocation.longitude };
-      const riderLabel = riderName || "Your rider";
-      if (!bikeMarkerRef.current) {
-        bikeAnimRef.current.currentPos = { ...target };
-        bikeMarkerRef.current = leaflet
-          .marker([target.latitude, target.longitude], {
-            icon: createAnimatedBikeIcon(leaflet, {
-              headingDeg: bikeAnimRef.current.currentHeading,
-              label: riderLabel,
-              live: true
-            }),
-            zIndexOffset: 900
-          })
-          .addTo(map);
-        trailPointsRef.current = [[target.latitude, target.longitude]];
-      } else {
-        const prev = trailPointsRef.current[trailPointsRef.current.length - 1];
-        if (
-          !prev ||
-          haversineDistanceMeters({ latitude: prev[0], longitude: prev[1] }, target) >= 5
-        ) {
-          trailPointsRef.current = [...trailPointsRef.current.slice(-45), [target.latitude, target.longitude]];
-        }
-        animateBikeMarker(bikeMarkerRef.current, target, bikeAnimRef.current, 1100);
-      }
+    if (riderLocation && !isTerminal) {
+      const target: LatLngCoord = { latitude: riderLocation.latitude, longitude: riderLocation.longitude };
+      const riderLabel = riderName || "Rider";
+      const isLive = gpsFreshness.tone !== "stale";
 
-      if (trailPointsRef.current.length >= 2) {
-        if (!trailLineRef.current) {
-          trailLineRef.current = leaflet
-            .polyline(trailPointsRef.current, {
-              color: "#14b8a6",
-              weight: 3,
-              opacity: 0.55,
-              dashArray: "4 7"
-            })
-            .addTo(map);
+      if (!bikeMarkerRef.current) {
+        const elements = createMapLibreBikeElement({
+          headingDeg: bikeAnimRef.current.currentHeading,
+          label: riderLabel,
+          live: isLive
+        });
+        bikeElementsRef.current = elements;
+        bikeAnimRef.current.currentPos = { ...target };
+        bikeMarkerRef.current = new maplibregl.Marker({ element: elements.root, anchor: "center" })
+          .setLngLat([target.longitude, target.latitude])
+          .addTo(map);
+        trailCoordsRef.current = [[target.longitude, target.latitude]];
+      } else {
+        const els = bikeElementsRef.current;
+        if (els) {
+          els.tagText.textContent = riderLabel;
+          els.root.classList.toggle("bw-bike-live", isLive);
+          els.root.classList.toggle("bw-bike-stale", !isLive);
+        }
+
+        const prevTrail = trailCoordsRef.current[trailCoordsRef.current.length - 1];
+        if (
+          !prevTrail ||
+          haversineDistanceMeters({ latitude: prevTrail[1], longitude: prevTrail[0] }, target) >= 5
+        ) {
+          trailCoordsRef.current = [...trailCoordsRef.current.slice(-45), [target.longitude, target.latitude]];
+          setGeoJsonLine(TRAIL_SOURCE_ID, trailCoordsRef.current);
+        }
+
+        if (bikeAnimRef.current.frameId !== null) {
+          window.cancelAnimationFrame(bikeAnimRef.current.frameId);
+          bikeAnimRef.current.frameId = null;
+        }
+        const startPos = { ...bikeAnimRef.current.currentPos };
+        const startHeading = bikeAnimRef.current.currentHeading;
+        const dist = haversineDistanceMeters(startPos, target);
+        if (dist < 0.8) {
+          bikeMarkerRef.current.setLngLat([target.longitude, target.latitude]);
+          bikeAnimRef.current.currentPos = { ...target };
         } else {
-          trailLineRef.current.setLatLngs(trailPointsRef.current);
+          const nextHeading = calculateBearingDegrees(startPos, target, 2) ?? startHeading;
+          const startTime = performance.now();
+          const durationMs = 1050;
+          bikeElementsRef.current?.root.classList.add("bw-bike-moving");
+
+          const step = (now: number) => {
+            const rawProgress = Math.min(1, (now - startTime) / durationMs);
+            const eased = easeOutCubic(rawProgress);
+            const lat = startPos.latitude + (target.latitude - startPos.latitude) * eased;
+            const lng = startPos.longitude + (target.longitude - startPos.longitude) * eased;
+            const heading = interpolateBearing(startHeading, nextHeading, eased);
+
+            bikeMarkerRef.current?.setLngLat([lng, lat]);
+            bikeElementsRef.current?.rotor.setAttribute("transform", `rotate(${heading.toFixed(1)} 32 32)`);
+            bikeAnimRef.current.currentPos = { latitude: lat, longitude: lng };
+            bikeAnimRef.current.currentHeading = heading;
+
+            if (rawProgress < 1) {
+              bikeAnimRef.current.frameId = window.requestAnimationFrame(step);
+            } else {
+              bikeAnimRef.current.frameId = null;
+              bikeElementsRef.current?.root.classList.remove("bw-bike-moving");
+            }
+          };
+          bikeAnimRef.current.frameId = window.requestAnimationFrame(step);
         }
       }
 
       if (followRider && hasFittedInitialRef.current) {
-        map.panTo([target.latitude, target.longitude], { animate: true, duration: 0.7 });
+        map.easeTo({ center: [target.longitude, target.latitude], duration: 700 });
       }
     } else {
+      if (bikeAnimRef.current.frameId !== null) {
+        window.cancelAnimationFrame(bikeAnimRef.current.frameId);
+        bikeAnimRef.current.frameId = null;
+      }
       if (bikeMarkerRef.current) {
         bikeMarkerRef.current.remove();
         bikeMarkerRef.current = null;
+        bikeElementsRef.current = null;
       }
-      if (trailLineRef.current) {
-        trailLineRef.current.remove();
-        trailLineRef.current = null;
-      }
-      trailPointsRef.current = [];
+      trailCoordsRef.current = [];
+      setGeoJsonLine(TRAIL_SOURCE_ID, []);
     }
 
-    if (!hasFittedInitialRef.current && (restaurantLocation || riderLocation || deliveryLocation)) {
+    if (!hasFittedInitialRef.current && (restaurantLocation || (!isTerminal && riderLocation) || deliveryLocation)) {
       fitAllMarkers(false);
       hasFittedInitialRef.current = true;
     }
-  }, [mapReady, restaurantLocation, deliveryLocation, riderLocation, restaurantName, riderName, followRider, fitAllMarkers]);
+  }, [
+    deliveryLocation,
+    fitAllMarkers,
+    followRider,
+    gpsFreshness.tone,
+    isTerminal,
+    restaurantLocation,
+    restaurantName,
+    riderLocation,
+    riderName,
+    setGeoJsonLine
+  ]);
 
-  // Smart OSRM road route drawing & ETA calculation
+  // Road routing via configurable OSRM provider — never falls back to a straight line or fake ETA
   useEffect(() => {
-    const map = mapRef.current;
-    const leaflet = leafletRef.current;
-    if (!mapReady || !map || !leaflet) return;
-
     if (routeTargetWaypoints.length < 2) {
-      if (routeCasingRef.current) { routeCasingRef.current.remove(); routeCasingRef.current = null; }
-      if (routeLineRef.current) { routeLineRef.current.remove(); routeLineRef.current = null; }
+      pendingRouteCoordsRef.current = [];
+      setGeoJsonLine(ROUTE_SOURCE_ID, []);
       setRouteSummary(null);
+      setRouteState("idle");
+      lastRoutedKeyRef.current = "";
+      lastRoutedOriginRef.current = null;
       return;
     }
 
@@ -300,7 +485,7 @@ export function LiveTrackingMap({
     const stageKey = `${deliveryStatus ?? "NONE"}:${routeTargetWaypoints.length}:${dest.latitude.toFixed(4)},${dest.longitude.toFixed(4)}`;
     const movedEnough =
       !lastRoutedOriginRef.current ||
-      haversineDistanceMeters(lastRoutedOriginRef.current, origin) >= 55;
+      haversineDistanceMeters(lastRoutedOriginRef.current, origin) >= 35;
 
     if (lastRoutedKeyRef.current === stageKey && !movedEnough) {
       return;
@@ -310,72 +495,87 @@ export function LiveTrackingMap({
     lastRoutedOriginRef.current = { ...origin };
 
     const controller = new AbortController();
+    setRouteState("loading");
     void resolveRoutePath(routeTargetWaypoints, controller.signal).then((summary) => {
-      if (controller.signal.aborted || !mapRef.current || !leafletRef.current || !summary) return;
+      if (controller.signal.aborted) return;
+      if (!summary) {
+        pendingRouteCoordsRef.current = [];
+        setGeoJsonLine(ROUTE_SOURCE_ID, []);
+        setRouteSummary(null);
+        setRouteState("unavailable");
+        return;
+      }
+      const routeCoords: Array<[number, number]> = summary.points.map((p) => [p.longitude, p.latitude]);
+      pendingRouteCoordsRef.current = routeCoords;
+      setGeoJsonLine(ROUTE_SOURCE_ID, routeCoords);
       setRouteSummary(summary);
-      const latLngs: Array<[number, number]> = summary.points.map((p) => [p.latitude, p.longitude]);
-
-      if (routeCasingRef.current) { routeCasingRef.current.remove(); }
-      if (routeLineRef.current) { routeLineRef.current.remove(); }
-
-      routeCasingRef.current = leafletRef.current
-        .polyline(latLngs, {
-          color: "#ffffff",
-          weight: summary.isRoadRoute ? 9 : 6,
-          opacity: 0.92,
-          lineCap: "round",
-          lineJoin: "round"
-        })
-        .addTo(mapRef.current);
-
-      routeLineRef.current = leafletRef.current
-        .polyline(latLngs, {
-          color: summary.isRoadRoute ? "#0f766e" : "#0284c7",
-          weight: summary.isRoadRoute ? 5 : 3.5,
-          opacity: 0.95,
-          lineCap: "round",
-          lineJoin: "round",
-          ...(summary.isRoadRoute ? {} : { dashArray: "8 8" })
-        })
-        .addTo(mapRef.current);
+      setRouteState("ready");
     });
 
     return () => controller.abort();
-  }, [mapReady, routeTargetWaypoints, deliveryStatus]);
+  }, [deliveryStatus, mapReady, routeTargetWaypoints, setGeoJsonLine]);
 
-  const hasAnyPoint = Boolean(riderLocation || deliveryLocation || restaurantLocation);
-  const etaText = useMemo(() => {
-    if (deliveryStatus === "DELIVERED") return "Delivered";
+  const hasAnyPoint = Boolean(restaurantLocation || deliveryLocation || (!isTerminal && riderLocation));
+
+  const etaDisplay = useMemo(() => {
+    if (deliveryStatus === "DELIVERED" || orderStatus === "DELIVERED") return "Delivered";
+    if (orderStatus === "CANCELLED" || deliveryStatus === "FAILED") return "Stopped";
+    if (routeState === "unavailable") return "Unavailable";
     if (routeSummary) return formatEtaLabel(routeSummary.durationSeconds);
+    if (routeState === "loading") return "Calculating…";
     if (estimatedPrepMinutes && ["PLACED", "ACCEPTED", "PREPARING"].includes(orderStatus ?? "")) {
       return `~${estimatedPrepMinutes} min prep`;
     }
-    return "Waiting route";
-  }, [deliveryStatus, routeSummary, estimatedPrepMinutes, orderStatus]);
+    return "Waiting";
+  }, [deliveryStatus, estimatedPrepMinutes, orderStatus, routeState, routeSummary]);
+
+  const distanceDisplay = useMemo(() => {
+    if (isTerminal) return "--";
+    if (routeState === "unavailable") return "Unavailable";
+    if (routeSummary) return formatDistanceLabel(routeSummary.distanceMeters);
+    return "--";
+  }, [isTerminal, routeState, routeSummary]);
 
   return (
-    <div className="bw-live-map-shell">
+    <div className="bw-live-map-shell bw-maplibre-shell">
       <div className="bw-map-hud-top">
         <div className="bw-map-status-pill">
-          <span className={`bw-live-dot ${riderLocation ? "active" : ""}`} />
+          <span
+            className={`bw-live-dot ${
+              isTerminal
+                ? ""
+                : socketStatus === "reconnecting" || gpsFreshness.tone === "stale"
+                  ? "stale"
+                  : riderLocation
+                    ? "active"
+                    : ""
+            }`}
+          />
           <strong>{stageBadgeText(orderStatus, deliveryStatus)}</strong>
           {vehicleLabel && <span className="bw-hud-subchip">{vehicleLabel}</span>}
+          {socketStatus === "reconnecting" && !isTerminal && (
+            <span className="bw-hud-warnchip">Reconnecting…</span>
+          )}
         </div>
+
         <div className="bw-map-controls">
-          {riderLocation && (
+          {!isTerminal && riderLocation && (
             <button
               type="button"
               className={`bw-map-ctrl-btn${followRider ? " is-active" : ""}`}
               onClick={() => {
-                setFollowRider((prev) => !prev);
-                if (!followRider && mapRef.current && riderLocation) {
-                  mapRef.current.panTo([riderLocation.latitude, riderLocation.longitude], { animate: true });
-                }
+                setFollowRider(true);
+                mapRef.current?.easeTo({
+                  center: [riderLocation.longitude, riderLocation.latitude],
+                  zoom: Math.max(mapRef.current.getZoom(), 15),
+                  duration: 600
+                });
               }}
-              title="Follow rider bike automatically"
+              aria-label="Recenter map on rider"
+              title="Recenter on rider"
             >
-              <Navigation size={14} />
-              <span>{followRider ? "Following" : "Follow bike"}</span>
+              <Navigation size={14} aria-hidden="true" />
+              <span>Recenter</span>
             </button>
           )}
           {hasAnyPoint && (
@@ -386,50 +586,83 @@ export function LiveTrackingMap({
                 setFollowRider(false);
                 fitAllMarkers(true);
               }}
-              title="Show entire route"
+              aria-label="Fit entire route"
+              title="Fit route"
             >
-              <LocateFixed size={14} />
+              <LocateFixed size={14} aria-hidden="true" />
               <span>Fit route</span>
             </button>
           )}
+          <div className="bw-map-zoom-group" role="group" aria-label="Map zoom controls">
+            <button
+              type="button"
+              className="bw-map-zoom-btn"
+              aria-label="Zoom in"
+              onClick={() => mapRef.current?.zoomIn({ duration: 220 })}
+            >
+              <Plus size={15} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="bw-map-zoom-btn"
+              aria-label="Zoom out"
+              onClick={() => mapRef.current?.zoomOut({ duration: 220 })}
+            >
+              <Minus size={15} aria-hidden="true" />
+            </button>
+          </div>
         </div>
       </div>
 
       <div
         ref={containerRef}
         className="bw-live-map-canvas"
-        aria-label="Live Uber-style rider delivery tracking map"
+        aria-label="Interactive live delivery map"
       />
 
-      {!hasAnyPoint ? (
+      {mapError ? (
+        <div className="bw-map-empty-overlay" role="alert">
+          <Compass size={22} aria-hidden="true" />
+          <p>{mapError}</p>
+        </div>
+      ) : !hasAnyPoint ? (
         <div className="bw-map-empty-overlay">
-          <Compass size={22} />
-          <p>Live map coordinates will appear once location pins are available.</p>
+          <Compass size={22} aria-hidden="true" />
+          <p>Live map coordinates will appear once restaurant or delivery locations are available.</p>
         </div>
       ) : (
         <div className="bw-map-hud-bottom">
           <div className="bw-hud-metric">
-            <span>Estimated ETA</span>
-            <strong>{etaText}</strong>
+            <span>Est. delivery</span>
+            <strong>{etaDisplay}</strong>
           </div>
           <div className="bw-hud-metric">
-            <span>Route distance</span>
-            <strong>{routeSummary ? formatDistanceLabel(routeSummary.distanceMeters) : "--"}</strong>
+            <span>Remaining</span>
+            <strong>{distanceDisplay}</strong>
           </div>
           <div className="bw-hud-metric">
-            <span>Live GPS</span>
+            <span>Rider GPS</span>
             <strong>
-              {riderLocation
-                ? lastLocationUpdatedAt
-                  ? `Bike active · ${new Date(lastLocationUpdatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`
-                  : "Bike live on map"
-                : deliveryStatus === "ASSIGNED"
-                  ? "Waiting rider GPS"
-                  : "Prep stage"}
+              {isTerminal
+                ? deliveryStatus === "DELIVERED"
+                  ? "Tracking closed"
+                  : "Inactive"
+                : riderLocation
+                  ? gpsFreshness.label
+                  : deliveryStatus === "ACCEPTED"
+                    ? "Waiting rider GPS"
+                    : "Awaiting dispatch"}
             </strong>
           </div>
           <div className="bw-hud-legend">
-            <span><Route size={13} /> {routeSummary?.isRoadRoute ? "OSRM road route" : "Preview path"}</span>
+            <span>
+              <Route size={13} aria-hidden="true" />
+              {routeState === "ready"
+                ? "Road route"
+                : routeState === "unavailable"
+                  ? "Route unavailable"
+                  : "Road ETA"}
+            </span>
           </div>
         </div>
       )}

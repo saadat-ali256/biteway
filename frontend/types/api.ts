@@ -59,6 +59,55 @@ export interface Restaurant {
   previewImageLicense?: string | null;
 }
 
+export type CustomizationCategoryType =
+  | "SIZE_VARIANT"
+  | "TOPPING"
+  | "SAUCE"
+  | "EXTRA_INGREDIENT"
+  | "INGREDIENT_REMOVAL"
+  | "PREPARATION"
+  | "SPICE_LEVEL"
+  | "DRINK"
+  | "SIDE_ITEM"
+  | "CUSTOM";
+
+export interface PublicCustomizationOption {
+  id: string;
+  name: string;
+  description: string;
+  priceCents: number;
+  isDefault: boolean;
+  isAvailable: boolean;
+  displayOrder: number;
+}
+
+export interface PublicCustomizationGroup {
+  id: string;
+  name: string;
+  description: string;
+  categoryType: CustomizationCategoryType;
+  selectionType: "SINGLE" | "MULTI";
+  isRequired: boolean;
+  minSelections: number;
+  maxSelections: number;
+  displayOrder: number;
+  options: PublicCustomizationOption[];
+}
+
+export interface CartCustomizationSelectionInput {
+  groupId: string;
+  optionId: string;
+}
+
+export interface CartCustomizationSelection {
+  groupId: string;
+  groupName: string;
+  categoryType?: string;
+  optionId: string;
+  optionName: string;
+  priceCents: number;
+}
+
 export interface RestaurantMenuItem {
   id: string;
   name: string;
@@ -85,6 +134,13 @@ export interface RestaurantMenuItem {
     expiresAt: string | null;
   } | null;
   addons?: Array<{ name: string; priceCents: number }>;
+  customizationGroups?: PublicCustomizationGroup[];
+  isCustomizable?: boolean;
+  startingPriceCents?: number;
+  hasVariableVariantPricing?: boolean;
+  orderCount?: number;
+  isBestseller?: boolean;
+  rating?: { averageRating: number; reviewCount: number } | null;
   imageUrl: string | null;
   selectedOptions: never[];
   estimatedPriceCents?: number | null;
@@ -137,23 +193,42 @@ export interface CustomerCart {
     isAvailable: boolean;
   } | null;
   items: Array<{
+    lineId: string;
     menuItemId: string;
     name: string;
     description: string | null;
     category: string | null;
+    basePriceCents?: number | null;
+    customizationTotalCents?: number;
+    unitTotalBeforeDiscountCents?: number | null;
     unitPrice: number | null;
     originalUnitPrice?: number | null;
     discountedUnitPrice?: number | null;
+    previousUnitPriceCents?: number | null;
+    priceChanged?: boolean;
     itemDiscountCents?: number;
     discountCents?: number;
     discountPercent?: number;
     quantity: number;
     lineTotal: number | null;
+    specialInstructions?: string;
+    selections?: CartCustomizationSelection[];
+    customizationGroups?: PublicCustomizationGroup[];
+    stockQuantity?: number | null;
     isAvailable: boolean;
+    unavailabilityReason?: string | null;
     imageUrl: string | null;
   }>;
   subtotal: number;
   discountCents?: number;
+  priceChanges?: Array<{
+    lineId: string;
+    menuItemId: string;
+    name: string;
+    previousUnitPriceCents: number;
+    currentUnitPriceCents: number;
+  }>;
+  hasPriceChanges?: boolean;
   appliedOffer?: {
     id: string;
     title: string;

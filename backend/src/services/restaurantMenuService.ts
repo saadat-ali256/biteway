@@ -1,6 +1,8 @@
 import mongoose from "mongoose";
 import { MenuItem } from "../models/MenuItem";
+import { Order } from "../models/Order";
 import { Restaurant } from "../models/Restaurant";
+import { Review } from "../models/Review";
 import { User } from "../models/User";
 import { RiderError } from "../utils/riderErrors";
 import { deleteMenuImage, storeMenuImage, type MenuImageInput } from "../utils/menuImageStorage";
@@ -9,6 +11,11 @@ import { createCommunityPost, uploadCommunityPostImage } from "./communityPostSe
 import { createNotification } from "./notificationService";
 import { getPublicProductDealMap } from "./couponService";
 import { getActiveRestaurantPromoDiscountPercent } from "./promotionalDealService";
+import { CustomizationGroup } from "../models/CustomizationGroup";
+import {
+  computeProductCustomizationSummary,
+  loadPublicCustomizationGroupsByMenuItems
+} from "./productCustomizationService";
 
 const PUBLIC_STATUS = { $in: ["APPROVED", "ACTIVE"] as const };
 
@@ -16,7 +23,7 @@ function publicImageUrl(restaurantId: unknown, imageId?: string) {
   return imageId ? `/api/restaurants/${String(restaurantId)}/menu-images/${imageId}` : null;
 }
 
-function publicMenuItemImageUrl(restaurantId: unknown, item: {
+export function publicMenuItemImageUrl(restaurantId: unknown, item: {
   image?: { imageId?: string } | null;
   isSuggested?: boolean;
   imageSourceType?: string;
@@ -104,51 +111,83 @@ export async function getPublicRestaurantMenu(restaurantId: string) {
     itemFilter.approvalStatus = { $in: ["APPROVED", null] };
   }
   const items = await MenuItem.find(itemFilter)
-    .select("_id name description category price estimatedPriceCents priceStatus isAvailable stockQuantity ingredients allergens cuisineTags dietaryTags spiceLevel isDeal discountPercent addons image.imageId isSuggested isEstimated sourceType approvalStatus priceApprovalStatus imageSourceType imageSourceUrl imageLicense imageAltText")
+    .select("_id restaurantId name description category price estimatedPriceCents priceStatus isAvailable stockQuantity ingredients allergens cuisineTags dietaryTags spiceLevel isDeal discountPercent addons customizationGroupIds image.imageId isSuggested isEstimated sourceType approvalStatus priceApprovalStatus imageSourceType imageSourceUrl imageLicense imageAltText")
     .sort({ category: 1, name: 1, _id: 1 })
     .lean();
-  const [activeDeals, paidPromoDiscountPercent] = await Promise.all([
+  const itemObjectIds = items.map((item) => item._id);
+  const [activeDeals, paidPromoDiscountPercent, customGroupsMap, orderCountsAgg, itemRatingsAgg] = await Promise.all([
     getPublicProductDealMap(items.map((item) => ({
       id: item._id.toString(),
       restaurantId,
       category: item.category ?? null,
       price: item.price
     }))),
-    restaurant.catalogPreview ? Promise.resolve(0) : getActiveRestaurantPromoDiscountPercent(restaurantId)
+    restaurant.catalogPreview ? Promise.resolve(0) : getActiveRestaurantPromoDiscountPercent(restaurantId),
+    restaurant.catalogPreview ? Promise.resolve(new Map()) : loadPublicCustomizationGroupsByMenuItems(items),
+    !restaurant.catalogPreview && itemObjectIds.length
+      ? Order.aggregate<{ _id: unknown; qty: number }>([
+          { $match: { restaurantId: new mongoose.Types.ObjectId(restaurantId), status: { $in: ["DELIVERED", "COMPLETED", "ACCEPTED", "PREPARING", "READY"] } } },
+          { $unwind: "$items" },
+          { $match: { "items.menuItemId": { $in: itemObjectIds } } },
+          { $group: { _id: "$items.menuItemId", qty: { $sum: "$items.quantity" } } }
+        ])
+      : Promise.resolve([]),
+    !restaurant.catalogPreview && itemObjectIds.length
+      ? Review.aggregate<{ _id: unknown; avgRating: number; count: number }>([
+          { $match: { menuItemId: { $in: itemObjectIds }, status: "VISIBLE" } },
+          { $group: { _id: "$menuItemId", avgRating: { $avg: "$rating" }, count: { $sum: 1 } } }
+        ])
+      : Promise.resolve([])
   ]);
+  const orderCountByItem = new Map(orderCountsAgg.map((row) => [String(row._id), row.qty]));
+  const ratingByItem = new Map(itemRatingsAgg.map((row) => [String(row._id), { averageRating: Math.round(row.avgRating * 10) / 10, reviewCount: row.count }]));
   return {
     restaurant,
-    items: items.map((item) => ({
-      id: item._id.toString(),
-      name: item.name,
-      description: item.description ?? null,
-      category: item.category ?? null,
-      price: item.isSuggested && item.estimatedPriceCents != null ? item.estimatedPriceCents : item.price,
-      estimatedPriceCents: item.estimatedPriceCents ?? null,
-      priceStatus: item.priceStatus ?? "MISSING",
-      isSuggested: item.isSuggested === true,
-      isEstimated: item.isEstimated === true,
-      sourceType: item.sourceType ?? "UNVERIFIED",
-      approvalStatus: item.approvalStatus ?? "PENDING",
-      imageSourceType: item.imageSourceType ?? "UNAVAILABLE",
-      imageSourceUrl: item.imageSourceUrl ?? null,
-      imageLicense: item.imageLicense ?? null,
-      imageAltText: item.imageAltText ?? null,
-      previewLabel: item.isSuggested ? "AI-Suggested Menu — Not Confirmed by Restaurant" : null,
-      isAvailable: isPublicOrderableMenuItem(item, restaurant.catalogPreview),
-      stockQuantity: item.stockQuantity ?? null,
-      ingredients: item.ingredients ?? [],
-      allergens: item.allergens ?? [],
-      cuisineTags: item.cuisineTags ?? [],
-      dietaryTags: item.dietaryTags ?? [],
-      spiceLevel: item.spiceLevel ?? "NONE",
-      isDeal: item.isDeal === true,
-      discountPercent: Math.max(item.discountPercent ?? 0, paidPromoDiscountPercent),
-      activeDeal: activeDeals.get(`${restaurantId}:${item._id.toString()}`) ?? null,
-      addons: (item.addons ?? []).map((a: any) => ({ name: a.name, priceCents: a.priceCents })),
-      imageUrl: publicMenuItemImageUrl(restaurantId, item),
-      selectedOptions: []
-    }))
+    items: items.map((item) => {
+      const basePrice = item.isSuggested && item.estimatedPriceCents != null ? item.estimatedPriceCents : item.price;
+      const customizationGroups = customGroupsMap.get(item._id.toString()) ?? [];
+      const customSummary = computeProductCustomizationSummary(basePrice, customizationGroups);
+      const orderCount = orderCountByItem.get(item._id.toString()) ?? 0;
+      const rating = ratingByItem.get(item._id.toString()) ?? null;
+      return {
+        id: item._id.toString(),
+        name: item.name,
+        description: item.description ?? null,
+        category: item.category ?? null,
+        price: basePrice,
+        estimatedPriceCents: item.estimatedPriceCents ?? null,
+        priceStatus: item.priceStatus ?? "MISSING",
+        isSuggested: item.isSuggested === true,
+        isEstimated: item.isEstimated === true,
+        sourceType: item.sourceType ?? "UNVERIFIED",
+        approvalStatus: item.approvalStatus ?? "PENDING",
+        imageSourceType: item.imageSourceType ?? "UNAVAILABLE",
+        imageSourceUrl: item.imageSourceUrl ?? null,
+        imageLicense: item.imageLicense ?? null,
+        imageAltText: item.imageAltText ?? null,
+        previewLabel: item.isSuggested ? "AI-Suggested Menu — Not Confirmed by Restaurant" : null,
+        isAvailable: isPublicOrderableMenuItem(item, restaurant.catalogPreview),
+        stockQuantity: item.stockQuantity ?? null,
+        ingredients: item.ingredients ?? [],
+        allergens: item.allergens ?? [],
+        cuisineTags: item.cuisineTags ?? [],
+        dietaryTags: item.dietaryTags ?? [],
+        spiceLevel: item.spiceLevel ?? "NONE",
+        isDeal: item.isDeal === true,
+        discountPercent: Math.max(item.discountPercent ?? 0, paidPromoDiscountPercent),
+        activeDeal: activeDeals.get(`${restaurantId}:${item._id.toString()}`) ?? null,
+        addons: (item.addons ?? []).map((a: any) => ({ name: a.name, priceCents: a.priceCents })),
+        customizationGroups,
+        isCustomizable: customSummary.isCustomizable,
+        startingPriceCents: customSummary.startingPriceCents,
+        hasVariableVariantPricing: customSummary.hasVariableVariantPricing,
+        orderCount,
+        isBestseller: orderCount >= 3,
+        rating,
+        imageUrl: publicMenuItemImageUrl(restaurantId, item),
+        selectedOptions: []
+      };
+    })
   };
 }
 
@@ -205,7 +244,7 @@ export async function searchPublicMenuItems(query: Record<string, unknown>) {
 
   const [items, total, categories] = await Promise.all([
     MenuItem.find(filter)
-      .select("_id restaurantId name description category price estimatedPriceCents priceStatus isAvailable stockQuantity image.imageId isSuggested isEstimated sourceType approvalStatus imageSourceType imageSourceUrl imageLicense imageAltText")
+      .select("_id restaurantId name description category price estimatedPriceCents priceStatus isAvailable stockQuantity customizationGroupIds addons discountPercent isDeal image.imageId isSuggested isEstimated sourceType approvalStatus imageSourceType imageSourceUrl imageLicense imageAltText")
       .sort(sortSpec)
       .skip((page - 1) * limit)
       .limit(limit)
@@ -213,18 +252,24 @@ export async function searchPublicMenuItems(query: Record<string, unknown>) {
     MenuItem.countDocuments(filter),
     MenuItem.distinct("category", filter)
   ]);
-  const activeDeals = await getPublicProductDealMap(items.map((item) => ({
-    id: item._id.toString(),
-    restaurantId: item.restaurantId.toString(),
-    category: item.category ?? null,
-    price: item.price
-  })));
+  const [activeDeals, customGroupsMap] = await Promise.all([
+    getPublicProductDealMap(items.map((item) => ({
+      id: item._id.toString(),
+      restaurantId: item.restaurantId.toString(),
+      category: item.category ?? null,
+      price: item.price
+    }))),
+    loadPublicCustomizationGroupsByMenuItems(items.filter((item) => !item.isSuggested))
+  ]);
 
   return {
     items: items
       .filter((item) => restaurantMap.has(item.restaurantId.toString()))
       .map((item) => {
         const restaurant = restaurantMap.get(item.restaurantId.toString())!;
+        const basePrice = item.isSuggested && item.estimatedPriceCents != null ? item.estimatedPriceCents : item.price;
+        const customizationGroups = customGroupsMap.get(item._id.toString()) ?? [];
+        const customSummary = computeProductCustomizationSummary(basePrice, customizationGroups);
         return {
           restaurant: restaurantData(restaurant),
           item: {
@@ -232,7 +277,7 @@ export async function searchPublicMenuItems(query: Record<string, unknown>) {
             name: item.name,
             description: item.description ?? null,
             category: item.category ?? null,
-            price: item.isSuggested && item.estimatedPriceCents != null ? item.estimatedPriceCents : item.price,
+            price: basePrice,
             estimatedPriceCents: item.estimatedPriceCents ?? null,
             priceStatus: item.priceStatus ?? "MISSING",
             isSuggested: item.isSuggested === true,
@@ -246,6 +291,13 @@ export async function searchPublicMenuItems(query: Record<string, unknown>) {
             previewLabel: item.isSuggested ? "AI-Suggested Menu — Not Confirmed by Restaurant" : null,
             isAvailable: isPublicOrderableMenuItem(item, false),
             stockQuantity: item.stockQuantity ?? null,
+            isDeal: item.isDeal === true,
+            discountPercent: item.discountPercent ?? 0,
+            addons: (item.addons ?? []).map((a: any) => ({ name: a.name, priceCents: a.priceCents })),
+            customizationGroups,
+            isCustomizable: customSummary.isCustomizable,
+            startingPriceCents: customSummary.startingPriceCents,
+            hasVariableVariantPricing: customSummary.hasVariableVariantPricing,
             activeDeal: activeDeals.get(`${item.restaurantId.toString()}:${item._id.toString()}`) ?? null,
             imageUrl: publicMenuItemImageUrl(item.restaurantId, item),
             selectedOptions: []
@@ -312,7 +364,7 @@ function parseMenuInput(input: unknown, partial: boolean) {
   const allowed = new Set([
     "name", "description", "category", "price", "isAvailable", "stockQuantity", "lowStockThreshold",
     "ingredients", "allergens", "cuisineTags", "dietaryTags", "spiceLevel", "isDeal", "discountPercent", "addons",
-    "image", "removeImage"
+    "customizationGroupIds", "image", "removeImage"
   ]);
   const unsupported = Object.keys(body).filter((key) => !allowed.has(key));
   if (unsupported.length) throw new RiderError(400, "VALIDATION_ERROR", "Request contains unsupported fields.", unsupported);
@@ -331,6 +383,20 @@ function parseMenuInput(input: unknown, partial: boolean) {
     }
   }
   if ("addons" in body) body.addons = parseAddons(body.addons);
+  if ("customizationGroupIds" in body) {
+    if (!Array.isArray(body.customizationGroupIds) || body.customizationGroupIds.length > 50) {
+      throw new RiderError(400, "VALIDATION_ERROR", "customizationGroupIds must be an array of up to 50 IDs.", ["customizationGroupIds"]);
+    }
+    const cleanIds = Array.from(new Set(
+      body.customizationGroupIds.map((gid) => {
+        if (typeof gid !== "string" || !mongoose.Types.ObjectId.isValid(gid)) {
+          throw new RiderError(400, "VALIDATION_ERROR", "customizationGroupIds contains an invalid ID.", ["customizationGroupIds"]);
+        }
+        return gid;
+      })
+    ));
+    body.customizationGroupIds = cleanIds;
+  }
   if ("stockQuantity" in body && body.stockQuantity !== null) {
     if (typeof body.stockQuantity !== "number" || !Number.isSafeInteger(body.stockQuantity) || body.stockQuantity < 0) {
       throw new RiderError(400, "VALIDATION_ERROR", "Stock quantity must be null or a non-negative whole number.", ["stockQuantity"]);
@@ -408,6 +474,7 @@ function ownerMenuItem(item: any) {
     isDeal: item.isDeal === true,
     discountPercent: item.discountPercent ?? 0,
     addons: (item.addons ?? []).map((a: any) => ({ name: a.name, priceCents: a.priceCents })),
+    customizationGroupIds: (item.customizationGroupIds ?? []).map((id: unknown) => String(id)),
     imageUrl: item.image?.imageId ? publicImageUrl(item.restaurantId, item.image.imageId) : null,
     updatedAt: item.updatedAt
   };
@@ -495,6 +562,13 @@ export async function createAdminRestaurantMenuCategory(restaurantId: string, in
 
 async function createRestaurantMenuItem(restaurant: any, input: unknown) {
   const { body, image } = parseMenuInput(input, false);
+  const groupIds = (body.customizationGroupIds as string[] | undefined) ?? [];
+  if (groupIds.length) {
+    const validCount = await CustomizationGroup.countDocuments({ _id: { $in: groupIds }, restaurantId: restaurant._id });
+    if (validCount !== groupIds.length) {
+      throw new RiderError(403, "FORBIDDEN", "All customization groups must belong to this restaurant.");
+    }
+  }
   const storedImage = image ? await storeMenuImage(image) : undefined;
   const isApprovedRestaurant = restaurant.status === "APPROVED" || restaurant.status === "ACTIVE";
   const item = await MenuItem.create({
@@ -521,6 +595,7 @@ async function createRestaurantMenuItem(restaurant: any, input: unknown) {
     ...(body.isDeal !== undefined ? { isDeal: body.isDeal as boolean } : {}),
     ...(body.discountPercent !== undefined ? { discountPercent: body.discountPercent as number } : {}),
     ...(body.addons !== undefined ? { addons: body.addons as Array<{ name: string; priceCents: number }> } : {}),
+    ...(body.customizationGroupIds !== undefined ? { customizationGroupIds: groupIds } : {}),
     ...(storedImage ? { image: storedImage } : {})
   });
   const savedCategory = typeof body.category === "string" ? body.category.trim() : "";
@@ -609,6 +684,16 @@ async function updateRestaurantMenuItem(restaurant: any, itemId: string, input: 
   if ("isDeal" in body) update.isDeal = body.isDeal;
   if ("discountPercent" in body) update.discountPercent = body.discountPercent;
   if ("addons" in body) update.addons = body.addons;
+  if ("customizationGroupIds" in body) {
+    const groupIds = body.customizationGroupIds as string[];
+    if (groupIds.length) {
+      const validCount = await CustomizationGroup.countDocuments({ _id: { $in: groupIds }, restaurantId: restaurant._id });
+      if (validCount !== groupIds.length) {
+        throw new RiderError(403, "FORBIDDEN", "All customization groups must belong to this restaurant.");
+      }
+    }
+    update.customizationGroupIds = groupIds;
+  }
   let newStoredImagePath: string | undefined;
   let oldStoragePath: string | undefined;
   if (body.removeImage === true || image) {

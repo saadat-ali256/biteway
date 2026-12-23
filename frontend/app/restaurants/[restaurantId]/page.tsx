@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ArrowDownWideNarrow, Bike, Clock3, Eye, Heart, MapPin, Search, Star, UtensilsCrossed } from "lucide-react";
+import { ArrowDownWideNarrow, Bike, Clock3, Eye, Heart, MapPin, Search, Sparkles, Star, UtensilsCrossed } from "lucide-react";
+import "@/components/restaurant/customization-ui.css";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { Header } from "@/components/layout/Header";
 import { CustomerPageLoading } from "@/components/loading/CustomerPageLoading";
@@ -63,7 +64,16 @@ export default function RestaurantMenuPage() {
     setReviewsData(null);
     setReviewsError("");
     getRestaurantMenu(restaurantId, controller.signal)
-      .then(setMenu)
+      .then((loadedMenu) => {
+        setMenu(loadedMenu);
+        if (typeof window !== "undefined") {
+          const itemId = new URLSearchParams(window.location.search).get("item");
+          if (itemId) {
+            const matched = loadedMenu.items.find((entry) => entry.id === itemId && entry.isAvailable);
+            if (matched) setViewingItem(matched);
+          }
+        }
+      })
       .catch((requestError) => {
         if (!(requestError instanceof Error && requestError.name === "AbortError")) {
           setError(requestError instanceof Error ? requestError.message : "Unable to load this menu.");
@@ -354,7 +364,11 @@ export default function RestaurantMenuPage() {
               {categoryItems.map((item) => {
                 const canOrder = !menu.restaurant.catalogPreview && !item.isSuggested && menu.restaurant.isAvailable && item.isAvailable;
                 const imageSrc = item.imageUrl ? apiAssetUrl(item.imageUrl) : null;
-                const priceBreakdown = calculateMenuPriceBreakdown(item.price, item.discountPercent, item.activeDeal);
+                const isCustomizable = Boolean(item.isCustomizable || (item.customizationGroups?.length ?? 0) > 0);
+                const startingPrice = item.hasVariableVariantPricing && typeof item.startingPriceCents === "number"
+                  ? item.startingPriceCents
+                  : item.price;
+                const priceBreakdown = calculateMenuPriceBreakdown(startingPrice, item.discountPercent, item.activeDeal);
                 return <article key={item.id} className={`commerce-menu-card ${!canOrder ? "unavailable" : ""}`}>
                   <div className="commerce-menu-image">
                     {imageSrc && !failedItemImages.has(item.id)
@@ -375,12 +389,29 @@ export default function RestaurantMenuPage() {
                       </div>}
                   </div>
                   <div className="commerce-menu-details"><div className="commerce-item-heading"><h3>{item.name}{(item.discountPercent ?? 0) > 0 ? ` · ${item.discountPercent}% OFF` : ""}</h3><strong>
+                    {item.hasVariableVariantPricing && <span className="bw-price-starting">Starting from</span>}
                     {item.activeDeal?.discountType === "BUY_ONE_GET_ONE"
                       ? `2 for ${price(priceBreakdown.itemDiscountedPriceCents, menu.restaurant.catalogPreview)}`
-                      : priceBreakdown.finalPriceCents < item.price
-                        ? <><del>{price(item.price, menu.restaurant.catalogPreview)}</del> {price(priceBreakdown.finalPriceCents, menu.restaurant.catalogPreview)}</>
-                        : item.isEstimated ? `Estimated Price: ${price(item.price, menu.restaurant.catalogPreview)}` : price(item.price, menu.restaurant.catalogPreview)}
+                      : priceBreakdown.finalPriceCents < startingPrice
+                        ? <><del>{price(startingPrice, menu.restaurant.catalogPreview)}</del> {price(priceBreakdown.finalPriceCents, menu.restaurant.catalogPreview)}</>
+                        : item.isEstimated ? `Estimated Price: ${price(startingPrice, menu.restaurant.catalogPreview)}` : price(startingPrice, menu.restaurant.catalogPreview)}
                   </strong></div>
+                    {(isCustomizable || item.isBestseller || (item.rating && item.rating.reviewCount > 0)) && (
+                      <div className="bw-cust-badges">
+                        {isCustomizable && (
+                          <span className="bw-chip bw-chip--customizable">
+                            <Sparkles size={11} aria-hidden="true" /> Customizable
+                          </span>
+                        )}
+                        {item.isBestseller && <span className="bw-chip bw-chip--bestseller">Bestseller</span>}
+                        {item.rating && item.rating.reviewCount > 0 && (
+                          <span className="bw-chip bw-chip--rating">
+                            <Star size={11} fill="currentColor" aria-hidden="true" />
+                            {item.rating.averageRating.toFixed(1)} ({item.rating.reviewCount})
+                          </span>
+                        )}
+                      </div>
+                    )}
                     <p>{item.description || "No description provided."}</p>
                     {priceBreakdown.itemDiscountCents > 0 && <small className="csp-inline-a94820835629">Save {price(priceBreakdown.itemDiscountCents, menu.restaurant.catalogPreview)} per item · {item.discountPercent}% off</small>}
                     {priceBreakdown.dealDiscountCents > 0 && <small className="csp-inline-a94820835629">Additional offer saves {price(priceBreakdown.dealDiscountCents, menu.restaurant.catalogPreview)} per item</small>}
@@ -428,7 +459,7 @@ export default function RestaurantMenuPage() {
                           aria-haspopup="dialog"
                           disabled={!canOrder}
                           onClick={() => setViewingItem(item)}
-                        >Add</button>
+                        >{isCustomizable ? "Customize & Add" : "Add"}</button>
                       </div>
                     </div>
                   </div>

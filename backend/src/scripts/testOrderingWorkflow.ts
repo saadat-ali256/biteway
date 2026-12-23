@@ -45,6 +45,8 @@ async function run(): Promise<void> {
   const host = new URL(uri).hostname.toLowerCase();
   if (!["localhost", "127.0.0.1", "::1", "[::1]"].includes(host)) throw new Error("Local MongoDB required.");
 
+  process.env.STRIPE_SECRET_KEY = "sk_test_synthetic_workflow_key";
+  process.env.STRIPE_WEBHOOK_SECRET = "whsec_synthetic_workflow_secret";
   const dbName = `food_delivery_ordering_test_${process.pid}_${randomBytes(6).toString("hex")}`;
   try {
     await mongoose.connect(uri, { dbName });
@@ -154,14 +156,16 @@ async function run(): Promise<void> {
     assert((await Delivery.findOne({ orderId: order.id }).lean())?.assignmentStatus === "PENDING", "Rider assignment started before a rider was available or order was ready.");
 
     await CustomerCart.create({ customerId: customer.id, restaurantId: restaurant._id, items: [{ menuItemId: menuItem.id, quantity: 1 }] });
-    const pickup = await createOwnedCustomerOrder(customer.id, { type: "PICKUP", paymentMethod: "COD", idempotencyKey: `workflow-order-${suffix}-pickup` });
+    await expectReject(createOwnedCustomerOrder(customer.id, { type: "PICKUP", paymentMethod: "COD", idempotencyKey: `workflow-order-${suffix}-pickup-cod` }), "Pickup checkout accepted COD.");
+    const pickup = await createOwnedCustomerOrder(customer.id, { type: "PICKUP", paymentMethod: "STRIPE", idempotencyKey: `workflow-order-${suffix}-pickup` });
     assert(pickup.deliveryAddressSnapshot === null && await Delivery.countDocuments({ orderId: pickup.id }) === 0, "Pickup order incorrectly created a delivery record or address.");
-    await expectReject(createOwnedCustomerOrder(customer.id, { type: "PICKUP", deliveryLocation: customerCoordinates, paymentMethod: "COD", idempotencyKey: `workflow-pickup-location-${suffix}` }), "Pickup checkout accepted delivery coordinates.");
+    await expectReject(createOwnedCustomerOrder(customer.id, { type: "PICKUP", deliveryLocation: customerCoordinates, paymentMethod: "STRIPE", idempotencyKey: `workflow-pickup-location-${suffix}` }), "Pickup checkout accepted delivery coordinates.");
 
-    await CustomerCart.create({ customerId: customer.id, restaurantId: restaurant._id, items: [{ menuItemId: unavailableItem.id, quantity: 1 }] });
-    await expectReject(createOwnedCustomerOrder(customer.id, { type: "PICKUP", paymentMethod: "COD", idempotencyKey: `workflow-order-${suffix}-unavailable` }), "Checkout accepted an unavailable menu item.");
     await clearCustomerCart(customer.id);
-    await expectReject(createOwnedCustomerOrder(customer.id, { type: "PICKUP", paymentMethod: "COD", idempotencyKey: `workflow-order-${suffix}-empty` }), "Checkout accepted an empty cart.");
+    await CustomerCart.create({ customerId: customer.id, restaurantId: restaurant._id, items: [{ menuItemId: unavailableItem.id, quantity: 1 }] });
+    await expectReject(createOwnedCustomerOrder(customer.id, { type: "PICKUP", paymentMethod: "STRIPE", idempotencyKey: `workflow-order-${suffix}-unavailable` }), "Checkout accepted an unavailable menu item.");
+    await clearCustomerCart(customer.id);
+    await expectReject(createOwnedCustomerOrder(customer.id, { type: "PICKUP", paymentMethod: "STRIPE", idempotencyKey: `workflow-order-${suffix}-empty` }), "Checkout accepted an empty cart.");
 
     console.log("Ordering workflow checks passed: approved and cuisine-filtered discovery, owner-scoped menu, availability, persistent single-restaurant cart, server pricing, address ownership/snapshot, idempotency, pickup/delivery separation, customer privacy, and READY-gated assignment.");
   } finally {

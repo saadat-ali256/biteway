@@ -6,8 +6,11 @@ import { useEffect, useState } from "react";
 import { Header } from "@/components/layout/Header";
 import { CustomerPageLoading } from "@/components/loading/CustomerPageLoading";
 import { MenuItemCard } from "@/components/restaurant/MenuItemCard";
+import { RestaurantMenuItemDialog } from "@/components/restaurant/RestaurantMenuItemDialog";
+import { OrderItemSnapshotBreakdown } from "@/components/orders/OrderItemSnapshotBreakdown";
 import { useAuth } from "@/components/auth/AuthProvider";
-import { clearCart, CUSTOMER_CART_UPDATED_EVENT, getCart, removeCartItem, updateCartItem } from "@/services/cartService";
+import { addCartItem, clearCart, confirmCartPrices, CUSTOMER_CART_UPDATED_EVENT, getCart, removeCartItem, updateCartItem } from "@/services/cartService";
+import "@/components/restaurant/customization-ui.css";
 import { getRestaurantMenuCatalog } from "@/services/menuCatalogService";
 import { getRestaurantPage, getRestaurantMenu } from "@/services/restaurantService";
 import { apiAssetUrl } from "@/services/apiClient";
@@ -36,6 +39,14 @@ export default function CartPage() {
   const [platformConfigError, setPlatformConfigError] = useState("");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const [editingCartLine, setEditingCartLine] = useState<CustomerCart["items"][number] | null>(null);
+  const [undoItem, setUndoItem] = useState<{
+    name: string;
+    menuItemId: string;
+    quantity: number;
+    selections: Array<{ groupId: string; optionId: string }>;
+    specialInstructions: string;
+  } | null>(null);
   const [recommendations, setRecommendations] = useState<RecommendedDish[]>([]);
   const [recommendationsLoading, setRecommendationsLoading] = useState(false);
   const [recommendationsError, setRecommendationsError] = useState("");
@@ -199,6 +210,42 @@ export default function CartPage() {
         : <>
           {cart.restaurant?.isAvailable === false && <p className={styles.error} role="status">This restaurant is not accepting new orders right now.</p>}
           {platformConfigError && <p className={styles.error} role="alert">Delivery fee couldn’t be loaded: {platformConfigError} Refresh the cart before checkout.</p>}
+          {cart.hasPriceChanges && cart.priceChanges && cart.priceChanges.length > 0 && (
+            <div className="bw-price-change-banner" role="status">
+              <strong>Menu prices updated since you added items to your cart</strong>
+              {cart.priceChanges.map((change) => (
+                <small key={change.lineId}>
+                  {change.name}: {price(change.previousUnitPriceCents)} → <strong>{price(change.currentUnitPriceCents)}</strong> each
+                </small>
+              ))}
+              <button
+                type="button"
+                disabled={!!busy}
+                onClick={() => void changeItem("confirm-prices", () => confirmCartPrices())}
+              >
+                Acknowledge updated prices
+              </button>
+            </div>
+          )}
+          {undoItem && (
+            <div className="bw-undo-toast" role="status">
+              <span>Removed <strong>{undoItem.name}</strong> from your cart.</span>
+              <button
+                type="button"
+                disabled={!!busy}
+                onClick={() => void changeItem("undo-remove", async () => {
+                  const restored = await addCartItem(undoItem.menuItemId, undoItem.quantity, {
+                    ...(undoItem.selections.length ? { selections: undoItem.selections } : {}),
+                    ...(undoItem.specialInstructions ? { specialInstructions: undoItem.specialInstructions } : {})
+                  });
+                  setUndoItem(null);
+                  return restored;
+                })}
+              >
+                Undo
+              </button>
+            </div>
+          )}
 
           {!cart.items.length
             ? <section className={styles.emptyCart}>
@@ -231,7 +278,7 @@ export default function CartPage() {
                   <div className={styles.itemList} aria-busy={!!busy}>
                     {cart.items.map((item) => <article
                       className={`${styles.cartItem} ${!item.isAvailable ? styles.unavailable : ""}`}
-                      key={item.menuItemId}
+                      key={item.lineId || item.menuItemId}
                     >
                       <div className={styles.itemImage}>
                         {item.imageUrl
@@ -242,6 +289,22 @@ export default function CartPage() {
                         <span className={styles.itemCategory}>{item.category || "BITEWAY FAVOURITE"}</span>
                         <h3>{item.name}</h3>
                         <p>{item.description || (item.isAvailable ? "Made fresh for your order." : "This item is no longer available.")}</p>
+                        <OrderItemSnapshotBreakdown
+                          basePriceCents={item.basePriceCents}
+                          selectedOptions={(item.selections ?? []).map((sel) => ({
+                            name: sel.groupName,
+                            value: sel.optionName,
+                            additionalPrice: sel.priceCents
+                          }))}
+                          specialInstructions={item.specialInstructions}
+                          quantity={item.quantity}
+                          unitPriceCents={item.unitPrice ?? 0}
+                        />
+                        {item.priceChanged && item.previousUnitPriceCents != null && item.unitPrice !== null && (
+                          <small className={styles.error}>
+                            Price changed: {price(item.previousUnitPriceCents)} → {price(item.unitPrice)} each
+                          </small>
+                        )}
                         {item.unitPrice === null
                           ? <strong className={styles.itemPrice}>Price unavailable</strong>
                           : <div>
@@ -257,7 +320,11 @@ export default function CartPage() {
                               <small>{`${price(item.discountCents ?? 0)} saved · ${formatPercentOff(item.discountCents ?? 0, (item.unitPrice ?? 0) * item.quantity)}`}</small>
                             )}
                           </div>}
-                        {!item.isAvailable && <small className={styles.error}>Unavailable — remove this item to continue.</small>}
+                        {!item.isAvailable && (
+                          <small className={styles.error}>
+                            {item.unavailabilityReason || "Unavailable — edit customization or remove this item to continue."}
+                          </small>
+                        )}
                       </div>
                       <div className={styles.itemControls}>
                         <div className={styles.quantity} aria-label={`Quantity for ${item.name}`}>
@@ -265,22 +332,42 @@ export default function CartPage() {
                             type="button"
                             aria-label={`Decrease ${item.name} quantity`}
                             disabled={!!busy || !item.isAvailable || item.quantity <= 1}
-                            onClick={() => void changeItem(item.menuItemId, () => updateCartItem(item.menuItemId, item.quantity - 1))}
+                            onClick={() => void changeItem(item.lineId, () => updateCartItem(item.lineId, item.quantity - 1))}
                           >−</button>
                           <output aria-live="polite">{item.quantity}</output>
                           <button
                             type="button"
                             aria-label={`Increase ${item.name} quantity`}
                             disabled={!!busy || !item.isAvailable || item.quantity >= 100}
-                            onClick={() => void changeItem(item.menuItemId, () => updateCartItem(item.menuItemId, item.quantity + 1))}
+                            onClick={() => void changeItem(item.lineId, () => updateCartItem(item.lineId, item.quantity + 1))}
                           >+</button>
                         </div>
                         <strong className={styles.lineTotal}>{item.lineTotal === null ? "—" : price(item.lineTotal)}</strong>
+                        {((item.customizationGroups?.length ?? 0) > 0 || Boolean(item.specialInstructions)) && item.basePriceCents != null && (
+                          <button
+                            type="button"
+                            className={styles.secondaryButton}
+                            disabled={!!busy}
+                            onClick={() => setEditingCartLine(item)}
+                          >Edit customization</button>
+                        )}
                         <button
                           type="button"
                           className={styles.removeButton}
                           disabled={!!busy}
-                          onClick={() => void changeItem(item.menuItemId, () => removeCartItem(item.menuItemId))}
+                          onClick={() => void changeItem(item.lineId, async () => {
+                            const updated = await removeCartItem(item.lineId);
+                            if (item.isAvailable) {
+                              setUndoItem({
+                                name: item.name,
+                                menuItemId: item.menuItemId,
+                                quantity: item.quantity,
+                                selections: (item.selections ?? []).map((s) => ({ groupId: s.groupId, optionId: s.optionId })),
+                                specialInstructions: item.specialInstructions ?? ""
+                              });
+                            }
+                            return updated;
+                          })}
                         >Remove</button>
                       </div>
                     </article>)}
@@ -361,5 +448,47 @@ export default function CartPage() {
       </section>
 
     </div>
+    {editingCartLine && cart?.restaurant && editingCartLine.basePriceCents != null && (
+      <RestaurantMenuItemDialog
+        menu={{
+          restaurant: {
+            id: cart.restaurant.id,
+            name: cart.restaurant.name,
+            description: null,
+            address: cart.restaurant.address,
+            cuisineCategory: cart.restaurant.cuisineCategory,
+            operatingHours: null,
+            status: cart.restaurant.status,
+            isAvailable: cart.restaurant.isAvailable,
+            logoUrl: null,
+            coverImageUrl: null
+          },
+          items: []
+        }}
+        item={{
+          id: editingCartLine.menuItemId,
+          name: editingCartLine.name,
+          description: editingCartLine.description,
+          category: editingCartLine.category,
+          price: editingCartLine.basePriceCents,
+          isAvailable: true,
+          discountPercent: editingCartLine.discountPercent,
+          customizationGroups: editingCartLine.customizationGroups ?? [],
+          isCustomizable: (editingCartLine.customizationGroups?.length ?? 0) > 0,
+          imageUrl: editingCartLine.imageUrl,
+          selectedOptions: []
+        }}
+        mode="edit"
+        editLineId={editingCartLine.lineId}
+        initialSelections={(editingCartLine.selections ?? []).map((s) => ({
+          groupId: s.groupId,
+          optionId: s.optionId
+        }))}
+        initialQuantity={editingCartLine.quantity}
+        initialSpecialInstructions={editingCartLine.specialInstructions ?? ""}
+        onCartUpdated={(updated) => setCart(updated)}
+        onClose={() => setEditingCartLine(null)}
+      />
+    )}
   </main>;
 }

@@ -8,6 +8,7 @@ import { AdminSidebar } from "@/components/admin/AdminSidebar";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { AdminSessionLoading } from "@/components/admin/AdminSessionLoading";
 import { CancellationDialog } from "@/components/orders/CancellationDialog";
+import { OrderItemSnapshotBreakdown } from "@/components/orders/OrderItemSnapshotBreakdown";
 import { ApiError } from "@/services/apiClient";
 import {
   cancelAdminOrder,
@@ -38,6 +39,20 @@ function canIssueRefund(details: AdminOrderDetails): boolean {
     ["PAID", "PARTIALLY_REFUNDED"].includes(details.payment.paymentStatus) &&
     ["DELIVERED", "COMPLETED", "CANCELLED"].includes(details.status) &&
     refundableBalance(details) > 0;
+}
+
+function configuredItemSavings(details: AdminOrderDetails): number {
+  return details.items.reduce((total, item) => {
+    const offerContainsItem = details.offerSnapshots.some((offer) =>
+      offer.items.some((offerItem) => offerItem.menuItemId === item.menuItemId)
+    );
+    if (item.itemDiscountCentsRecorded === false || item.itemDiscountCents == null) {
+      if (offerContainsItem) return total;
+      const originalLineTotal = (item.originalUnitPrice ?? item.unitPrice) * item.quantity;
+      return total + Math.max(0, originalLineTotal - item.lineTotal);
+    }
+    return total + Math.max(0, item.itemDiscountCents ?? 0);
+  }, 0);
 }
 
 export default function AdminOrdersPage() {
@@ -235,15 +250,24 @@ export default function AdminOrdersPage() {
                 const originalLineTotal = (item.originalUnitPrice ?? item.unitPrice) * item.quantity;
                 const finalLineTotal = appliedItemOffer?.finalLineTotalCents ?? item.lineTotal;
                 const savingsCents = appliedItemOffer?.discountCents ?? item.itemDiscountCents ?? Math.max(0, originalLineTotal - finalLineTotal);
-                return <p key={`${item.itemName}-${index}`}>
-                  {item.quantity} × {item.itemName}{configuredDiscount ? ` · ${configuredDiscount}` : ""} · {savingsCents > 0 ? <><s>{formatMoney(originalLineTotal)}</s> {formatMoney(finalLineTotal)}</> : formatMoney(finalLineTotal)}
-                  {savingsCents > 0 && <small className="admin-order-item-discount"> {appliedItemOffer?.offerTitle ? `${appliedItemOffer.offerTitle}: ` : ""}{formatMoney(savingsCents)} saved{appliedItemOffer ? ` · ${formatPercentOff(appliedItemOffer.discountCents, appliedItemOffer.originalLineTotalCents)}` : configuredDiscount ? ` · ${configuredDiscount}` : ""}</small>}
-                </p>;
+                return <div key={`${item.itemName}-${index}`}>
+                  <p>
+                    {item.quantity} × {item.itemName}{configuredDiscount ? ` · ${configuredDiscount}` : ""} · {savingsCents > 0 ? <><s>{formatMoney(originalLineTotal)}</s> {formatMoney(finalLineTotal)}</> : formatMoney(finalLineTotal)}
+                    {savingsCents > 0 && <small className="admin-order-item-discount"> {appliedItemOffer?.offerTitle ? `${appliedItemOffer.offerTitle}: ` : ""}{formatMoney(savingsCents)} saved{appliedItemOffer ? ` · ${formatPercentOff(appliedItemOffer.discountCents, appliedItemOffer.originalLineTotalCents)}` : configuredDiscount ? ` · ${configuredDiscount}` : ""}</small>}
+                  </p>
+                  <OrderItemSnapshotBreakdown
+                    basePriceCents={item.basePriceCents}
+                    selectedOptions={item.selectedOptions}
+                    specialInstructions={item.specialInstructions}
+                    quantity={item.quantity}
+                    unitPriceCents={item.unitPrice}
+                  />
+                </div>;
               })}</section>
               {details.offerSnapshots.length > 0 && <section className="admin-order-section"><h3>Applied offers</h3>{details.offerSnapshots.map((offer) => <p key={offer.offerId}>{offer.offerTitle} · {formatMoney(offer.discountCents)} saved · {formatPercentOff(offer.discountCents, offer.items.reduce((sum, item) => sum + item.originalLineTotalCents, 0) || details.subtotal)}</p>)}</section>}
               <section className="admin-order-section">
                 <h3>Price breakdown</h3>
-                {summarizeConfiguredDiscounts(details.items.map((item) => item.discountPercent)) && <p className="csp-inline-238c9625e404"><span>Configured item offers</span><strong>{summarizeConfiguredDiscounts(details.items.map((item) => item.discountPercent))}</strong></p>}
+                {summarizeConfiguredDiscounts(details.items.map((item) => item.discountPercent)) && <p className="csp-inline-238c9625e404"><span>Configured item offers</span><strong>{formatMoney(configuredItemSavings(details))} saved · {summarizeConfiguredDiscounts(details.items.map((item) => item.discountPercent))}</strong></p>}
                 <p className="csp-inline-238c9625e404"><span>Subtotal</span><strong>{formatMoney(details.subtotal)}</strong></p>
                 <p className="csp-inline-238c9625e404"><span>Delivery fee</span><strong>{(details.deliveryFee ?? 0) > 0 ? formatMoney(details.deliveryFee ?? 0) : "Free"}</strong></p>
                 {(details.platformFeeCents ?? 0) > 0 && <p className="csp-inline-238c9625e404"><span>Platform fee</span><strong>{formatMoney(details.platformFeeCents ?? 0)}</strong></p>}

@@ -25,6 +25,12 @@ import type { MenuItemInput, OwnerMenuItem, OwnerOrder } from "@/services/restau
 import { apiAssetUrl } from "@/services/apiClient";
 import { AssetImage } from "@/components/common/AssetImage";
 import { CancellationDialog } from "@/components/orders/CancellationDialog";
+import { OrderItemSnapshotBreakdown } from "@/components/orders/OrderItemSnapshotBreakdown";
+import {
+  getAdminManagedCustomizationGroups,
+  getOwnedCustomizationGroups,
+  type OwnerCustomizationGroup
+} from "@/services/restaurantOperationsService";
 import { Download } from "lucide-react";
 import { NOTIFICATION_RECEIVED_EVENT } from "@/services/notificationService";
 import type { AppNotification } from "@/services/notificationService";
@@ -46,6 +52,7 @@ type MenuForm = {
   isDeal: boolean;
   discountPercent: string;
   addonsText: string;
+  customizationGroupIds: string[];
   image: File | null;
 };
 const EMPTY_FORM: MenuForm = {
@@ -62,6 +69,7 @@ const EMPTY_FORM: MenuForm = {
   isDeal: false,
   discountPercent: "0",
   addonsText: "",
+  customizationGroupIds: [],
   image: null
 };
 const NEXT_ORDER_STATUS: Record<string, string> = { PLACED: "ACCEPTED", ACCEPTED: "PREPARING", PREPARING: "READY" };
@@ -232,6 +240,7 @@ async function prepareMenuImagePayload(file: File): Promise<{ fileName: string; 
 
 export function RestaurantOperations({ view, adminRestaurantId, onPendingOrdersChange }: RestaurantOperationsProps) {
   const [items, setItems] = useState<OwnerMenuItem[]>([]);
+  const [customizationGroups, setCustomizationGroups] = useState<OwnerCustomizationGroup[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
   const [orders, setOrders] = useState<OwnerOrder[]>([]);
   const [form, setForm] = useState<MenuForm>(EMPTY_FORM);
@@ -258,12 +267,15 @@ export function RestaurantOperations({ view, adminRestaurantId, onPendingOrdersC
   }, [adminRestaurantId, onPendingOrdersChange]);
 
   const reload = useCallback(async () => {
-    const [menu] = await Promise.all([
+    const [menu, customRes] = await Promise.all([
       adminRestaurantId ? getAdminRestaurantMenu(adminRestaurantId) : getOwnedMenu(),
+      (adminRestaurantId ? getAdminManagedCustomizationGroups(adminRestaurantId) : getOwnedCustomizationGroups())
+        .catch(() => ({ groups: [] })),
       loadOrders()
     ]);
     setItems(menu.items);
     setCategories(menu.categories);
+    setCustomizationGroups(customRes.groups);
   }, [adminRestaurantId, loadOrders]);
 
   useEffect(() => {
@@ -314,6 +326,7 @@ export function RestaurantOperations({ view, adminRestaurantId, onPendingOrdersC
       isDeal: item.isDeal === true,
       discountPercent: String(item.discountPercent ?? 0),
       addonsText: (item.addons ?? []).map((a) => `${a.name}:${(a.priceCents / 100).toFixed(2)}`).join(", "),
+      customizationGroupIds: item.customizationGroupIds ?? [],
       image: null
     });
     setError("");
@@ -376,6 +389,7 @@ export function RestaurantOperations({ view, adminRestaurantId, onPendingOrdersC
         isDeal: form.isDeal,
         discountPercent: Math.max(0, Math.min(90, Math.round(Number(form.discountPercent) || 0))),
         addons: parsedAddons,
+        customizationGroupIds: form.customizationGroupIds,
         ...(form.image ? { image: await prepareMenuImagePayload(form.image) } : {})
       };
       if (editingId) {
@@ -550,6 +564,26 @@ export function RestaurantOperations({ view, adminRestaurantId, onPendingOrdersC
           <label>Dietary tags (comma-separated)<input placeholder="e.g. Halal, Vegetarian, Gluten-Free" value={form.dietaryTagsText} onChange={(event) => setForm({ ...form, dietaryTagsText: event.target.value })} /></label>
           <label>Cuisine tags (comma-separated)<input placeholder="e.g. Pakistani, Burgers, Grill" value={form.cuisineTagsText} onChange={(event) => setForm({ ...form, cuisineTagsText: event.target.value })} /></label>
           <label>Add-ons (Name:Price, comma-separated)<input placeholder="e.g. Extra Cheese:1.50, Garlic Dip:0.75" value={form.addonsText} onChange={(event) => setForm({ ...form, addonsText: event.target.value })} /></label>
+          {customizationGroups.length > 0 && (
+            <fieldset className="owner-menu-availability-options">
+              <legend>Attached customization groups</legend>
+              {customizationGroups.map((group) => (
+                <label key={group.id} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                  <input
+                    type="checkbox"
+                    checked={form.customizationGroupIds.includes(group.id)}
+                    onChange={(e) => setForm((prev) => ({
+                      ...prev,
+                      customizationGroupIds: e.target.checked
+                        ? [...prev.customizationGroupIds, group.id]
+                        : prev.customizationGroupIds.filter((id) => id !== group.id)
+                    }))}
+                  />
+                  <span>{group.name} ({group.options.length} options)</span>
+                </label>
+              ))}
+            </fieldset>
+          )}
           <label>Item image<input type="file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" onChange={(event) => setForm({ ...form, image: event.target.files?.[0] ?? null })} /></label>
           <fieldset className="owner-menu-availability-options">
             <legend>Product availability</legend>
@@ -675,7 +709,16 @@ export function RestaurantOperations({ view, adminRestaurantId, onPendingOrdersC
               const finalLineTotal = appliedOffer?.finalLineTotalCents ?? item.lineTotal;
               const savingsCents = appliedOffer?.discountCents ?? item.itemDiscountCents ?? Math.max(0, originalLineTotal - finalLineTotal);
               return <div key={`${item.itemName}-${index}`} className="owner-order-item">
-                <span>{item.quantity} × {item.itemName}{configuredDiscount ? ` · ${configuredDiscount}` : ""}</span>
+                <div>
+                  <span>{item.quantity} × {item.itemName}{configuredDiscount ? ` · ${configuredDiscount}` : ""}</span>
+                  <OrderItemSnapshotBreakdown
+                    basePriceCents={item.basePriceCents}
+                    selectedOptions={item.selectedOptions}
+                    specialInstructions={item.specialInstructions}
+                    quantity={item.quantity}
+                    unitPriceCents={item.unitPrice}
+                  />
+                </div>
                 {savingsCents > 0
                   ? <strong><s>{price(originalLineTotal)}</s> {price(finalLineTotal)}</strong>
                   : <strong>{price(finalLineTotal)}</strong>}

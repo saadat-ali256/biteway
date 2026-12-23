@@ -9,7 +9,9 @@ import { Restaurant } from "../models/Restaurant";
 import { RiderProfile } from "../models/RiderProfile";
 import { PAYMENT_EVENT_TYPE, PAYMENT_METHOD, PAYMENT_STATUS } from "../constants/payment";
 import { RiderError } from "../utils/riderErrors";
-import { getCustomerCart } from "./customerCartService";
+import { getCustomerCart, addItemToCustomerCart } from "./customerCartService";
+import { CustomizationGroup } from "../models/CustomizationGroup";
+import { resolveAndValidateSelectionsForItem } from "./productCustomizationService";
 import { serializeCustomerOrder } from "./customerOrderCreationService";
 import { getOrderLifecycle } from "./orderTimelineService";
 import { getCustomerPaymentDetails } from "./paymentService";
@@ -262,7 +264,9 @@ export async function reorderCustomerOrder(customerId: string, orderId: string) 
   const orderItems = order.items.map((item) => ({
     menuItemId: item.menuItemId?.toString() ?? null,
     itemName: item.itemName,
-    quantity: item.quantity
+    quantity: item.quantity,
+    selectedOptions: (item.selectedOptions ?? []) as Array<{ groupId?: unknown; optionId?: unknown; name?: string; value?: string }>,
+    specialInstructions: (item as any).specialInstructions ?? ""
   }));
   const ids = orderItems.flatMap((item) => item.menuItemId ? [item.menuItemId] : []);
   const menuItems = ids.length ? await MenuItem.find({
@@ -271,66 +275,49 @@ export async function reorderCustomerOrder(customerId: string, orderId: string) 
     isAvailable: true
   }).lean() : [];
   const availableById = new Map(menuItems.map((item) => [item._id.toString(), item]));
-  const available = orderItems.flatMap((item) => {
-    const menuItem = item.menuItemId ? availableById.get(item.menuItemId) : undefined;
-    return menuItem ? [{ menuItem, quantity: item.quantity }] : [];
-  });
-  const availableByItem = new Map<string, { menuItem: typeof menuItems[number]; quantity: number }>();
-  for (const entry of available) {
-    const key = entry.menuItem._id.toString();
-    const current = availableByItem.get(key);
-    availableByItem.set(key, { menuItem: entry.menuItem, quantity: (current?.quantity ?? 0) + entry.quantity });
-  }
-  const availableItems = Array.from(availableByItem.values());
-  if (availableItems.some((item) => !Number.isSafeInteger(item.quantity) || item.quantity < 1 || item.quantity > 100)) {
-    throw new RiderError(400, "VALIDATION_ERROR", "Reordered quantities exceed the cart limit.", ["items"]);
-  }
-  const unavailableItems = orderItems.filter((item) => !item.menuItemId || !availableById.has(item.menuItemId))
-    .map(({ itemName }) => ({ itemName, reason: "UNAVAILABLE" }));
+  const groupIds = Array.from(new Set(menuItems.flatMap((m) => (m.customizationGroupIds ?? []).map((id: unknown) => String(id)))));
+  const groups = groupIds.length ? await CustomizationGroup.find({ _id: { $in: groupIds }, restaurantId: restaurant._id }).lean() : [];
+  const groupsById = new Map(groups.map((g) => [g._id.toString(), g]));
 
-  let cart = await CustomerCart.findOne({ customerId });
-  if (cart?.restaurantId && cart.restaurantId.toString() !== restaurant._id.toString()) {
+  const existingCart = await CustomerCart.findOne({ customerId }).lean();
+  if (existingCart?.restaurantId && existingCart.restaurantId.toString() !== restaurant._id.toString()) {
     throw new RiderError(409, "INVALID_STATUS_TRANSITION", "Your current cart belongs to another restaurant. Clear it before reordering.");
   }
-  if (!cart && available.length) {
+
+  const addedItems: Array<{ menuItemId: string; name: string; quantity: number }> = [];
+  const unavailableItems: Array<{ itemName: string; reason: "UNAVAILABLE" }> = [];
+  for (const orderItem of orderItems) {
+    const menuItem = orderItem.menuItemId ? availableById.get(orderItem.menuItemId) : undefined;
+    if (!menuItem) {
+      unavailableItems.push({ itemName: orderItem.itemName, reason: "UNAVAILABLE" });
+      continue;
+    }
+    const rawSelections = orderItem.selectedOptions
+      .filter((o) => o.groupId && o.optionId)
+      .map((o) => ({ groupId: String(o.groupId), optionId: String(o.optionId) }));
     try {
-      cart = await CustomerCart.create({
-        customerId,
-        restaurantId: restaurant._id,
-        items: availableItems.map(({ menuItem, quantity }) => ({ menuItemId: menuItem._id, quantity }))
+      await resolveAndValidateSelectionsForItem({
+        menuItem,
+        rawSelections: rawSelections.length ? rawSelections : undefined,
+        specialInstructions: orderItem.specialInstructions,
+        allowDefaultResolution: rawSelections.length === 0,
+        groupsById
       });
-      return {
-        cart: await getCustomerCart(customerId),
-        addedItems: availableItems.map(({ menuItem, quantity }) => ({ menuItemId: menuItem._id.toString(), name: menuItem.name, quantity })),
-        unavailableItems
-      };
-    } catch (error) {
-      if (!(typeof error === "object" && error !== null && "code" in error && error.code === 11000)) throw error;
-      cart = await CustomerCart.findOne({ customerId });
-      if (!cart) throw error;
+      await addItemToCustomerCart(customerId, {
+        menuItemId: menuItem._id.toString(),
+        quantity: orderItem.quantity,
+        ...(rawSelections.length ? { selections: rawSelections } : {}),
+        ...(orderItem.specialInstructions ? { specialInstructions: orderItem.specialInstructions } : {})
+      });
+      addedItems.push({ menuItemId: menuItem._id.toString(), name: menuItem.name, quantity: orderItem.quantity });
+    } catch {
+      unavailableItems.push({ itemName: orderItem.itemName, reason: "UNAVAILABLE" });
     }
-  }
-  if (cart && availableItems.length) {
-    if (cart.restaurantId && cart.restaurantId.toString() !== restaurant._id.toString()) {
-      throw new RiderError(409, "INVALID_STATUS_TRANSITION", "Your current cart belongs to another restaurant. Clear it before reordering.");
-    }
-    const quantities = new Map(cart.items.map((item) => [item.menuItemId.toString(), item.quantity]));
-    for (const { menuItem, quantity } of availableItems) {
-      const next = (quantities.get(menuItem._id.toString()) ?? 0) + quantity;
-      if (next > 100) throw new RiderError(400, "VALIDATION_ERROR", "Reordered quantities would exceed the cart limit.", ["items"]);
-      quantities.set(menuItem._id.toString(), next);
-    }
-    cart.restaurantId = restaurant._id;
-    cart.set("items", Array.from(quantities, ([menuItemId, quantity]) => ({
-      menuItemId: new mongoose.Types.ObjectId(menuItemId),
-      quantity
-    })));
-    await cart.save();
   }
 
   return {
     cart: await getCustomerCart(customerId),
-    addedItems: availableItems.map(({ menuItem, quantity }) => ({ menuItemId: menuItem._id.toString(), name: menuItem.name, quantity })),
+    addedItems,
     unavailableItems
   };
 }

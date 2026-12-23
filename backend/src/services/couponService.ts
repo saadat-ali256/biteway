@@ -29,7 +29,7 @@ export function calculateCouponDiscountCents(
   return Math.max(0, Math.min(subtotalCents, discount));
 }
 
-type DiscountItem = { menuItemId: string; category: string | null; unitPrice: number; quantity: number };
+type DiscountItem = { lineId?: string; menuItemId: string; category: string | null; unitPrice: number; quantity: number };
 
 function isEligibleForCoupon(coupon: any, item: DiscountItem): boolean {
   const productMatch = !coupon.productIds?.length ||
@@ -82,6 +82,7 @@ function getCouponItemSnapshots(coupon: any, items: DiscountItem[]) {
     const originalLineTotalCents = item.unitPrice * item.quantity;
     const discountCents = discounts[index];
     return {
+      ...(item.lineId ? { lineId: item.lineId } : {}),
       menuItemId: item.menuItemId,
       originalUnitPriceCents: item.unitPrice,
       originalLineTotalCents,
@@ -249,7 +250,7 @@ export async function listPublicProductDeals() {
 export async function calculateAutomaticOfferForCart(
   customerId: string,
   restaurantId: string,
-  cartItems: Array<{ menuItemId: string; name: string; category: string | null; unitPrice: number; quantity: number }>
+  cartItems: Array<{ lineId?: string; menuItemId: string; name: string; category: string | null; unitPrice: number; quantity: number }>
 ) {
   const now = new Date();
   const coupons = await Coupon.find({
@@ -329,7 +330,7 @@ export async function validateCouponForOrder(
     }
   }
   let eligibleSubtotal = subtotalCents;
-  let itemSnapshots: Array<{ menuItemId: string; originalUnitPriceCents: number; originalLineTotalCents: number; discountCents: number; finalLineTotalCents: number }> = [];
+  let itemSnapshots: Array<{ lineId?: string; menuItemId: string; originalUnitPriceCents: number; originalLineTotalCents: number; discountCents: number; finalLineTotalCents: number }> = [];
   let discountCents: number;
   if (eligibleItems?.length) {
     const calculation = getCouponItemSnapshots(coupon, eligibleItems);

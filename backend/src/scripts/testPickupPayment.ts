@@ -12,7 +12,7 @@ import { PaymentHistory } from "../models/PaymentHistory";
 import { Restaurant } from "../models/Restaurant";
 import { User } from "../models/User";
 import { getAdminPaymentDetails, listAdminPayments } from "../services/adminPaymentService";
-import { confirmPickupCashCollection, getCustomerPaymentDetails } from "../services/paymentService";
+import { confirmPickupCashCollection, ensureCodPaymentInitiated, getCustomerPaymentDetails } from "../services/paymentService";
 import { createOwnedCustomerOrder } from "../services/customerOrderCreationService";
 import { listOwnedRestaurantOrders } from "../services/restaurantOrderService";
 import { getCustomerOrderTracking } from "../services/customerTrackingService";
@@ -39,6 +39,8 @@ async function run(): Promise<void> {
 
   process.env.JWT_SECRET = randomBytes(48).toString("base64url");
   process.env.OTP_HASH_SECRET = randomBytes(48).toString("base64url");
+  process.env.STRIPE_SECRET_KEY = "sk_test_synthetic_pickup_key";
+  process.env.STRIPE_WEBHOOK_SECRET = "whsec_synthetic_pickup_secret";
   const dbName = `food_delivery_pickup_payment_test_${process.pid}_${randomBytes(6).toString("hex")}`;
   let server: Server | undefined;
   try {
@@ -102,13 +104,35 @@ async function run(): Promise<void> {
       items: [{ menuItemId: menuItem._id, quantity: 2 }]
     });
 
-    const created = await createOwnedCustomerOrder(customer.id, {
+    await expectReject(
+      createOwnedCustomerOrder(customer.id, {
+        type: "PICKUP",
+        paymentMethod: PAYMENT_METHOD.COD,
+        idempotencyKey: randomBytes(20).toString("hex")
+      }),
+      "Pickup checkout allowed COD instead of requiring advance card payment."
+    );
+    const stripePickup = await createOwnedCustomerOrder(customer.id, {
       type: "PICKUP",
-      paymentMethod: PAYMENT_METHOD.COD,
+      paymentMethod: PAYMENT_METHOD.STRIPE,
       idempotencyKey: randomBytes(20).toString("hex")
     });
-    const orderId = created.id;
+    assert(stripePickup.type === "PICKUP" && stripePickup.paymentMethod === PAYMENT_METHOD.STRIPE && stripePickup.paymentStatus === PAYMENT_STATUS.PENDING, "Stripe pickup checkout order was not created in PENDING payment status.");
+
     const expectedAmount = 2468;
+    const seededPickupOrder = await Order.create({
+      customerId: customer._id,
+      restaurantId: restaurant._id,
+      type: "PICKUP",
+      status: "PLACED",
+      items: [{ menuItemId: menuItem._id, itemName: menuItem.name, unitPrice: menuItem.price, quantity: 2, lineTotal: expectedAmount }],
+      subtotal: expectedAmount,
+      deliveryFee: 0,
+      paymentMethod: PAYMENT_METHOD.COD,
+      paymentStatus: PAYMENT_STATUS.UNPAID
+    });
+    await ensureCodPaymentInitiated(seededPickupOrder);
+    const orderId = seededPickupOrder.id;
     const order = await Order.findById(orderId).lean();
     assert(order?.type === "PICKUP" && order.paymentMethod === PAYMENT_METHOD.COD, "Customer pickup COD order was not created.");
     assert(order.paymentStatus === PAYMENT_STATUS.UNPAID && order.subtotal + order.deliveryFee === expectedAmount, "Pickup order did not start UNPAID at the server-calculated payable amount.");

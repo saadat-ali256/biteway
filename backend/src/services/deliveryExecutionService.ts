@@ -327,6 +327,34 @@ export async function readCustomerOrderProofPhoto(customerId: string, orderId: s
   return readSafeRiderDocument(photo.storagePath, photo.mimeType, photo.originalName);
 }
 
+export async function readCustomerOrderRiderPhoto(customerId: string, orderId: string) {
+  if (!mongoose.Types.ObjectId.isValid(orderId)) {
+    throw new RiderError(400, "VALIDATION_ERROR", "Order ID is invalid.", ["orderId"]);
+  }
+  const order = await Order.findOne({
+    _id: orderId,
+    customerId,
+    status: { $nin: ["CANCELLED", "DELIVERED", "COMPLETED"] }
+  }).select("_id").lean();
+  if (!order) throw new RiderError(404, "NOT_FOUND", "Active order was not found.");
+  const delivery = await Delivery.findOne({
+    orderId: order._id,
+    customerId,
+    isActive: true,
+    assignmentStatus: ASSIGNMENT_STATUS.ACCEPTED,
+    deliveryStatus: { $nin: [DELIVERY_STATUS.DELIVERED, DELIVERY_STATUS.FAILED, DELIVERY_STATUS.CANCELLED] }
+  }).select("assignedRiderId").lean();
+  if (!delivery?.assignedRiderId) throw new RiderError(404, "NOT_FOUND", "Assigned rider was not found.");
+  const profile = await RiderProfile.findOne({ _id: delivery.assignedRiderId, status: "APPROVED" })
+    .select("profilePhoto.mimeType profilePhoto.originalName +profilePhoto.storagePath")
+    .lean();
+  const photo = (profile as any)?.profilePhoto;
+  if (!photo?.storagePath || !photo.mimeType?.startsWith("image/")) {
+    throw new RiderError(404, "NOT_FOUND", "Rider profile photo is unavailable.");
+  }
+  return readSafeRiderDocument(photo.storagePath, photo.mimeType, photo.originalName);
+}
+
 export async function failDelivery(userId: string, deliveryId: string, reason: unknown) {
   if (typeof reason !== "string" || reason.trim().length < 5 || reason.trim().length > 1000) {
     throw new RiderError(400, "VALIDATION_ERROR", "Failure reason must contain 5–1000 characters.", ["reason"]);

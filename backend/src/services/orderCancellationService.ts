@@ -17,6 +17,7 @@ import { notifyCancellation, notifySafely } from "./notificationEvents";
 import { emitCustomerDeliveryLocationCleared } from "./notificationSocket";
 import { releaseCouponUsageForOrder } from "./couponService";
 import { refundStripeOrderOnCancellation } from "./refundService";
+import { logger } from "../utils/logger";
 
 type CancellationActorRole = "CUSTOMER" | "RESTAURANT_OWNER" | "RESTAURANT" | "SUPER_ADMIN";
 type CancellationInput = { reason: string; confirmNotHandedOff: boolean };
@@ -303,6 +304,38 @@ async function completeCancellation(orderId: string, lock: any) {
   return cancellationDto(record);
 }
 
+export async function releaseCancellationLockForRequest(orderId: string, lock: any): Promise<boolean> {
+  if (!lock?.actorId || !lock?.actorRole || !lock?.reason || !lock?.requestedAt) return false;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const result = await Order.updateOne(
+        {
+          _id: orderId,
+          status: { $ne: "CANCELLED" },
+          "cancellationLock.actorId": lock.actorId,
+          "cancellationLock.actorRole": lock.actorRole,
+          "cancellationLock.reason": lock.reason,
+          "cancellationLock.requestedAt": lock.requestedAt,
+          "cancellationLock.confirmNotHandedOff": lock.confirmNotHandedOff === true
+        },
+        { $unset: { cancellationLock: "" } }
+      );
+      if (result.modifiedCount === 1) return true;
+      const current = await Order.findById(orderId).select("status +cancellationLock").lean();
+      if (!current?.cancellationLock || current.status === "CANCELLED") return true;
+      if (current.cancellationLock.actorId.toString() !== lock.actorId.toString() ||
+        current.cancellationLock.actorRole !== lock.actorRole ||
+        current.cancellationLock.reason !== lock.reason ||
+        new Date(current.cancellationLock.requestedAt).getTime() !== new Date(lock.requestedAt).getTime()) {
+        return false;
+      }
+    } catch (error) {
+      if (attempt === 1) throw error;
+    }
+  }
+  return false;
+}
+
 export async function cancelOrder(
   actorId: string,
   actorRole: CancellationActorRole,
@@ -373,11 +406,23 @@ export async function cancelOrder(
     }
     return await completeCancellation(orderId, lock);
   } catch (error) {
-    if (error instanceof RiderError && error.code === "INVALID_STATUS_TRANSITION" &&
-      error.message.includes("after rider pickup")) {
-      await Order.updateOne(
-        { _id: orderId, "cancellationLock.actorId": actorId },
-        { $unset: { cancellationLock: "" } }
+    let released = false;
+    let cleanupError: unknown = null;
+    try {
+      released = await releaseCancellationLockForRequest(orderId, lock);
+    } catch (caught) {
+      cleanupError = caught;
+    }
+    if (!released) {
+      logger.error("order_cancellation.lock_release_failed", {
+        orderId,
+        cleanupError: cleanupError instanceof Error ? cleanupError.name : "LOCK_NOT_RELEASED"
+      });
+      throw new RiderError(
+        503,
+        "CANCELLATION_CLEANUP_FAILED",
+        "Cancellation could not be completed safely; the operation may be retried. Please contact support if it persists.",
+        ["cancellation"]
       );
     }
     throw error;

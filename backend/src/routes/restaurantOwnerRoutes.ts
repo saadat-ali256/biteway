@@ -11,6 +11,12 @@ import {
   uploadRestaurantGalleryImage
 } from "../controllers/restaurantOwnerController";
 import { bulkUpdateMenuItems, createMenuCategory, createMenuItem, deactivateMenuItem, getOwnedMenu, updateMenuItem } from "../controllers/restaurantOwnerMenuController";
+import {
+  createOwnedCustomizationGroupController,
+  deleteOwnedCustomizationGroupController,
+  getOwnedCustomizationGroupsController,
+  updateOwnedCustomizationGroupController
+} from "../controllers/productCustomizationController";
 import { collectPickupOrderCash, downloadOwnedFinancialCsv, getOwnedRestaurantLiveMapController, getOwnedRestaurantOrders, getOwnedRestaurantSalesSummary, updateRestaurantOrderStatus } from "../controllers/restaurantOwnerOrderController";
 import { requireCsrfToken } from "../middleware/requireCsrfToken";
 import { cancelRestaurantOrder, getRestaurantCancellation } from "../controllers/orderCancellationController";
@@ -78,6 +84,10 @@ router.post("/menu/bulk", authorizePermission("restaurant.menu.manage"), require
 router.post("/menu", authorizePermission("restaurant.menu.manage"), requireCsrfToken, createMenuItem);
 router.patch("/menu/:menuItemId", authorizePermission("restaurant.menu.manage"), requireCsrfToken, updateMenuItem);
 router.delete("/menu/:menuItemId", authorizePermission("restaurant.menu.manage"), requireCsrfToken, deactivateMenuItem);
+router.get("/customizations", authorizePermission("restaurant.menu.manage"), getOwnedCustomizationGroupsController);
+router.post("/customizations", authorizePermission("restaurant.menu.manage"), requireCsrfToken, createOwnedCustomizationGroupController);
+router.patch("/customizations/:groupId", authorizePermission("restaurant.menu.manage"), requireCsrfToken, updateOwnedCustomizationGroupController);
+router.delete("/customizations/:groupId", authorizePermission("restaurant.menu.manage"), requireCsrfToken, deleteOwnedCustomizationGroupController);
 router.get("/orders", authorizePermission("restaurant.orders.manage"), getOwnedRestaurantOrders);
 router.get("/live-map", authorizePermission("restaurant.orders.manage"), getOwnedRestaurantLiveMapController);
 router.get("/sales", authorizePermission("restaurant.orders.manage"), getOwnedRestaurantSalesSummary);

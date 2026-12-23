@@ -235,7 +235,50 @@ async function run(): Promise<void> {
       "Admin payout pagination omitted the oldest payout beyond the previous source cap."
     );
 
-    console.log("Rider payout checks passed: delivery earnings, rider-owned account binding, balance reservation, manual paid confirmation, rider wallet/ledger attribution, and cross-rider account isolation. External bank/wallet credit is not simulated.");
+    const { user: concurrentUser, profile: concurrentRider } = await createRider(`${suffix}-concurrent`);
+    const concurrentOrder = await Order.create({
+      customerId: customer._id,
+      restaurantId: (await Restaurant.findOne().lean())!._id,
+      type: "DELIVERY",
+      status: "DELIVERED",
+      items: [{ itemName: "Concurrent Ride Order", unitPrice: 1200, quantity: 1 }],
+      subtotal: 1200,
+      deliveryFee: 1500,
+      paymentMethod: "STRIPE",
+      paymentStatus: "PAID"
+    });
+    await Delivery.create({
+      orderId: concurrentOrder._id,
+      restaurantId: concurrentOrder.restaurantId,
+      customerId: customer._id,
+      assignedRiderId: concurrentRider._id,
+      assignmentStatus: ASSIGNMENT_STATUS.ACCEPTED,
+      deliveryStatus: DELIVERY_STATUS.DELIVERED,
+      deliveredAt: new Date()
+    });
+    const concurrentAccount = await createPayoutAccount(concurrentUser.id, "RIDER", {
+      methodType: "BANK_IBAN",
+      accountType: "CURRENT",
+      accountHolderName: concurrentRider.name,
+      bankName: "Test Bank",
+      accountNumber: "PK00CONC12345678"
+    });
+    const concurrentResults = await Promise.allSettled([
+      submitRiderPayoutRequest(concurrentUser.id, {
+        amountCents: 1000,
+        payoutAccountId: concurrentAccount.id,
+        requestId: randomUUID()
+      }),
+      submitRiderPayoutRequest(concurrentUser.id, {
+        amountCents: 1000,
+        payoutAccountId: concurrentAccount.id,
+        requestId: randomUUID()
+      })
+    ]);
+    const fulfilledCount = concurrentResults.filter((r) => r.status === "fulfilled").length;
+    assert(fulfilledCount === 1, `Concurrent cashouts overdrew balance (succeeded=${fulfilledCount}).`);
+
+    console.log("Rider payout checks passed: delivery earnings, rider-owned account binding, balance reservation, concurrent cashout serialization, manual paid confirmation, rider wallet/ledger attribution, and cross-rider account isolation. External bank/wallet credit is not simulated.");
   } finally {
     if (mongoose.connection.readyState !== 0) {
       try { await mongoose.connection.dropDatabase(); } finally { await mongoose.disconnect(); }

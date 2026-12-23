@@ -5,6 +5,7 @@ import type { ChangeEvent, FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { AdminHeroShowcaseManager } from "@/components/admin/AdminHeroShowcaseManager";
 import { defaultHomepageContent } from "@/constants/home";
 import { apiAssetUrl, ApiError } from "@/services/apiClient";
 import {
@@ -465,6 +466,13 @@ export function AdminHomepageEditor() {
   return <div className="admin-homepage-editor">
     {error && <p className="admin-error-message" role="alert">{error}</p>}
     {success && <p className="admin-success-message" role="status">{success}</p>}
+
+    <AdminHeroShowcaseManager
+      onUnauthorized={() => {
+        clearUser();
+        router.replace("/login");
+      }}
+    />
 
     <section className="admin-homepage-content-form" aria-labelledby="admin-carousel-title">
       <div className="admin-homepage-content-heading">

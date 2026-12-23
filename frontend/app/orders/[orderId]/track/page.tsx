@@ -4,16 +4,18 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Bike, MessageCircle, Store } from "lucide-react";
+import { Bike, Check, MessageCircle, Phone, Share2, Store, WifiOff } from "lucide-react";
 import { Header } from "@/components/layout/Header";
 import { CustomerPageLoading } from "@/components/loading/CustomerPageLoading";
 import { OrderReviewPrompt } from "@/components/orders/OrderReviewPrompt";
 import { useAuth } from "@/components/auth/AuthProvider";
 import {
+  fetchTrackingPhotoObjectUrl,
   getCustomerOrderTracking,
   removeCustomerDeliveryLocation,
   type CustomerOrderTracking
 } from "@/services/customerTrackingService";
+import { formatGpsFreshness } from "@/services/liveMapHelpers";
 import { buildOpenStreetMapDirectionsUrl } from "@/services/routingService";
 import { isNewerRiderLocation } from "@/services/riderLocationUpdate";
 import { openLiveChatBox } from "@/services/floatingDockEvents";
@@ -53,7 +55,7 @@ function buildDeliverySteps(t: CustomerOrderTracking): TrackingStep[] {
     const rank = orderRank[t.orderStatus] ?? 0;
     const defs = [
       { key: "placed", label: "Order Placed", sublabel: "Received" },
-      { key: "confirmed", label: "Confirmed", sublabel: "Restaurant accepted" },
+      { key: "confirmed", label: "Order Confirmed", sublabel: "Restaurant accepted" },
       { key: "preparing", label: "Preparing", sublabel: "Kitchen cooking" },
       { key: "ready", label: "Ready for Pickup", sublabel: "Collect at counter" },
       { key: "completed", label: "Completed", sublabel: "Picked up" }
@@ -64,24 +66,70 @@ function buildDeliverySteps(t: CustomerOrderTracking): TrackingStep[] {
     }));
   }
 
+  // Exact 4-step live delivery timeline:
+  // 1. Order Confirmed -> 2. Preparing -> 3. Out for Delivery -> 4. Delivered
   let currentIndex = 0;
-  if (t.deliveryStatus === "DELIVERED" || t.orderStatus === "DELIVERED") currentIndex = 4;
-  else if (t.deliveryStatus === "PICKED_UP" || t.deliveryStatus === "OUT_FOR_DELIVERY") currentIndex = 3;
-  else if (t.assignmentStatus === "ACCEPTED" || t.orderStatus === "READY") currentIndex = 2;
-  else if (t.orderStatus === "ACCEPTED" || t.orderStatus === "PREPARING") currentIndex = 1;
+  if (t.deliveryStatus === "DELIVERED" || t.orderStatus === "DELIVERED") {
+    currentIndex = 4;
+  } else if (t.deliveryStatus === "OUT_FOR_DELIVERY" || t.deliveryStatus === "PICKED_UP") {
+    currentIndex = 2;
+  } else if (
+    t.orderStatus === "PREPARING" ||
+    t.orderStatus === "READY" ||
+    t.assignmentStatus === "ACCEPTED"
+  ) {
+    currentIndex = 1;
+  } else {
+    currentIndex = 0;
+  }
 
   const defs = [
-    { key: "placed", label: "Order Placed", sublabel: "Sent to restaurant" },
-    { key: "preparing", label: "Kitchen Prep", sublabel: t.orderStatus === "PREPARING" ? "Cooking now" : "Restaurant confirmed" },
-    { key: "rider", label: "Rider Matched", sublabel: t.rider ? `${t.rider.name} heading to pickup` : "Matching courier" },
-    { key: "ontheway", label: "On the Way", sublabel: t.deliveryStatus === "OUT_FOR_DELIVERY" ? "En route to you" : "Picked up from kitchen" },
-    { key: "delivered", label: "Delivered", sublabel: "Enjoy your meal" }
+    {
+      key: "confirmed",
+      label: "Order Confirmed",
+      sublabel: t.orderStatus === "PLACED" ? "Awaiting confirmation" : "Restaurant accepted"
+    },
+    {
+      key: "preparing",
+      label: "Preparing",
+      sublabel: t.rider
+        ? `${t.rider.name} heading to pickup`
+        : t.orderStatus === "READY"
+          ? "Ready for rider pickup"
+          : "Kitchen preparing meal"
+    },
+    {
+      key: "out-for-delivery",
+      label: "Out for Delivery",
+      sublabel: t.deliveryStatus === "OUT_FOR_DELIVERY"
+        ? "Rider is on the way"
+        : "Picked up from restaurant"
+    },
+    {
+      key: "delivered",
+      label: "Delivered",
+      sublabel: "Enjoy your meal"
+    }
   ];
 
   return defs.map((item, idx) => ({
     ...item,
     state: idx < currentIndex ? "done" : idx === currentIndex ? "current" : "upcoming"
   }));
+}
+
+function riderBannerSubtitle(
+  t: CustomerOrderTracking,
+  vehicleLabel: string | null,
+  freshnessLabel: string
+): string {
+  if (t.orderStatus === "CANCELLED") return "Order cancelled";
+  if (t.deliveryStatus === "DELIVERED" || t.orderStatus === "DELIVERED") return "Order delivered";
+  const prefix =
+    t.deliveryStatus === "OUT_FOR_DELIVERY" || t.deliveryStatus === "PICKED_UP"
+      ? "Rider is on the way"
+      : "Heading to restaurant";
+  return [prefix, vehicleLabel, freshnessLabel].filter(Boolean).join(" · ");
 }
 
 export default function CustomerOrderTrackingPage() {
@@ -93,6 +141,10 @@ export default function CustomerOrderTrackingPage() {
   const [error, setError] = useState("");
   const [refreshError, setRefreshError] = useState("");
   const [locationBusy, setLocationBusy] = useState(false);
+  const [socketStatus, setSocketStatus] = useState<"live" | "reconnecting">("live");
+  const [shareFeedback, setShareFeedback] = useState("");
+  const [riderPhotoSrc, setRiderPhotoSrc] = useState<string | null>(null);
+  const [clockNowMs, setClockNowMs] = useState(() => Date.now());
   const clearedLocationAt = useRef(new Map<string, number>());
 
   const orderIdParam = Array.isArray(params.orderId) ? params.orderId[0] : params.orderId;
@@ -120,10 +172,49 @@ export default function CustomerOrderTrackingPage() {
   }, [loadTracking, router, sessionLoading, user]);
 
   useEffect(() => {
+    const photoPath = tracking?.rider?.photoUrl;
+    if (!photoPath) {
+      setRiderPhotoSrc(null);
+      return;
+    }
+    const controller = new AbortController();
+    let objectUrl: string | null = null;
+    void fetchTrackingPhotoObjectUrl(photoPath, controller.signal)
+      .then((url) => {
+        if (controller.signal.aborted) {
+          URL.revokeObjectURL(url);
+          return;
+        }
+        objectUrl = url;
+        setRiderPhotoSrc(url);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setRiderPhotoSrc(null);
+      });
+    return () => {
+      controller.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [tracking?.rider?.photoUrl]);
+
+  useEffect(() => {
+    if (!tracking || !tracking.riderLocation) return;
+    const timer = window.setInterval(() => setClockNowMs(Date.now()), 5000);
+    return () => window.clearInterval(timer);
+  }, [tracking?.riderLocation]);
+
+  const isTerminalTracking = Boolean(
+    tracking &&
+      (["CANCELLED", "DELIVERED", "COMPLETED"].includes(tracking.orderStatus) ||
+        ["DELIVERED", "FAILED", "CANCELLED"].includes(tracking.deliveryStatus ?? ""))
+  );
+
+  useEffect(() => {
     if (!user || !tracking) return;
-    const terminalOrder = ["CANCELLED", "DELIVERED", "COMPLETED"].includes(tracking.orderStatus);
-    const terminalDelivery = ["DELIVERED", "FAILED", "CANCELLED"].includes(tracking.deliveryStatus ?? "");
-    if (terminalOrder || terminalDelivery) return;
+    if (isTerminalTracking) {
+      setSocketStatus("live");
+      return;
+    }
 
     const orderId = tracking.orderId;
     const refreshTracking = () => {
@@ -138,19 +229,33 @@ export default function CustomerOrderTrackingPage() {
     };
 
     const socket = acquireSharedSocket();
+    setSocketStatus(socket.connected ? "live" : "reconnecting");
+
+    const onSocketConnect = () => {
+      setSocketStatus("live");
+      refreshTracking();
+    };
+    const onSocketDisconnect = () => {
+      setSocketStatus("reconnecting");
+    };
+    const onSocketError = () => {
+      setSocketStatus("reconnecting");
+    };
 
     const onOrderStatus = (event: unknown) => {
       if (!isRecord(event) || event.orderId !== orderId) return;
       if (
-        typeof event.deliveryStatus === "string" &&
-        ["DELIVERED", "FAILED", "CANCELLED"].includes(event.deliveryStatus)
+        (typeof event.deliveryStatus === "string" &&
+          ["DELIVERED", "FAILED", "CANCELLED"].includes(event.deliveryStatus)) ||
+        (typeof event.orderStatus === "string" &&
+          ["CANCELLED", "DELIVERED", "COMPLETED"].includes(event.orderStatus))
       ) {
         clearedLocationAt.current.set(orderId, Date.now());
         setTracking((current) =>
           current && current.orderId === orderId
             ? {
                 ...current,
-                deliveryStatus: String(event.deliveryStatus),
+                ...(typeof event.deliveryStatus === "string" ? { deliveryStatus: event.deliveryStatus } : {}),
                 ...(typeof event.orderStatus === "string" ? { orderStatus: event.orderStatus } : {}),
                 riderLocation: null,
                 deliveryLocation: null
@@ -168,8 +273,10 @@ export default function CustomerOrderTrackingPage() {
       if (typeof event.updatedAt !== "string" || Number.isNaN(Date.parse(event.updatedAt))) return;
       const { latitude, longitude, updatedAt } = event;
       if (Date.parse(updatedAt) <= (clearedLocationAt.current.get(orderId) ?? 0)) return;
+      setClockNowMs(Date.now());
       setTracking((current) => {
         if (!current || current.orderId !== orderId) return current;
+        if (["CANCELLED", "DELIVERED", "COMPLETED"].includes(current.orderStatus)) return current;
         if (["DELIVERED", "FAILED", "CANCELLED"].includes(current.deliveryStatus ?? "")) return current;
         const currentUpdatedAt = current.riderLocation?.updatedAt ?? null;
         if (!isNewerRiderLocation(currentUpdatedAt, updatedAt)) return current;
@@ -192,6 +299,9 @@ export default function CustomerOrderTrackingPage() {
       );
     };
 
+    socket.on("connect", onSocketConnect);
+    socket.on("disconnect", onSocketDisconnect);
+    socket.on("connect_error", onSocketError);
     socket.on("order:status", onOrderStatus);
     socket.on("delivery:location", onDeliveryLocation);
     socket.on("delivery:location-cleared", onDeliveryLocationCleared);
@@ -202,12 +312,15 @@ export default function CustomerOrderTrackingPage() {
 
     return () => {
       window.clearInterval(poll);
+      socket.off("connect", onSocketConnect);
+      socket.off("disconnect", onSocketDisconnect);
+      socket.off("connect_error", onSocketError);
       socket.off("order:status", onOrderStatus);
       socket.off("delivery:location", onDeliveryLocation);
       socket.off("delivery:location-cleared", onDeliveryLocationCleared);
       releaseSharedSocket();
     };
-  }, [tracking?.deliveryStatus, tracking?.orderId, tracking?.orderStatus, tracking?.orderType, user]);
+  }, [isTerminalTracking, tracking?.orderId, user]);
 
   async function removeSharedLocation() {
     if (!tracking || locationBusy) return;
@@ -221,6 +334,29 @@ export default function CustomerOrderTrackingPage() {
     } finally {
       setLocationBusy(false);
     }
+  }
+
+  async function shareOrderTracking() {
+    if (!tracking || typeof window === "undefined") return;
+    const shareUrl = window.location.href;
+    const title = `BiteWay Order #${tracking.orderReference}`;
+    const text = tracking.restaurant?.name
+      ? `Track my BiteWay order from ${tracking.restaurant.name}`
+      : `Track my BiteWay order #${tracking.orderReference}`;
+    try {
+      if (typeof navigator.share === "function") {
+        await navigator.share({ title, text, url: shareUrl });
+        setShareFeedback("Shared");
+      } else if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareUrl);
+        setShareFeedback("Link copied");
+      } else {
+        setShareFeedback("Copy URL from address bar");
+      }
+    } catch {
+      // User dismissed Web Share sheet or clipboard blocked.
+    }
+    window.setTimeout(() => setShareFeedback(""), 2600);
   }
 
   const steps = useMemo(() => (tracking ? buildDeliverySteps(tracking) : []), [tracking]);
@@ -251,14 +387,16 @@ export default function CustomerOrderTrackingPage() {
   }
   if (!tracking) return null;
 
+  const isTerminal =
+    ["CANCELLED", "DELIVERED", "COMPLETED"].includes(tracking.orderStatus) ||
+    ["DELIVERED", "FAILED", "CANCELLED"].includes(tracking.deliveryStatus ?? "");
+
   const status = tracking.orderStatus === "CANCELLED"
     ? "CANCELLED"
     : tracking.orderType === "PICKUP"
       ? tracking.orderStatus
       : (tracking.deliveryStatus || tracking.orderStatus);
-  const orderChatActive =
-    !["CANCELLED", "COMPLETED", "DELIVERED"].includes(tracking.orderStatus) &&
-    !["CANCELLED", "DELIVERED", "FAILED"].includes(tracking.deliveryStatus ?? "");
+  const orderChatActive = !isTerminal;
 
   const vehicleParts = [
     tracking.rider?.vehicleColor,
@@ -266,16 +404,13 @@ export default function CustomerOrderTrackingPage() {
   ].filter(Boolean);
   const vehicleLabel = vehicleParts.length ? vehicleParts.join(" · ") : null;
 
-  const osmDirectionOrigin = tracking.riderLocation ?? tracking.restaurant?.location ?? null;
+  const osmDirectionOrigin = (!isTerminal ? tracking.riderLocation : null) ?? tracking.restaurant?.location ?? null;
   const osmDirectionsUrl =
-    osmDirectionOrigin && tracking.deliveryLocation
+    osmDirectionOrigin && tracking.deliveryLocation && !isTerminal
       ? buildOpenStreetMapDirectionsUrl(osmDirectionOrigin, tracking.deliveryLocation)
       : null;
 
-  const hasAssignedRider = Boolean(
-    tracking.rider ||
-    (tracking.deliveryStatus && ["ASSIGNED", "ACCEPTED", "PICKED_UP", "OUT_FOR_DELIVERY", "DELIVERED"].includes(tracking.deliveryStatus))
-  );
+  const freshness = formatGpsFreshness(tracking.riderLocation?.updatedAt, clockNowMs);
 
   return (
     <main className="tracking-page bw-track-page">
@@ -285,33 +420,62 @@ export default function CustomerOrderTrackingPage() {
           <div className="bw-track-hero-row">
             <div className="bw-track-hero-copy">
               <span className="tracking-eyebrow">
-                {tracking.orderType === "PICKUP" ? "LIVE PICKUP TRACKING" : "LIVE DELIVERY TRACKING · #" + tracking.orderReference}
+                {tracking.orderType === "PICKUP"
+                  ? `LIVE PICKUP · #${tracking.orderReference}`
+                  : `${tracking.restaurant?.name || "BiteWay Delivery"} · #${tracking.orderReference}`}
               </span>
               <h1>
                 {tracking.orderType === "PICKUP" && status === "READY"
                   ? "Ready for pickup"
-                  : status?.replaceAll("_", " ") || "Status unavailable"}
+                  : status === "OUT_FOR_DELIVERY"
+                    ? "Rider is on the way"
+                    : status === "OFFERED" || status === "PENDING_ASSIGNMENT"
+                      ? "Finding a rider"
+                      : status?.replaceAll("_", " ") || "Status unavailable"}
               </h1>
               <p>
-                {tracking.restaurant ? `${tracking.restaurant.name} · ` : ""}
                 {tracking.orderType === "PICKUP"
                   ? tracking.orderStatus === "CANCELLED"
                     ? "This pickup order was cancelled. No cash collection is due."
                     : tracking.payment.collectionStatus === "COLLECTED"
-                      ? "Your restaurant has confirmed cash payment. Collect your order from the restaurant."
+                      ? "Cash payment confirmed. Collect your order from the restaurant counter."
                       : "Collect your order from the restaurant when ready."
-                  : hasAssignedRider
-                    ? "Watch your courier bike move in real time with live road routing and ETA."
-                    : "Live rider map will unlock automatically as soon as a rider is assigned to your order."}
+                  : isTerminal
+                    ? tracking.orderStatus === "CANCELLED"
+                      ? "Live tracking stopped because this order was cancelled."
+                      : "Delivery complete. Live GPS tracking has stopped."
+                    : tracking.rider
+                      ? "Watch your rider move along real roads with live distance and ETA."
+                      : "Live rider location and road ETA will start as soon as a rider accepts."}
               </p>
             </div>
-            <Link className="bw-track-receipt-btn" href={`/orders/${encodeURIComponent(tracking.orderId)}`}>
-              View full receipt →
-            </Link>
+            <div className="bw-track-hero-actions">
+              <button
+                type="button"
+                className="bw-track-receipt-btn"
+                onClick={() => void shareOrderTracking()}
+              >
+                {shareFeedback ? <Check size={14} aria-hidden="true" /> : <Share2 size={14} aria-hidden="true" />}
+                <span>{shareFeedback || "Share"}</span>
+              </button>
+              <Link className="bw-track-receipt-btn" href={`/orders/${encodeURIComponent(tracking.orderId)}`}>
+                Receipt →
+              </Link>
+            </div>
           </div>
 
+          {!isTerminal && socketStatus === "reconnecting" && (
+            <div className="bw-socket-banner" role="status">
+              <WifiOff size={15} aria-hidden="true" />
+              <span>Reconnecting live tracking updates automatically…</span>
+            </div>
+          )}
+
           {tracking.orderStatus !== "CANCELLED" && tracking.deliveryStatus !== "FAILED" && (
-            <div className="bw-tracking-stepper" aria-label="Order live progress">
+            <div
+              className={`bw-tracking-stepper${tracking.orderType === "DELIVERY" ? " is-four-steps" : ""}`}
+              aria-label="Order live progress"
+            >
               {steps.map((step) => (
                 <div
                   key={step.key}
@@ -327,64 +491,79 @@ export default function CustomerOrderTrackingPage() {
           <div className="bw-tracking-two-col">
             <div className="bw-tracking-col bw-tracking-col-map">
               {tracking.orderType === "DELIVERY" && (
-                hasAssignedRider ? (
-                  <LiveTrackingMap
-                    riderLocation={tracking.riderLocation}
-                    deliveryLocation={tracking.deliveryLocation}
-                    restaurantLocation={tracking.restaurant?.location ?? null}
-                    restaurantName={tracking.restaurant?.name ?? "Restaurant"}
-                    riderName={tracking.rider?.name ?? null}
-                    deliveryStatus={tracking.deliveryStatus}
-                    orderStatus={tracking.orderStatus}
-                    vehicleLabel={vehicleLabel}
-                    estimatedPrepMinutes={tracking.estimatedPrepMinutes ?? null}
-                    lastLocationUpdatedAt={tracking.riderLocation?.updatedAt ?? null}
-                  />
-                ) : (
-                  <section className="tracking-payment bw-track-card">
-                    <h2>Waiting for rider assignment</h2>
-                    <p className="csp-inline-2a0831c1a8c1">
-                      Live tracking is disabled until a courier accepts this delivery. Once a rider is assigned, the live bike map and ETA will appear here automatically.
-                    </p>
-                  </section>
-                )
+                <LiveTrackingMap
+                  riderLocation={isTerminal ? null : tracking.riderLocation}
+                  deliveryLocation={isTerminal ? null : tracking.deliveryLocation}
+                  restaurantLocation={tracking.restaurant?.location ?? null}
+                  restaurantName={tracking.restaurant?.name ?? "Restaurant"}
+                  riderName={tracking.rider?.name ?? null}
+                  deliveryStatus={tracking.deliveryStatus}
+                  orderStatus={tracking.orderStatus}
+                  vehicleLabel={vehicleLabel}
+                  estimatedPrepMinutes={tracking.estimatedPrepMinutes ?? null}
+                  lastLocationUpdatedAt={isTerminal ? null : (tracking.riderLocation?.updatedAt ?? null)}
+                  socketStatus={socketStatus}
+                  isTerminal={isTerminal}
+                />
               )}
 
               {tracking.rider && (
                 <div className="bw-rider-card-banner">
                   <div className="bw-rider-card-meta">
                     <div className="bw-rider-bike-badge">
-                      <Bike size={20} />
+                      {riderPhotoSrc ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={riderPhotoSrc}
+                          alt={`${tracking.rider.name} profile`}
+                          className="bw-rider-avatar-img"
+                          onError={() => setRiderPhotoSrc(null)}
+                        />
+                      ) : (
+                        <Bike size={20} aria-hidden="true" />
+                      )}
                     </div>
                     <div>
                       <h3>{tracking.rider.name}</h3>
                       <p>
-                        {vehicleLabel ?? "Assigned Delivery Courier"}
-                        {tracking.deliveryStatus ? ` · ${tracking.deliveryStatus.replaceAll("_", " ")}` : ""}
+                        {riderBannerSubtitle(
+                          tracking,
+                          vehicleLabel,
+                          !isTerminal && tracking.riderLocation ? freshness.label : ""
+                        )}
                       </p>
                     </div>
                   </div>
                   {orderChatActive ? (
                     <div className="bw-rider-card-actions">
+                      {tracking.rider.phone && (
+                        <a
+                          className="bw-rider-chat-btn call"
+                          href={`tel:${tracking.rider.phone.replace(/\s+/g, "")}`}
+                        >
+                          <Phone size={14} aria-hidden="true" />
+                          <span>Call</span>
+                        </a>
+                      )}
                       <button
                         type="button"
                         className="bw-rider-chat-btn primary"
                         onClick={() => openLiveChatBox({ channelType: "CUSTOMER_RIDER", orderId: tracking.orderId })}
                       >
-                        <MessageCircle size={14} />
-                        <span>Chat with Rider</span>
+                        <MessageCircle size={14} aria-hidden="true" />
+                        <span>Chat</span>
                       </button>
                       <button
                         type="button"
                         className="bw-rider-chat-btn"
                         onClick={() => openLiveChatBox({ channelType: "CUSTOMER_RESTAURANT", orderId: tracking.orderId })}
                       >
-                        <Store size={14} />
+                        <Store size={14} aria-hidden="true" />
                         <span>Restaurant</span>
                       </button>
                     </div>
                   ) : (
-                    <span className="bw-rider-chat-ended">Order chat ended</span>
+                    <span className="bw-rider-chat-ended">Tracking ended</span>
                   )}
                 </div>
               )}
@@ -442,7 +621,7 @@ export default function CustomerOrderTrackingPage() {
                         Open route on OSM
                       </a>
                     )}
-                    {tracking.deliveryLocation && !["DELIVERED", "FAILED", "CANCELLED"].includes(tracking.deliveryStatus ?? "") && (
+                    {tracking.deliveryLocation && !isTerminal && (
                       <button
                         type="button"
                         className="bw-track-pill-btn"
@@ -452,7 +631,7 @@ export default function CustomerOrderTrackingPage() {
                         {locationBusy ? "Removing…" : "Remove shared location"}
                       </button>
                     )}
-                    {!tracking.rider && (
+                    {!tracking.rider && !isTerminal && (
                       <button
                         type="button"
                         className="bw-track-pill-btn"

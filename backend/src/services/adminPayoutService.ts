@@ -237,6 +237,9 @@ export async function updateAdminPayoutLifecycle(
       },
       { new: true }
     ).lean();
+    if (!updated) {
+      throw new RiderError(409, "INVALID_STATUS_TRANSITION", "Payout request status changed before approval.");
+    }
 
     await AdminAuditLog.create({
       administratorId: adminObjectId,
@@ -252,12 +255,12 @@ export async function updateAdminPayoutLifecycle(
   }
 
   if (action === "PROCESS") {
-    if (!["PENDING", "APPROVED"].includes(reqDoc.status)) {
-      throw new RiderError(409, "INVALID_STATUS_TRANSITION", "Only PENDING or APPROVED payout requests can move to PROCESSING.");
+    if (!["PENDING", "APPROVED"].includes(reqDoc.status) || reqDoc.paidAt) {
+      throw new RiderError(409, "INVALID_STATUS_TRANSITION", "Only unpaid PENDING or APPROVED payout requests can move to PROCESSING.");
     }
     const reason = typeof body.reason === "string" && body.reason.trim() ? body.reason.trim() : "Manual transfer initiated";
     const updated = await (Model as any).findOneAndUpdate(
-      { _id: payoutId, status: { $in: ["PENDING", "APPROVED"] } },
+      { _id: payoutId, status: { $in: ["PENDING", "APPROVED"] }, paidAt: null },
       {
         $set: {
           status: "PROCESSING",
@@ -270,6 +273,9 @@ export async function updateAdminPayoutLifecycle(
       },
       { new: true }
     ).lean();
+    if (!updated) {
+      throw new RiderError(409, "INVALID_STATUS_TRANSITION", "Payout request status changed before processing could begin.");
+    }
 
     await AdminAuditLog.create({
       administratorId: adminObjectId,
@@ -285,8 +291,8 @@ export async function updateAdminPayoutLifecycle(
   }
 
   if (action === "MARK_PAID") {
-    if (!["APPROVED", "PROCESSING"].includes(reqDoc.status)) {
-      throw new RiderError(409, "INVALID_STATUS_TRANSITION", "Payout must be APPROVED or PROCESSING before confirming payment completion.");
+    if (!["APPROVED", "PROCESSING"].includes(reqDoc.status) || reqDoc.paidAt) {
+      throw new RiderError(409, "INVALID_STATUS_TRANSITION", "Unpaid payout must be APPROVED or PROCESSING before confirming payment completion.");
     }
     const txRef = typeof body.transactionReference === "string" ? body.transactionReference.trim() : "";
     if (txRef.length < 3 || txRef.length > 200) {
@@ -294,6 +300,27 @@ export async function updateAdminPayoutLifecycle(
     }
     const reason = typeof body.reason === "string" && body.reason.trim() ? body.reason.trim() : "Manual transfer confirmed paid";
     const payoutMethod = reqDoc.payoutAccountSnapshot?.methodType ?? reqDoc.payoutMethod ?? "BANK_TRANSFER";
+
+    const updated = await (Model as any).findOneAndUpdate(
+      { _id: payoutId, status: { $in: ["APPROVED", "PROCESSING"] }, paidAt: null },
+      {
+        $set: {
+          status: "PAID",
+          payoutReference: txRef,
+          payoutMethod,
+          transferMode: "MANUAL",
+          paidAt: now,
+          reviewedBy: adminObjectId,
+          reviewedAt: now,
+          reviewReason: reason
+        },
+        $push: { history: { status: "PAID", actorId: adminObjectId, actorRole: "SUPER_ADMIN", at: now, reason: `${reason} (Ref: ${txRef})` } }
+      },
+      { new: true }
+    ).lean();
+    if (!updated) {
+      throw new RiderError(409, "INVALID_STATUS_TRANSITION", "Payout request status changed before payment could be confirmed.");
+    }
 
     if (recipientType === "RESTAURANT") {
       const existingSettlement = await RestaurantPayoutSettlement.findOne({ payoutRequestId: reqDoc._id }).lean();
@@ -313,24 +340,6 @@ export async function updateAdminPayoutLifecycle(
         });
       }
     }
-
-    const updated = await (Model as any).findOneAndUpdate(
-      { _id: payoutId, status: { $in: ["APPROVED", "PROCESSING"] } },
-      {
-        $set: {
-          status: "PAID",
-          payoutReference: txRef,
-          payoutMethod,
-          transferMode: "MANUAL",
-          paidAt: now,
-          reviewedBy: adminObjectId,
-          reviewedAt: now,
-          reviewReason: reason
-        },
-        $push: { history: { status: "PAID", actorId: adminObjectId, actorRole: "SUPER_ADMIN", at: now, reason: `${reason} (Ref: ${txRef})` } }
-      },
-      { new: true }
-    ).lean();
 
     await FinancialLedgerEntry.create({
       recipientType,
@@ -364,13 +373,13 @@ export async function updateAdminPayoutLifecycle(
   }
 
   if (action === "REJECT" || action === "MARK_FAILED") {
-    if (!["PENDING", "APPROVED", "PROCESSING"].includes(reqDoc.status)) {
-      throw new RiderError(409, "INVALID_STATUS_TRANSITION", "Only PENDING, APPROVED, or PROCESSING payouts can be rejected or marked failed.");
+    if (!["PENDING", "APPROVED", "PROCESSING"].includes(reqDoc.status) || reqDoc.paidAt) {
+      throw new RiderError(409, "INVALID_STATUS_TRANSITION", "Only unpaid PENDING, APPROVED, or PROCESSING payouts can be rejected or marked failed.");
     }
     const reason = parseReason(body.reason, "reason");
     const nextStatus = action === "REJECT" ? "REJECTED" : "FAILED";
     const updated = await (Model as any).findOneAndUpdate(
-      { _id: payoutId, status: { $in: ["PENDING", "APPROVED", "PROCESSING"] } },
+      { _id: payoutId, status: { $in: ["PENDING", "APPROVED", "PROCESSING"] }, paidAt: null },
       {
         $set: {
           status: nextStatus,
@@ -383,6 +392,9 @@ export async function updateAdminPayoutLifecycle(
       },
       { new: true }
     ).lean();
+    if (!updated) {
+      throw new RiderError(409, "INVALID_STATUS_TRANSITION", "Payout request status changed before update could complete.");
+    }
 
     await FinancialLedgerEntry.create({
       recipientType,

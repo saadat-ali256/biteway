@@ -51,10 +51,16 @@ export interface AdminOrderDetails extends AdminOrderRecord {
   items: Array<{
     menuItemId: string | null;
     itemName: string;
+    selectedOptions?: Array<{ name: string; value: string; additionalPrice: number }>;
+    basePriceCents?: number;
+    customizationTotalCents?: number;
+    unitTotalBeforeDiscountCents?: number;
+    specialInstructions?: string;
     quantity: number;
     unitPrice: number;
     originalUnitPrice?: number;
-    itemDiscountCents?: number;
+    itemDiscountCents?: number | null;
+    itemDiscountCentsRecorded?: boolean;
     discountPercent?: number;
     lineTotal: number;
   }>;

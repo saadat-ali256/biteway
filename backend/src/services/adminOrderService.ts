@@ -167,6 +167,7 @@ export async function getAdminOrderDetails(orderId: string) {
   if (!mongoose.Types.ObjectId.isValid(orderId)) throw new RiderError(400, "VALIDATION_ERROR", "Order ID is invalid.", ["orderId"]);
   const order = await Order.findById(orderId).lean();
   if (!order) throw new RiderError(404, "NOT_FOUND", "Order was not found.");
+  const rawOrder = await Order.collection.findOne({ _id: order._id });
   const [restaurant, lifecycle, payment] = await Promise.all([
     Restaurant.findById(order.restaurantId).select("name").lean(),
     getOrderLifecycle(order, "SUPER_ADMIN"),
@@ -181,13 +182,24 @@ export async function getAdminOrderDetails(orderId: string) {
     restaurantName: restaurant?.name ?? "Restaurant unavailable",
     status: order.status,
     type: order.type,
-    items: order.items.map((item) => ({
+    items: order.items.map((item, index) => ({
       menuItemId: item.menuItemId?.toString() ?? null,
       itemName: item.itemName,
+      selectedOptions: item.selectedOptions ?? [],
+      basePriceCents: item.basePriceCents ?? item.originalUnitPrice ?? item.unitPrice,
+      customizationTotalCents: item.customizationTotalCents ?? (item.selectedOptions ?? []).reduce((s: number, o: any) => s + (o.additionalPrice ?? 0), 0),
+      unitTotalBeforeDiscountCents: item.unitTotalBeforeDiscountCents ?? item.originalUnitPrice ?? item.unitPrice,
+      specialInstructions: item.specialInstructions ?? "",
       quantity: item.quantity,
       unitPrice: item.unitPrice,
       originalUnitPrice: item.originalUnitPrice ?? item.unitPrice,
-      itemDiscountCents: item.itemDiscountCents ?? 0,
+      itemDiscountCents: (rawOrder?.items?.[index] && Object.prototype.hasOwnProperty.call(rawOrder.items[index], "itemDiscountCents"))
+        ? (typeof item.itemDiscountCents === "number" ? item.itemDiscountCents : 0)
+        : null,
+      itemDiscountCentsRecorded: Boolean(
+        rawOrder?.items?.[index] &&
+        Object.prototype.hasOwnProperty.call(rawOrder.items[index], "itemDiscountCents")
+      ),
       discountPercent: item.discountPercent ?? 0,
       lineTotal: item.lineTotal ?? item.unitPrice * item.quantity
     })),

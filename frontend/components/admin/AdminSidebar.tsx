@@ -10,6 +10,7 @@ import {
   MessageSquareHeart,
   Settings,
   ShieldAlert,
+  SlidersHorizontal,
   Star,
   Store,
   Tags,
@@ -35,7 +36,7 @@ export function AdminSidebar({
   onClose: () => void;
   onLogout: () => void;
   loggingOut: boolean;
-  currentSection?: "overview" | "homepage" | "community" | "support" | "restaurants" | "customers" | "riders" | "payments" | "payouts" | "cash-returns" | "orders" | "promotions" | "reviews" | "users" | "security" | "settings";
+  currentSection?: "overview" | "homepage" | "community" | "support" | "restaurants" | "customizations" | "customers" | "riders" | "payments" | "payouts" | "cash-returns" | "orders" | "promotions" | "reviews" | "users" | "security" | "settings";
 }) {
   useMobileDrawerEffect(open, onClose, 851);
 
@@ -45,6 +46,7 @@ export function AdminSidebar({
     { href: "/admin/community", key: "community", icon: MessageSquareHeart, label: "Community" },
     { href: "/admin/support", key: "support", icon: MessageCircle, label: "Support inbox" },
     { href: "/admin/restaurants", key: "restaurants", icon: Store, label: "Restaurants" },
+    { href: "/admin/customizations", key: "customizations", icon: SlidersHorizontal, label: "Customizations" },
     { href: "/admin/customers", key: "customers", icon: Users, label: "Customers" },
     { href: "/admin/riders", key: "riders", icon: Bike, label: "Riders" },
     { href: "/admin/payments", key: "payments", icon: Banknote, label: "Payments" },

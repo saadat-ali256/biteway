@@ -15,6 +15,58 @@ import { getRiderCashLedger } from "./riderCashReturnService";
 export const MIN_RIDER_CASHOUT_CENTS = 500; // $5.00
 export const MAX_RIDER_CASHOUT_CENTS = 500_000; // $5,000.00
 
+function isStandaloneTransactionError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return (
+    message.includes("Transaction numbers are only allowed on a replica set member or mongos") ||
+    message.includes("sessions are not supported")
+  );
+}
+
+function isDuplicateKeyError(error: unknown): boolean {
+  return typeof error === "object" && error !== null && "code" in error && (error as { code?: unknown }).code === 11000;
+}
+
+const standaloneMutexes = new Map<string, Promise<unknown>>();
+
+async function runWithStandaloneMutex<T>(lockKey: string, work: () => Promise<T>): Promise<T> {
+  const previous = standaloneMutexes.get(lockKey) ?? Promise.resolve();
+  let release!: () => void;
+  const current = new Promise<void>((resolve) => { release = resolve; });
+  const tail = previous.then(() => current, () => current);
+  standaloneMutexes.set(lockKey, tail);
+  await previous.catch(() => undefined);
+  try {
+    return await work();
+  } finally {
+    release();
+    if (standaloneMutexes.get(lockKey) === tail) {
+      standaloneMutexes.delete(lockKey);
+    }
+  }
+}
+
+async function runWithRiderPayoutLock<T>(
+  lockKey: string,
+  work: (session: mongoose.ClientSession | undefined) => Promise<T>
+): Promise<T> {
+  const session = await mongoose.startSession();
+  try {
+    let result!: T;
+    await session.withTransaction(async () => {
+      result = await work(session);
+    });
+    return result;
+  } catch (error) {
+    if (isStandaloneTransactionError(error)) {
+      return runWithStandaloneMutex(lockKey, () => work(undefined));
+    }
+    throw error;
+  } finally {
+    await session.endSession();
+  }
+}
+
 async function requireApprovedRider(userId: string) {
   if (!mongoose.Types.ObjectId.isValid(userId)) {
     throw new AuthError(401, "AUTHENTICATION_REQUIRED", "Authentication is required.");
@@ -30,18 +82,23 @@ async function requireApprovedRider(userId: string) {
   return { user, profile };
 }
 
-export async function computeRiderWalletSummary(userId: string, riderId: mongoose.Types.ObjectId) {
+export async function computeRiderWalletSummary(
+  userId: string,
+  riderId: mongoose.Types.ObjectId,
+  session?: mongoose.ClientSession
+) {
   const [deliveries, requests, cashLedger] = await Promise.all([
     Delivery.find({ assignedRiderId: riderId, deliveryStatus: DELIVERY_STATUS.DELIVERED })
+      .session(session ?? null)
       .select("_id orderId deliveredAt updatedAt")
       .lean(),
-    RiderPayoutRequest.find({ riderId }).lean(),
+    RiderPayoutRequest.find({ riderId }).session(session ?? null).lean(),
     getRiderCashLedger(userId)
   ]);
 
   const orderIds = deliveries.map((d) => d.orderId);
   const orders = orderIds.length
-    ? await Order.find({ _id: { $in: orderIds } }).select("_id deliveryFee paymentMethod").lean()
+    ? await Order.find({ _id: { $in: orderIds } }).session(session ?? null).select("_id deliveryFee paymentMethod").lean()
     : [];
   const orderById = new Map(orders.map((o) => [o._id.toString(), o]));
 
@@ -177,7 +234,8 @@ export async function submitRiderPayoutRequest(userId: string, input: unknown) {
   if (typeof body.amountCents !== "number" || !Number.isSafeInteger(body.amountCents) || !isValidCents(body.amountCents)) {
     throw new RiderError(400, "VALIDATION_ERROR", "amountCents must be a positive whole number of USD cents.", ["amountCents"]);
   }
-  if (body.amountCents < MIN_RIDER_CASHOUT_CENTS || body.amountCents > MAX_RIDER_CASHOUT_CENTS) {
+  const amountCents: number = body.amountCents;
+  if (amountCents < MIN_RIDER_CASHOUT_CENTS || amountCents > MAX_RIDER_CASHOUT_CENTS) {
     throw new RiderError(
       400,
       "VALIDATION_ERROR",
@@ -207,66 +265,90 @@ export async function submitRiderPayoutRequest(userId: string, input: unknown) {
   }
 
   const idempotencyKey = `rider-payout-${profile._id.toString()}-${body.requestId}`;
-  const existing = await RiderPayoutRequest.findOne({ idempotencyKey }).lean();
-  if (existing) {
-    if (existing.amountCents !== body.amountCents || String(existing.payoutAccountId) !== String(account._id)) {
-      throw new RiderError(409, "IDEMPOTENCY_CONFLICT", "The existing cashout request does not match this request.");
+
+  try {
+    const saved = await runWithRiderPayoutLock(profile._id.toString(), async (session) => {
+      const existing = await RiderPayoutRequest.findOne({ idempotencyKey }).session(session ?? null).lean();
+      if (existing) {
+        if (existing.amountCents !== amountCents || String(existing.payoutAccountId) !== String(account._id)) {
+          throw new RiderError(409, "IDEMPOTENCY_CONFLICT", "The existing cashout request does not match this request.");
+        }
+        return existing;
+      }
+
+      const wallet = await computeRiderWalletSummary(userId, profile._id, session);
+      if (amountCents > wallet.availableBalanceCents) {
+        const codMsg = wallet.codSummary.unreconciledCodHeldCents > 0
+          ? ` ($${(wallet.codSummary.unreconciledCodHeldCents / 100).toFixed(2)} unreconciled COD cash held).`
+          : ".";
+        throw new RiderError(400, "VALIDATION_ERROR", `Requested cashout exceeds your available balance${codMsg}`, ["amountCents"]);
+      }
+
+      await RiderProfile.findOneAndUpdate(
+        { _id: profile._id },
+        { $currentDate: { updatedAt: true } },
+        { new: true, ...(session ? { session } : {}) }
+      ).lean();
+
+      const now = new Date();
+      const [created] = await RiderPayoutRequest.create([{
+        riderId: profile._id,
+        riderUserId: user._id,
+        amountCents,
+        currency: "USD",
+        status: "PENDING",
+        idempotencyKey,
+        note,
+        payoutAccountId: account._id,
+        payoutAccountSnapshot: {
+          methodType: account.methodType,
+          accountType: account.accountType,
+          accountHolderName: account.accountHolderName,
+          bankName: account.bankName ?? "",
+          maskedAccountNumber: account.maskedAccountNumber
+        },
+        payoutMethod: account.methodType,
+        transferMode: "MANUAL",
+        requestedAt: now,
+        history: [{
+          status: "PENDING",
+          actorId: user._id,
+          actorRole: "RIDER",
+          at: now,
+          reason: note || undefined
+        }]
+      }], session ? { session } : undefined);
+
+      await FinancialLedgerEntry.create([{
+        recipientType: "RIDER",
+        recipientUserId: user._id,
+        riderId: profile._id,
+        payoutRequestId: created._id,
+        entryType: "PAYOUT_RESERVED",
+        paymentChannel: "PAYOUT",
+        amountCents: -amountCents,
+        currency: "USD",
+        description: `Cashout reserved to ${account.methodType} (${account.maskedAccountNumber})`,
+        idempotencyKey: `ledger-rider-reserve-${created._id.toString()}`,
+        actorId: user._id,
+        actorRole: "RIDER",
+        occurredAt: now
+      }], session ? { session } : undefined).catch(() => undefined);
+
+      return created.toObject();
+    });
+
+    return serializeRiderPayout(saved);
+  } catch (error) {
+    if (isDuplicateKeyError(error)) {
+      const existing = await RiderPayoutRequest.findOne({ idempotencyKey }).lean();
+      if (existing) {
+        if (existing.amountCents !== amountCents || String(existing.payoutAccountId) !== String(account._id)) {
+          throw new RiderError(409, "IDEMPOTENCY_CONFLICT", "The existing cashout request does not match this request.");
+        }
+        return serializeRiderPayout(existing);
+      }
     }
-    return serializeRiderPayout(existing);
+    throw error;
   }
-
-  const wallet = await computeRiderWalletSummary(userId, profile._id);
-  if (body.amountCents > wallet.availableBalanceCents) {
-    const codMsg = wallet.codSummary.unreconciledCodHeldCents > 0
-      ? ` ($${(wallet.codSummary.unreconciledCodHeldCents / 100).toFixed(2)} unreconciled COD cash held).`
-      : ".";
-    throw new RiderError(400, "VALIDATION_ERROR", `Requested cashout exceeds your available balance${codMsg}`, ["amountCents"]);
-  }
-
-  const now = new Date();
-  const created = await RiderPayoutRequest.create({
-    riderId: profile._id,
-    riderUserId: user._id,
-    amountCents: body.amountCents,
-    currency: "USD",
-    status: "PENDING",
-    idempotencyKey,
-    note,
-    payoutAccountId: account._id,
-    payoutAccountSnapshot: {
-      methodType: account.methodType,
-      accountType: account.accountType,
-      accountHolderName: account.accountHolderName,
-      bankName: account.bankName ?? "",
-      maskedAccountNumber: account.maskedAccountNumber
-    },
-    payoutMethod: account.methodType,
-    transferMode: "MANUAL",
-    requestedAt: now,
-    history: [{
-      status: "PENDING",
-      actorId: user._id,
-      actorRole: "RIDER",
-      at: now,
-      reason: note || undefined
-    }]
-  });
-
-  await FinancialLedgerEntry.create({
-    recipientType: "RIDER",
-    recipientUserId: user._id,
-    riderId: profile._id,
-    payoutRequestId: created._id,
-    entryType: "PAYOUT_RESERVED",
-    paymentChannel: "PAYOUT",
-    amountCents: -body.amountCents,
-    currency: "USD",
-    description: `Cashout reserved to ${account.methodType} (${account.maskedAccountNumber})`,
-    idempotencyKey: `ledger-rider-reserve-${created._id.toString()}`,
-    actorId: user._id,
-    actorRole: "RIDER",
-    occurredAt: now
-  }).catch(() => undefined);
-
-  return serializeRiderPayout(created.toObject());
 }

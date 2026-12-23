@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { AssetImage } from "@/components/common/AssetImage";
 import { HomepageShowcase, type HomepageDish } from "@/components/home/HomepageShowcase";
+import { HeroProductShowcase } from "@/components/home/HeroProductShowcase";
 import { Header } from "@/components/layout/Header";
 import { CustomerFooter } from "@/components/layout/CustomerFooter";
 import { GlobalSearchBar } from "@/components/search/GlobalSearchBar";
@@ -16,7 +17,7 @@ import { getPlatformConfig, getPublicDeals, getPublicProductDeals, trackDeal, ty
 import { getRestaurantMenuCatalog } from "@/services/menuCatalogService";
 import { listCustomerOrders, reorderCustomerOrder, type CustomerOrder } from "@/services/orderService";
 import { getRestaurantHighlights, getRestaurantPage } from "@/services/restaurantService";
-import { getHomepageSettings, type HomepageAdVideo, type HomepageContent, type HomepagePromotion } from "@/services/siteSettingsService";
+import { getHomepageSettings, type HeroShowcaseSettings, type HeroShowcaseSlide, type HomepageAdVideo, type HomepageContent, type HomepagePromotion } from "@/services/siteSettingsService";
 import type { CommunityPost } from "@/types/community";
 import type { Restaurant, RestaurantMenu } from "@/types/api";
 import styles from "./HomePage.module.css";
@@ -74,6 +75,7 @@ export default function HomePage() {
   const [reorderLastOrderError, setReorderLastOrderError] = useState("");
   const [homepage, setHomepage] = useState<HomepageContent>(defaultHomepageContent);
   const [homepageImageUrl, setHomepageImageUrl] = useState<string | null>(null);
+  const [heroShowcase, setHeroShowcase] = useState<HeroShowcaseSettings>({ enabled: true, autoPlay: true, intervalMs: 4200, items: [] });
   const [homepageAdVideos, setHomepageAdVideos] = useState<HomepageAdVideo[]>([]);
   const [homepageAdVideoIndex, setHomepageAdVideoIndex] = useState(0);
   const [homepageAdVideoEnabled, setHomepageAdVideoEnabled] = useState(false);
@@ -147,7 +149,6 @@ export default function HomePage() {
   }, []);
 
   const [carouselImageError, setCarouselImageError] = useState("");
-  const [heroImageFailed, setHeroImageFailed] = useState(false);
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const locationSuggestions = useMemo(() => {
     const seen = new Map<string, string>();
@@ -190,6 +191,7 @@ export default function HomePage() {
         setHomepageAdVideos(settings.adVideos);
         setHomepageAdVideoIndex(0);
         setHomepageAdVideoEnabled(settings.adVideoEnabled);
+        setHeroShowcase(settings.heroShowcase);
       })
       .catch((requestError: unknown) => {
         if (!(requestError instanceof Error && requestError.name === "AbortError")) {
@@ -362,6 +364,51 @@ export default function HomePage() {
     : heroDish
       ? `${heroDish.item.name} from ${heroDish.menu.restaurant.name}`
       : "BiteWay food";
+  const heroShowcaseSlides = useMemo<HeroShowcaseSlide[]>(() => {
+    if (!heroShowcase.enabled) return [];
+    if (heroShowcase.items.length > 0) return heroShowcase.items;
+    const seen = new Set<string>();
+    const fallbackDishes = [...trendingDishes, ...availableDishes]
+      .filter(({ menu, item }) => {
+        if (menu.restaurant.catalogPreview || !menu.restaurant.isAvailable || !item.isAvailable || seen.has(item.id)) return false;
+        seen.add(item.id);
+        return Boolean(item.imageUrl);
+      })
+      .slice(0, 6);
+    const source = fallbackDishes.length > 0 ? fallbackDishes : (heroDish ? [heroDish] : []);
+    return source.map(({ menu, item }, idx) => {
+      const dp = item.discountPercent ?? 0;
+      const finalPrice = dp > 0 ? Math.max(0, Math.round(item.price * (100 - dp) / 100)) : item.price;
+      return {
+        id: `live-${item.id}`,
+        menuItemId: item.id,
+        restaurantId: menu.restaurant.id,
+        restaurantName: menu.restaurant.name,
+        itemName: item.name,
+        title: item.name,
+        subtitle: item.description ?? null,
+        badgeText: item.isBestseller ? "Popular" : null,
+        customTitle: null,
+        customSubtitle: null,
+        imageUrl: item.imageUrl ?? null,
+        customImageUrl: null,
+        menuImageUrl: item.imageUrl ?? null,
+        priceCents: finalPrice,
+        originalPriceCents: item.price,
+        discountPercent: dp,
+        averageRating: item.rating?.averageRating ?? null,
+        reviewCount: item.rating?.reviewCount ?? null,
+        ratingOverride: null,
+        reviewCountOverride: null,
+        verifiedAverageRating: item.rating?.averageRating ?? null,
+        verifiedReviewCount: item.rating?.reviewCount ?? 0,
+        isAvailable: item.isAvailable,
+        isActive: true,
+        displayOrder: idx,
+        href: `/restaurants/${encodeURIComponent(menu.restaurant.id)}?item=${encodeURIComponent(item.id)}`
+      };
+    });
+  }, [availableDishes, heroDish, heroShowcase, trendingDishes]);
   const carouselSlides = useMemo<CarouselSlide[]>(() => {
     if (promotions.length > 0) {
       return promotions.map((promotion) => ({
@@ -530,34 +577,14 @@ export default function HomePage() {
             <span><i aria-hidden="true">✓</i> Delivery or pickup</span>
           </div>
         </div>
-        <div className={styles.heroVisual}>
-          <div className={styles.heroVisualGlow} />
-          <div className={styles.heroImageFrame}>
-            <img
-              className={styles.heroImage}
-              src={heroImageFailed ? "/images/biteway-carousel-burger.svg" : heroImageUrl}
-              alt={heroImageAlt}
-              fetchPriority="high"
-              onError={() => setHeroImageFailed(true)}
-            />
-            <span className={styles.heroImageTag}>A good meal starts here</span>
-          </div>
-          {heroDish && <Link
-            className={styles.heroDishCard}
-            href={`/restaurants/${encodeURIComponent(heroDish.menu.restaurant.id)}`}
-            aria-label={`Explore ${heroDish.item.name} from ${heroDish.menu.restaurant.name}`}
-          >
-            {heroDish.item.imageUrl
-              ? <AssetImage className={styles.heroDishThumb} path={heroDish.item.imageUrl} alt="" loading="lazy" fallback={<span className={styles.heroDishThumbFallback} aria-hidden="true">🍽️</span>} />
-              : <span className={styles.heroDishThumbFallback} aria-hidden="true">🍽️</span>}
-            <span className={styles.heroDishMeta}>
-              <small>From {heroDish.menu.restaurant.name}</small>
-              <strong>{heroDish.item.name}</strong>
-            </span>
-            <b>{price(heroDish.item.price)}</b>
-          </Link>}
-          <div className={styles.heroDecoration} aria-hidden="true">✦</div>
-        </div>
+        <HeroProductShowcase
+          slides={heroShowcaseSlides}
+          autoPlay={heroShowcase.autoPlay}
+          intervalMs={heroShowcase.intervalMs}
+          fallbackImageUrl={heroImageUrl}
+          fallbackImageAlt={heroImageAlt}
+          styles={styles}
+        />
       </section>
 
       <section className={styles.categorySection} aria-labelledby="category-title">

@@ -10,6 +10,8 @@ export interface CustomerOrderInput {
   deliveryLocation?: { latitude: number; longitude: number };
   couponCode?: string;
   scheduledFor?: string;
+  confirmUpdatedPrices?: boolean;
+  expectedSubtotalCents?: number;
 }
 
 export interface CustomerOrder {
@@ -24,7 +26,18 @@ export interface CustomerOrder {
     itemName: string;
     description: string | null;
     category: string | null;
-    selectedOptions: Array<{ name: string; value: string; additionalPrice: number }>;
+    selectedOptions: Array<{
+      groupId?: string | null;
+      optionId?: string | null;
+      categoryType?: string | null;
+      name: string;
+      value: string;
+      additionalPrice: number;
+    }>;
+    basePriceCents?: number;
+    customizationTotalCents?: number;
+    unitTotalBeforeDiscountCents?: number;
+    specialInstructions?: string;
     unitPrice: number;
     originalUnitPrice?: number;
     itemDiscountCents?: number;
@@ -166,6 +179,22 @@ export interface OrderCancellation {
   confirmNotHandedOff?: boolean;
 }
 
+export interface CustomerRefundRequest {
+  id: string;
+  orderId: string;
+  customerId: string;
+  amount: number;
+  reason: string;
+  status: "PENDING" | "PROCESSING" | "SUCCEEDED" | "FAILED" | "REJECTED";
+  reviewedBy: string | null;
+  reviewedAt: string | null;
+  reviewReason: string | null;
+  providerRefundId: string | null;
+  failureReason: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface ReorderResult {
   cart: CustomerCart;
   addedItems: Array<{ menuItemId: string; name: string; quantity: number }>;
@@ -257,6 +286,14 @@ export async function cancelCustomerOrder(orderId: string, reason: string): Prom
 export async function getCustomerCancellationHistory(orderId: string, signal?: AbortSignal): Promise<OrderCancellation | null> {
   const response = await apiClient.get<{ success: boolean; data: OrderCancellation | null }>(
     `/api/orders/${encodeURIComponent(orderId)}/cancellation`,
+    signal
+  );
+  return response.data;
+}
+
+export async function listCustomerRefundRequests(orderId: string, signal?: AbortSignal): Promise<CustomerRefundRequest[]> {
+  const response = await apiClient.get<{ success: boolean; data: CustomerRefundRequest[] }>(
+    `/api/orders/${encodeURIComponent(orderId)}/refunds`,
     signal
   );
   return response.data;

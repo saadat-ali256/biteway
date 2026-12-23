@@ -22,6 +22,8 @@ import {
   validateCouponForOrder
 } from "./couponService";
 import { selectNearestBranchForCustomer } from "./restaurantBranchService";
+import { CustomizationGroup } from "../models/CustomizationGroup";
+import { resolveAndValidateSelectionsForItem } from "./productCustomizationService";
 
 function snapshot(address: {
   label: string;
@@ -57,10 +59,10 @@ function validIdempotencyKey(value: unknown): value is string {
   return typeof value === "string" && value.length >= 12 && value.length <= 128 && /^[A-Za-z0-9._:-]+$/.test(value);
 }
 
-function requestFingerprint(input: Record<string, unknown>, cart: { restaurantId?: unknown; items: Array<{ menuItemId: unknown; quantity: number }> }) {
+function requestFingerprint(input: Record<string, unknown>, cart: { restaurantId?: unknown; items: Array<{ menuItemId: unknown; quantity: number; configHash?: string | null }> }) {
   const items = cart.items
-    .map((item) => ({ menuItemId: String(item.menuItemId), quantity: item.quantity }))
-    .sort((left, right) => left.menuItemId.localeCompare(right.menuItemId));
+    .map((item) => ({ menuItemId: String(item.menuItemId), quantity: item.quantity, configHash: item.configHash ?? "" }))
+    .sort((left, right) => left.menuItemId.localeCompare(right.menuItemId) || left.configHash.localeCompare(right.configHash));
   const request = {
     type: input.type,
     addressId: input.type === "DELIVERY" ? input.addressId : null,
@@ -95,6 +97,10 @@ export function serializeCustomerOrder(order: any) {
       description: item.description ?? null,
       category: item.category ?? null,
       selectedOptions: item.selectedOptions ?? [],
+      basePriceCents: item.basePriceCents ?? item.originalUnitPrice ?? item.unitPrice,
+      customizationTotalCents: item.customizationTotalCents ?? (item.selectedOptions ?? []).reduce((s: number, o: any) => s + (o.additionalPrice ?? 0), 0),
+      unitTotalBeforeDiscountCents: item.unitTotalBeforeDiscountCents ?? item.originalUnitPrice ?? item.unitPrice,
+      specialInstructions: item.specialInstructions ?? "",
       unitPrice: item.unitPrice,
       originalUnitPrice: item.originalUnitPrice ?? item.unitPrice,
       itemDiscountCents: item.itemDiscountCents ?? 0,
@@ -200,9 +206,12 @@ async function completeCreatedOrder(order: any, deliveryLocation?: DeliveryLocat
 export async function createOwnedCustomerOrder(customerId: string, body: unknown) {
   if (typeof body !== "object" || body === null || Array.isArray(body)) throw new RiderError(400, "VALIDATION_ERROR", "Request body must be a JSON object.");
   const input = body as Record<string, unknown>;
-  const allowed = new Set(["addressId", "type", "paymentMethod", "idempotencyKey", "deliveryLocation", "couponCode", "scheduledFor"]);
+  const allowed = new Set(["addressId", "type", "paymentMethod", "idempotencyKey", "deliveryLocation", "couponCode", "scheduledFor", "confirmUpdatedPrices", "expectedSubtotalCents"]);
   const unsupported = Object.keys(input).filter((key) => !allowed.has(key));
   if (unsupported.length) throw new RiderError(400, "VALIDATION_ERROR", "Request contains unsupported fields.", unsupported);
+  if (input.expectedSubtotalCents !== undefined && (typeof input.expectedSubtotalCents !== "number" || !Number.isSafeInteger(input.expectedSubtotalCents) || input.expectedSubtotalCents < 0)) {
+    throw new RiderError(400, "VALIDATION_ERROR", "expectedSubtotalCents must be a valid integer amount.", ["expectedSubtotalCents"]);
+  }
   let scheduledFor: Date | null = null;
   if (input.scheduledFor !== undefined && input.scheduledFor !== null && input.scheduledFor !== "") {
     if (typeof input.scheduledFor !== "string") {
@@ -249,8 +258,9 @@ export async function createOwnedCustomerOrder(customerId: string, body: unknown
   const restaurant = await Restaurant.findOne({ _id: cart.restaurantId, status: { $in: ["ACTIVE", "APPROVED"] } }).lean();
   if (!restaurant || restaurant.isAvailable === false) throw new RiderError(409, "INVALID_STATUS_TRANSITION", "The restaurant is unavailable.");
   if (cart.items.length > 100) throw new RiderError(400, "VALIDATION_ERROR", "Cart contains too many items.", ["cart"]);
+  const distinctMenuItemIds = Array.from(new Set(cart.items.map((item) => item.menuItemId.toString())));
   const menuItems = await MenuItem.find({
-    _id: { $in: cart.items.map((item) => item.menuItemId) },
+    _id: { $in: distinctMenuItemIds },
     restaurantId: restaurant._id,
     isAvailable: true,
     isSuggested: { $ne: true },
@@ -259,42 +269,86 @@ export async function createOwnedCustomerOrder(customerId: string, body: unknown
     priceStatus: { $in: ["VERIFIED", null] },
     priceApprovalStatus: { $in: ["APPROVED", null] }
   }).lean();
-  if (menuItems.length !== cart.items.length) {
+  if (menuItems.length !== distinctMenuItemIds.length) {
     throw new RiderError(409, "INVALID_STATUS_TRANSITION", "One or more cart items are unavailable. Update your cart before placing the order.");
   }
-  const paidPromoDiscountPercent = await getActiveRestaurantPromoDiscountPercent(restaurant._id.toString());
+  const allGroupIds = Array.from(new Set([
+    ...menuItems.flatMap((m) => (m.customizationGroupIds ?? []).map((id: unknown) => String(id))),
+    ...cart.items.flatMap((entry: any) => (entry.selections ?? []).map((s: any) => String(s.groupId)))
+  ])).filter((id) => mongoose.Types.ObjectId.isValid(id));
+  const [rawGroups, paidPromoDiscountPercent] = await Promise.all([
+    allGroupIds.length ? CustomizationGroup.find({ _id: { $in: allGroupIds }, restaurantId: restaurant._id }).lean() : Promise.resolve([]),
+    getActiveRestaurantPromoDiscountPercent(restaurant._id.toString())
+  ]);
+  const groupsById = new Map(rawGroups.map((g) => [g._id.toString(), g]));
   const itemById = new Map(menuItems.map((item) => [item._id.toString(), item]));
+
+  const totalQuantityByItem = new Map<string, number>();
+  for (const entry of cart.items) {
+    const key = entry.menuItemId.toString();
+    totalQuantityByItem.set(key, (totalQuantityByItem.get(key) ?? 0) + entry.quantity);
+  }
+  for (const [key, qty] of totalQuantityByItem.entries()) {
+    const menuItem = itemById.get(key);
+    if (menuItem && menuItem.stockQuantity !== null && menuItem.stockQuantity !== undefined && menuItem.stockQuantity < qty) {
+      throw new RiderError(409, "INVALID_STATUS_TRANSITION", `Insufficient inventory for ${menuItem.name}.`);
+    }
+  }
+
   let subtotal = 0;
-  const items = cart.items.map((entry) => {
+  let stalePriceDetected = false;
+  const items = [];
+  for (const entry of cart.items as any[]) {
     const menuItem = itemById.get(entry.menuItemId.toString());
     if (!menuItem || !Number.isSafeInteger(entry.quantity) || entry.quantity < 1 || entry.quantity > 100 || !isValidCents(menuItem.price)) {
       throw new RiderError(409, "INVALID_STATUS_TRANSITION", "Cart item data is no longer valid.");
     }
-    if (menuItem.stockQuantity !== null && menuItem.stockQuantity !== undefined && menuItem.stockQuantity < entry.quantity) {
-      throw new RiderError(409, "INVALID_STATUS_TRANSITION", `Insufficient inventory for ${menuItem.name}.`);
+    const resolved = await resolveAndValidateSelectionsForItem({
+      menuItem,
+      rawSelections: (entry.selections ?? []).map((s: any) => ({ groupId: String(s.groupId), optionId: String(s.optionId) })),
+      specialInstructions: entry.specialInstructions ?? "",
+      allowDefaultResolution: false,
+      groupsById
+    });
+    const basePriceCents = menuItem.price;
+    const unitTotalBeforeDiscountCents = basePriceCents + resolved.customizationTotalCents;
+    if (!isValidCents(unitTotalBeforeDiscountCents)) {
+      throw new RiderError(400, "VALIDATION_ERROR", "Order amount exceeds the supported range.");
     }
     const effectiveDiscountPercent = Math.max(menuItem.discountPercent ?? 0, paidPromoDiscountPercent);
-    const priceBreakdown = calculateDiscountedUnitPriceCents(menuItem.price, effectiveDiscountPercent);
+    const priceBreakdown = calculateDiscountedUnitPriceCents(unitTotalBeforeDiscountCents, effectiveDiscountPercent);
+    if (typeof entry.quotedUnitPriceCents === "number" && entry.quotedUnitPriceCents !== priceBreakdown.discountedUnitPriceCents) {
+      stalePriceDetected = true;
+    }
     const lineTotal = priceBreakdown.discountedUnitPriceCents * entry.quantity;
     const itemDiscountCents = priceBreakdown.discountCents * entry.quantity;
     subtotal += lineTotal;
     if (!Number.isSafeInteger(lineTotal) || !Number.isSafeInteger(itemDiscountCents)) {
       throw new RiderError(400, "VALIDATION_ERROR", "Order amount exceeds the supported range.");
     }
-    return {
+    items.push({
+      lineId: entry.lineId,
       menuItemId: menuItem._id,
       itemName: menuItem.name,
       ...(menuItem.description ? { description: menuItem.description } : {}),
       ...(menuItem.category ? { category: menuItem.category } : {}),
-      selectedOptions: [],
+      selectedOptions: resolved.selectedOrderOptions,
+      basePriceCents,
+      customizationTotalCents: resolved.customizationTotalCents,
+      unitTotalBeforeDiscountCents,
+      specialInstructions: resolved.specialInstructions,
       unitPrice: priceBreakdown.discountedUnitPriceCents,
-      originalUnitPrice: menuItem.price,
+      originalUnitPrice: unitTotalBeforeDiscountCents,
       itemDiscountCents,
       discountPercent: effectiveDiscountPercent,
       quantity: entry.quantity,
       lineTotal
-    };
-  });
+    });
+  }
+  const subtotalMismatch = typeof input.expectedSubtotalCents === "number" && input.expectedSubtotalCents !== subtotal;
+  if (((stalePriceDetected && input.confirmUpdatedPrices === false) || subtotalMismatch) && input.confirmUpdatedPrices !== true) {
+    throw new RiderError(409, "INVALID_STATUS_TRANSITION", "One or more item prices changed since you added them to your cart. Review your updated cart totals before confirming.");
+  }
   if (!Number.isSafeInteger(subtotal) || subtotal < 0) throw new RiderError(400, "VALIDATION_ERROR", "Order subtotal is invalid.", ["items"]);
   const platformConfig = await getPlatformConfig();
   if (!platformConfig.orderingEnabled) {
@@ -312,6 +366,7 @@ export async function createOwnedCustomerOrder(customerId: string, body: unknown
       subtotal,
       customerId,
       items.map((item) => ({
+        lineId: item.lineId,
         menuItemId: item.menuItemId.toString(),
         category: item.category ?? null,
         unitPrice: item.unitPrice,
@@ -343,6 +398,7 @@ export async function createOwnedCustomerOrder(customerId: string, body: unknown
       customerId,
       restaurant._id.toString(),
       items.map((item) => ({
+        lineId: item.lineId,
         menuItemId: item.menuItemId.toString(),
         name: item.itemName,
         category: item.category ?? null,
@@ -403,7 +459,7 @@ export async function createOwnedCustomerOrder(customerId: string, body: unknown
       ...(nearestBranch.branchLocation ? { branchLocation: nearestBranch.branchLocation } : {}),
       type: input.type,
       ...(scheduledFor ? { scheduledFor } : {}),
-      items,
+      items: items.map(({ lineId: _lineId, ...rest }) => rest),
       subtotal,
       deliveryFee,
       platformFeeCents,
@@ -423,10 +479,10 @@ export async function createOwnedCustomerOrder(customerId: string, body: unknown
     if (!retryOrder) throw error;
     return retryExistingOrder(customerId, input, retryOrder);
   }
-  await Promise.all(items.map(async (item) => {
+  await Promise.all(Array.from(totalQuantityByItem.entries()).map(async ([menuItemId, totalQty]) => {
     await MenuItem.updateOne(
-      { _id: item.menuItemId, stockQuantity: { $type: "number", $gte: item.quantity } as any },
-      { $inc: { stockQuantity: -item.quantity } }
+      { _id: menuItemId, stockQuantity: { $type: "number", $gte: totalQty } as any },
+      { $inc: { stockQuantity: -totalQty } }
     );
   }));
   return completeCreatedOrder(order, deliveryLocation);

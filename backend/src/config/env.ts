@@ -98,9 +98,20 @@ export function resolveAiConfig(env: NodeJS.ProcessEnv = process.env): AiConfig 
 export function resolveStripeConfig(env: NodeJS.ProcessEnv = process.env): StripeConfig {
   const secretKey = env.STRIPE_SECRET_KEY?.trim() ?? "";
   const webhookSecret = env.STRIPE_WEBHOOK_SECRET?.trim() ?? "";
+  const publishableKey = (env.STRIPE_PUBLISHABLE_KEY?.trim() || env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY?.trim()) ?? "";
   if (Boolean(secretKey) !== Boolean(webhookSecret)) {
     throw new Error(
       "Stripe configuration error: STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET must both be set or both be empty."
+    );
+  }
+  if (
+    secretKey &&
+    publishableKey &&
+    ((secretKey.startsWith("sk_test_") && publishableKey.startsWith("pk_live_")) ||
+      (secretKey.startsWith("sk_live_") && publishableKey.startsWith("pk_test_")))
+  ) {
+    throw new Error(
+      "Stripe configuration error: STRIPE_SECRET_KEY and STRIPE_PUBLISHABLE_KEY mix test and live modes."
     );
   }
   return {

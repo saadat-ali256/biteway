@@ -48,12 +48,64 @@ export interface HomepageContent {
   footerText: string;
 }
 
+export interface HeroShowcaseSlide {
+  id: string;
+  menuItemId: string;
+  restaurantId: string;
+  restaurantName: string;
+  itemName: string;
+  title: string;
+  subtitle: string | null;
+  badgeText: string | null;
+  customTitle: string | null;
+  customSubtitle: string | null;
+  imageUrl: string | null;
+  customImageUrl: string | null;
+  menuImageUrl: string | null;
+  priceCents: number;
+  originalPriceCents: number;
+  discountPercent: number;
+  averageRating: number | null;
+  reviewCount: number | null;
+  ratingOverride: number | null;
+  reviewCountOverride: number | null;
+  verifiedAverageRating: number | null;
+  verifiedReviewCount: number;
+  isAvailable: boolean;
+  isActive: boolean;
+  displayOrder: number;
+  href: string;
+}
+
+export interface HeroShowcaseSettings {
+  enabled: boolean;
+  autoPlay: boolean;
+  intervalMs: number;
+  items: HeroShowcaseSlide[];
+}
+
+export interface HeroShowcaseCatalogItem {
+  menuItemId: string;
+  restaurantId: string;
+  restaurantName: string;
+  name: string;
+  description: string | null;
+  category: string | null;
+  priceCents: number;
+  originalPriceCents: number;
+  discountPercent: number;
+  imageUrl: string | null;
+  averageRating: number | null;
+  reviewCount: number;
+}
+
 export interface HomepageSettings extends HeroImageSettings {
   content: HomepageContent;
   promotions: HomepagePromotion[];
   adVideos: HomepageAdVideo[];
   adVideoUrl: string | null;
   adVideoEnabled: boolean;
+  heroShowcase: HeroShowcaseSettings;
 }
 
 export interface HomepageAdVideo {
@@ -205,6 +257,50 @@ function parseHeroImageSettings(response: unknown): HeroImageSettings {
   return { imageUrl: response.data.imageUrl };
 }
 
+function parseHeroShowcaseSettings(value: unknown): HeroShowcaseSettings {
+  if (!isRecord(value)) {
+    return { enabled: true, autoPlay: true, intervalMs: 4200, items: [] };
+  }
+  const rawItems = Array.isArray(value.items) ? value.items : [];
+  const items: HeroShowcaseSlide[] = rawItems
+    .filter((entry): entry is Record<string, unknown> => isRecord(entry) && typeof entry.menuItemId === "string" && typeof entry.restaurantId === "string")
+    .map((entry, idx) => ({
+      id: typeof entry.id === "string" ? entry.id : `slide-${idx}`,
+      menuItemId: String(entry.menuItemId),
+      restaurantId: String(entry.restaurantId),
+      restaurantName: typeof entry.restaurantName === "string" ? entry.restaurantName : "Restaurant",
+      itemName: typeof entry.itemName === "string" ? entry.itemName : "Dish",
+      title: typeof entry.title === "string" ? entry.title : "Dish",
+      subtitle: typeof entry.subtitle === "string" ? entry.subtitle : null,
+      badgeText: typeof entry.badgeText === "string" ? entry.badgeText : null,
+      customTitle: typeof entry.customTitle === "string" ? entry.customTitle : null,
+      customSubtitle: typeof entry.customSubtitle === "string" ? entry.customSubtitle : null,
+      imageUrl: typeof entry.imageUrl === "string" ? entry.imageUrl : null,
+      customImageUrl: typeof entry.customImageUrl === "string" ? entry.customImageUrl : null,
+      menuImageUrl: typeof entry.menuImageUrl === "string" ? entry.menuImageUrl : null,
+      priceCents: typeof entry.priceCents === "number" ? entry.priceCents : 0,
+      originalPriceCents: typeof entry.originalPriceCents === "number" ? entry.originalPriceCents : 0,
+      discountPercent: typeof entry.discountPercent === "number" ? entry.discountPercent : 0,
+      averageRating: typeof entry.averageRating === "number" ? entry.averageRating : null,
+      reviewCount: typeof entry.reviewCount === "number" ? entry.reviewCount : null,
+      ratingOverride: typeof entry.ratingOverride === "number" ? entry.ratingOverride : null,
+      reviewCountOverride: typeof entry.reviewCountOverride === "number" ? entry.reviewCountOverride : null,
+      verifiedAverageRating: typeof entry.verifiedAverageRating === "number" ? entry.verifiedAverageRating : null,
+      verifiedReviewCount: typeof entry.verifiedReviewCount === "number" ? entry.verifiedReviewCount : 0,
+      isAvailable: entry.isAvailable !== false,
+      isActive: entry.isActive !== false,
+      displayOrder: typeof entry.displayOrder === "number" ? entry.displayOrder : idx,
+      href: typeof entry.href === "string" ? entry.href : `/restaurants/${encodeURIComponent(String(entry.restaurantId))}`
+    }));
+  const rawInterval = typeof value.intervalMs === "number" ? value.intervalMs : 4200;
+  return {
+    enabled: value.enabled !== false,
+    autoPlay: value.autoPlay !== false,
+    intervalMs: rawInterval >= 2000 && rawInterval <= 15000 ? rawInterval : 4200,
+    items
+  };
+}
+
 function parseHomepageSettings(response: unknown): HomepageSettings {
   if (!isRecord(response) || response.success !== true || !isRecord(response.data)) {
     throw new ApiError("The homepage settings API returned an unexpected response.");
@@ -246,7 +342,8 @@ function parseHomepageSettings(response: unknown): HomepageSettings {
       imageUrl: promotion.imageUrl as string,
       altText: promotion.altText as string,
       linkUrl: promotion.linkUrl as string | null
-    }))
+    })),
+    heroShowcase: parseHeroShowcaseSettings(response.data.heroShowcase)
   };
 }
 
@@ -372,4 +469,52 @@ export async function getHeroImageSettings(signal?: AbortSignal): Promise<HeroIm
 export async function uploadHeroImage(input: HeroImageUpload): Promise<HeroImageSettings> {
   const response = await apiClient.patch<ApiResponse<unknown>>("/api/admin/site/hero-image", input);
   return parseHeroImageSettings(response);
+}
+
+export async function getAdminHeroShowcase(signal?: AbortSignal): Promise<HeroShowcaseSettings> {
+  const response = await apiClient.get<ApiResponse<unknown>>("/api/admin/site/hero-showcase", signal);
+  if (!isRecord(response) || response.success !== true) {
+    throw new ApiError("Unable to load admin hero showcase settings.");
+  }
+  return parseHeroShowcaseSettings(response.data);
+}
+
+export async function searchAdminHeroShowcaseCatalog(search = "", signal?: AbortSignal): Promise<HeroShowcaseCatalogItem[]> {
+  const query = search.trim() ? `?search=${encodeURIComponent(search.trim())}` : "";
+  const response = await apiClient.get<ApiResponse<unknown>>(`/api/admin/site/hero-showcase/catalog${query}`, signal);
+  if (!isRecord(response) || response.success !== true || !Array.isArray(response.data)) {
+    throw new ApiError("Unable to load restaurant catalog for hero showcase.");
+  }
+  return response.data as HeroShowcaseCatalogItem[];
+}
+
+export async function uploadHeroShowcaseImage(input: HeroImageUpload): Promise<string> {
+  const response = await apiClient.post<ApiResponse<unknown>>("/api/admin/site/hero-showcase/image", input);
+  if (!isRecord(response) || response.success !== true || !isRecord(response.data) || typeof response.data.imageUrl !== "string") {
+    throw new ApiError("Unable to upload hero showcase image.");
+  }
+  return response.data.imageUrl;
+}
+
+export async function saveAdminHeroShowcase(input: {
+  enabled: boolean;
+  autoPlay: boolean;
+  intervalMs: number;
+  items: Array<{
+    id: string;
+    menuItemId: string;
+    customTitle: string | null;
+    customSubtitle: string | null;
+    badgeText: string | null;
+    ratingOverride: number | null;
+    reviewCountOverride: number | null;
+    customImageUrl: string | null;
+    isActive: boolean;
+  }>;
+}): Promise<HeroShowcaseSettings> {
+  const response = await apiClient.patch<ApiResponse<unknown>>("/api/admin/site/hero-showcase", input);
+  if (!isRecord(response) || response.success !== true) {
+    throw new ApiError("Unable to save homepage hero showcase.");
+  }
+  return parseHeroShowcaseSettings(response.data);
 }
