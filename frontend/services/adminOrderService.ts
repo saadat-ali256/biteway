@@ -31,6 +31,8 @@ export interface AdminOrderRecord {
   type: "DELIVERY" | "PICKUP";
   itemCount: number;
   total: number;
+  discountCents?: number;
+  couponCode?: string | null;
   paymentMethod: "COD" | "STRIPE";
   paymentStatus: string;
   collectionStatus: string;

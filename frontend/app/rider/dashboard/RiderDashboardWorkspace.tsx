@@ -709,14 +709,9 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
 
   async function toggleDeliveryLocationSharing() {
     if (!currentDelivery || deliveryBusy) return;
+    if (currentDelivery.riderLocationSharingEnabled) return;
     setLocationSharingError("");
     try {
-      if (currentDelivery.riderLocationSharingEnabled) {
-        const consent = await setRiderDeliveryLocationConsent(currentDelivery.deliveryId, false);
-        setCurrentDelivery((current) => current ? { ...current, ...consent } : current);
-        setRiderMapLocation(null);
-        return;
-      }
       if (!window.isSecureContext || !navigator.geolocation) throw new Error("Live GPS sharing requires HTTPS or localhost and browser location permission.");
       const position = await new Promise<GeolocationPosition>((resolve, reject) => {
         navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 30000, maximumAge: 5000 });
@@ -747,23 +742,28 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
   }
 
   async function startAcceptedDeliveryGps(delivery: RiderCurrentDelivery | null) {
-    if (!delivery || delivery.riderLocationSharingEnabled) return;
+    if (!delivery) return;
     try {
       if (!window.isSecureContext || !navigator.geolocation) {
-        throw new Error("Assignment accepted. Live GPS requires HTTPS or localhost and browser location permission.");
+        throw new Error("Live GPS requires HTTPS or localhost and browser location permission.");
       }
-      const position = await new Promise<GeolocationPosition>((resolve, reject) => {
-        navigator.geolocation.getCurrentPosition(resolve, reject, {
-          enableHighAccuracy: true,
-          timeout: 15000,
-          maximumAge: 5000
+      let coords = riderMapLocation ? { ...riderMapLocation } : null;
+      if (!coords) {
+        const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+          navigator.geolocation.getCurrentPosition(resolve, reject, {
+            enableHighAccuracy: false,
+            timeout: 6000,
+            maximumAge: 15000
+          });
         });
-      });
-      const coords = { latitude: position.coords.latitude, longitude: position.coords.longitude };
-      const consent = await setRiderDeliveryLocationConsent(delivery.deliveryId, true);
-      setCurrentDelivery((current) =>
-        current && current.deliveryId === delivery.deliveryId ? { ...current, ...consent } : current
-      );
+        coords = { latitude: position.coords.latitude, longitude: position.coords.longitude };
+      }
+      if (!delivery.riderLocationSharingEnabled) {
+        const consent = await setRiderDeliveryLocationConsent(delivery.deliveryId, true);
+        setCurrentDelivery((current) =>
+          current && current.deliveryId === delivery.deliveryId ? { ...current, ...consent } : current
+        );
+      }
       await updateRiderDeliveryLocation(delivery.deliveryId, coords);
       const sentAt = Date.now();
       lastDeliveryGpsPush = { deliveryId: delivery.deliveryId, atMs: sentAt, coords };
@@ -776,7 +776,7 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
       setLocationSharingError(
         getLocationErrorMessage(
           locationError,
-          "Order accepted, but live GPS sharing could not start automatically. Grant location permission and tap Share location."
+          "Live GPS sharing could not start automatically. Grant location permission and tap Enable live GPS sharing."
         )
       );
     }
@@ -790,13 +790,16 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
     try {
       setAssignment(await acceptRiderAssignment(assignment.assignmentId));
       setLastCompletedDelivery(null);
-      const [nextDelivery, nextAvailability] = await Promise.all([getCurrentDelivery(), getRiderAvailability()]);
-      setCurrentDelivery(nextDelivery);
-      setAvailability(nextAvailability);
-      void startAcceptedDeliveryGps(nextDelivery);
       if (view !== "active-order") {
         router.push("/rider/dashboard/active-order");
       }
+      void Promise.all([getCurrentDelivery(), getRiderAvailability()])
+        .then(([nextDelivery, nextAvailability]) => {
+          setCurrentDelivery(nextDelivery);
+          setAvailability(nextAvailability);
+          void startAcceptedDeliveryGps(nextDelivery);
+        })
+        .catch(() => undefined);
     } catch (requestError) {
       if (!handleSessionError(requestError)) {
         setAssignmentError(requestError instanceof Error ? requestError.message : "Unable to accept the assignment.");
@@ -951,26 +954,10 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
       let updated: RiderCurrentDelivery;
       if (action === "pickup") {
         updated = await pickupDelivery(currentDelivery.deliveryId);
-        try {
-          if (!window.isSecureContext || !navigator.geolocation) throw new Error("Pickup confirmed. Live GPS needs HTTPS or localhost and browser location permission.");
-          const position = await new Promise<GeolocationPosition>((resolve, reject) => {
-            navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 });
-          });
-          const coords = { latitude: position.coords.latitude, longitude: position.coords.longitude };
-          const consent = await setRiderDeliveryLocationConsent(updated.deliveryId, true);
-          updated = { ...updated, ...consent };
-          await updateRiderDeliveryLocation(updated.deliveryId, coords);
-          setRiderMapLocation(coords);
-          setRiderLocationUpdatedAt(new Date().toISOString());
-          setGpsState("live");
-        } catch (locationError) {
-          // Pickup is not rolled back when the device cannot provide live GPS.
-          setGpsState(getGpsFailureState(locationError));
-          setRiderMapLocation(null);
-          setLocationSharingError(locationError instanceof Error ? locationError.message : "Pickup confirmed, but live GPS could not start.");
-        }
+        void startAcceptedDeliveryGps(updated);
       } else if (action === "start") {
         updated = await startDelivery(currentDelivery.deliveryId);
+        void startAcceptedDeliveryGps(updated);
       }
       else if (action === "complete") {
         if (currentDelivery.payment?.paymentMethod === "COD" && currentDelivery.payment.collectionStatus === "OUTSTANDING") {
@@ -1006,9 +993,9 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
       if (updated.deliveryStatus === "DELIVERED") setLastCompletedDelivery(updated);
       setCurrentDelivery((current) => terminal ? null : {
         ...updated,
+        riderLocationSharingEnabled: Boolean(updated.riderLocationSharingEnabled || current?.riderLocationSharingEnabled),
         destinationLocation: current?.orderId === updated.orderId ? current.destinationLocation : null
       });
-      void refreshCurrentDelivery();
       setFailureReason("");
       setProofNote("");
       setProofFile(null);
@@ -1018,17 +1005,19 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
         setDeliveryModeOpen(false);
         setAssignment(null);
         setCashLedgerReload((current) => current + 1);
-        getRiderDeliveries().then(setDeliveryHistory).catch(() => {});
-        try {
-          setAvailability(await getRiderAvailability());
-          setAvailabilityError("");
-        } catch (refreshError) {
-          setAvailabilityError(
-            `Delivery updated, but rider availability could not refresh: ${
-              refreshError instanceof Error ? refreshError.message : "Unknown error."
-            }`
-          );
-        }
+        void getRiderDeliveries().then(setDeliveryHistory).catch(() => {});
+        void getRiderAvailability()
+          .then((nextAvailability) => {
+            setAvailability(nextAvailability);
+            setAvailabilityError("");
+          })
+          .catch((refreshError) => {
+            setAvailabilityError(
+              `Delivery updated, but rider availability could not refresh: ${
+                refreshError instanceof Error ? refreshError.message : "Unknown error."
+              }`
+            );
+          });
       }
     } catch (requestError) {
       if (!handleSessionError(requestError)) {
@@ -1537,14 +1526,18 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
           </div>
           <div className="rider-delivery-location-control">
             <p className="rider-availability-feedback">{currentDelivery.riderLocationSharingEnabled
-              ? "Your location is shared with this delivery's customer only."
-              : "Order location sharing is optional and requires separate consent."}</p>
-            <button
-              type="button"
-              className="rider-availability-toggle"
-              onClick={() => void toggleDeliveryLocationSharing()}
-              disabled={deliveryBusy}
-            >{currentDelivery.riderLocationSharingEnabled ? "Stop order location sharing" : "Share location with this customer"}</button>
+              ? "Live delivery GPS is active for this order until delivery completes."
+              : "Enable live GPS sharing to broadcast your delivery route."}</p>
+            {!currentDelivery.riderLocationSharingEnabled && (
+              <button
+                type="button"
+                className="rider-availability-toggle"
+                onClick={() => void toggleDeliveryLocationSharing()}
+                disabled={deliveryBusy}
+              >
+                Enable live GPS sharing
+              </button>
+            )}
           </div>
           <section className="rider-delivery-timeline rider-active-progress"><h3>Delivery progress</h3><ol className="rider-next-step-list">{["Accepted", "Pickup", "Picked Up", "On the Way", "Delivered"].map((label, index) => {
             const currentStep = currentDelivery.deliveryStatus === "ACCEPTED" ? 1 : currentDelivery.deliveryStatus === "PICKED_UP" ? 2 : currentDelivery.deliveryStatus === "OUT_FOR_DELIVERY" ? 3 : currentDelivery.deliveryStatus === "DELIVERED" ? 4 : 0;

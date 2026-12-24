@@ -228,11 +228,8 @@ export function RiderDeliveryMap({
     const key = `${routeDestination.latitude.toFixed(4)},${routeDestination.longitude.toFixed(4)}`;
     const movedEnough =
       !lastRoutedOriginRef.current ||
-      haversineDistanceMeters(lastRoutedOriginRef.current, routeOrigin) >= 45;
+      haversineDistanceMeters(lastRoutedOriginRef.current, routeOrigin) >= 20;
     if (lastRoutedKeyRef.current === key && !movedEnough) return;
-
-    lastRoutedKeyRef.current = key;
-    lastRoutedOriginRef.current = { latitude: routeOrigin.latitude, longitude: routeOrigin.longitude };
 
     const controller = new AbortController();
     void resolveRoutePath([routeOrigin, routeDestination], controller.signal).then((summary) => {
@@ -243,6 +240,8 @@ export function RiderDeliveryMap({
         if (routeLineRef.current) { routeLineRef.current.remove(); routeLineRef.current = null; }
         return;
       }
+      lastRoutedKeyRef.current = key;
+      lastRoutedOriginRef.current = { latitude: routeOrigin.latitude, longitude: routeOrigin.longitude };
       setRouteSummary(summary);
       const latLngs: Array<[number, number]> = summary.points.map((p) => [p.latitude, p.longitude]);
 

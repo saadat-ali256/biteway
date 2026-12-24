@@ -9,7 +9,6 @@ import { Header } from "@/components/layout/Header";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { CancellationDialog } from "@/components/orders/CancellationDialog";
 import { SavedCardsSection } from "@/components/account/SavedCardsSection";
-import { CustomerPreferencesSection } from "@/components/account/CustomerPreferencesSection";
 import { logout } from "@/services/authService";
 import { createAddress, deleteAddress, listAddresses, setDefaultAddress, updateAddress } from "@/services/addressService";
 import type { CustomerAddress } from "@/services/addressService";
@@ -411,7 +410,6 @@ export default function AccountPage() {
       </div>
       </section>
       {addressError && <p className="auth-message error" role="alert">{addressError}</p>}
-      {user.role === "CUSTOMER" && <CustomerPreferencesSection />}
       {user.role === "CUSTOMER" && <SavedCardsSection />}
       <CancellationDialog
         open={Boolean(cancellationTarget)}

@@ -79,7 +79,12 @@ export async function listAdminOrders(input: Record<string, unknown>) {
   const pipeline: mongoose.PipelineStage[] = [
     { $match: match },
     { $addFields: { orderReference: { $toUpper: { $substrBytes: [{ $toString: "$_id" }, 16, 8] } } } },
-    ...(query.search ? [{ $match: { orderReference: { $regex: escapeRegex(query.search), $options: "i" } } }] : []),
+    ...(query.search
+      ? [{ $match: { $or: [
+          { orderReference: { $regex: escapeRegex(query.search), $options: "i" } },
+          { couponCode: { $regex: escapeRegex(query.search), $options: "i" } }
+        ] } }]
+      : []),
     { $sort: { createdAt: -1, _id: -1 } },
     { $facet: {
       metadata: [{ $count: "total" }],
@@ -130,6 +135,8 @@ export async function listAdminOrders(input: Record<string, unknown>) {
       type: order.type,
       itemCount: order.items.reduce((sum: number, item: any) => sum + item.quantity, 0),
       total: payableAmount(order),
+      discountCents: order.discountCents ?? 0,
+      couponCode: order.couponCode ?? null,
       paymentMethod: order.paymentMethod,
       paymentStatus: returned ? PAYMENT_STATUS.REFUNDED
         : collection ? PAYMENT_STATUS.PAID

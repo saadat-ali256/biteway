@@ -467,6 +467,7 @@ export function LiveTrackingMap({
 
   // Road routing via configurable OSRM provider — never falls back to a straight line or fake ETA
   useEffect(() => {
+    if (!mapReady) return;
     if (routeTargetWaypoints.length < 2) {
       pendingRouteCoordsRef.current = [];
       setGeoJsonLine(ROUTE_SOURCE_ID, []);
@@ -482,14 +483,11 @@ export function LiveTrackingMap({
     const stageKey = `${deliveryStatus ?? "NONE"}:${routeTargetWaypoints.length}:${dest.latitude.toFixed(4)},${dest.longitude.toFixed(4)}`;
     const movedEnough =
       !lastRoutedOriginRef.current ||
-      haversineDistanceMeters(lastRoutedOriginRef.current, origin) >= 35;
+      haversineDistanceMeters(lastRoutedOriginRef.current, origin) >= 20;
 
     if (lastRoutedKeyRef.current === stageKey && !movedEnough) {
       return;
     }
-
-    lastRoutedKeyRef.current = stageKey;
-    lastRoutedOriginRef.current = { ...origin };
 
     const controller = new AbortController();
     setRouteState("loading");
@@ -502,6 +500,8 @@ export function LiveTrackingMap({
         setRouteState("unavailable");
         return;
       }
+      lastRoutedKeyRef.current = stageKey;
+      lastRoutedOriginRef.current = { ...origin };
       const routeCoords: Array<[number, number]> = summary.points.map((p) => [p.longitude, p.latitude]);
       pendingRouteCoordsRef.current = routeCoords;
       setGeoJsonLine(ROUTE_SOURCE_ID, routeCoords);

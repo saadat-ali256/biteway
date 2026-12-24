@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Bike, Check, MessageCircle, Phone, Share2, Store, WifiOff } from "lucide-react";
+import { Bike, Check, MessageCircle, Share2, Store, WifiOff } from "lucide-react";
 import { Header } from "@/components/layout/Header";
 import { CustomerPageLoading } from "@/components/loading/CustomerPageLoading";
 import { OrderReviewPrompt } from "@/components/orders/OrderReviewPrompt";
@@ -12,7 +12,6 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import {
   fetchTrackingPhotoObjectUrl,
   getCustomerOrderTracking,
-  removeCustomerDeliveryLocation,
   type CustomerOrderTracking
 } from "@/services/customerTrackingService";
 import { formatGpsFreshness } from "@/services/liveMapHelpers";
@@ -140,7 +139,6 @@ export default function CustomerOrderTrackingPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [refreshError, setRefreshError] = useState("");
-  const [locationBusy, setLocationBusy] = useState(false);
   const [socketStatus, setSocketStatus] = useState<"live" | "reconnecting">("live");
   const [shareFeedback, setShareFeedback] = useState("");
   const [riderPhotoSrc, setRiderPhotoSrc] = useState<string | null>(null);
@@ -248,21 +246,25 @@ export default function CustomerOrderTrackingPage() {
 
     const onOrderStatus = (event: unknown) => {
       if (!isRecord(event) || event.orderId !== orderId) return;
-      if (
-        (typeof event.deliveryStatus === "string" &&
-          ["DELIVERED", "FAILED", "CANCELLED"].includes(event.deliveryStatus)) ||
-        (typeof event.orderStatus === "string" &&
-          ["CANCELLED", "DELIVERED", "COMPLETED"].includes(event.orderStatus))
-      ) {
+      const nextDeliveryStatus = typeof event.deliveryStatus === "string" ? event.deliveryStatus : undefined;
+      const nextOrderStatus = typeof event.orderStatus === "string" ? event.orderStatus : undefined;
+      const nextAssignmentStatus = typeof event.assignmentStatus === "string" ? event.assignmentStatus : undefined;
+      const terminalUpdate =
+        (nextDeliveryStatus && ["DELIVERED", "FAILED", "CANCELLED"].includes(nextDeliveryStatus)) ||
+        (nextOrderStatus && ["CANCELLED", "DELIVERED", "COMPLETED"].includes(nextOrderStatus));
+
+      if (terminalUpdate) {
         clearedLocationAt.current.set(orderId, Date.now());
+      }
+      if (nextDeliveryStatus || nextOrderStatus || nextAssignmentStatus || terminalUpdate) {
         setTracking((current) =>
           current && current.orderId === orderId
             ? {
                 ...current,
-                ...(typeof event.deliveryStatus === "string" ? { deliveryStatus: event.deliveryStatus } : {}),
-                ...(typeof event.orderStatus === "string" ? { orderStatus: event.orderStatus } : {}),
-                riderLocation: null,
-                deliveryLocation: null
+                ...(nextDeliveryStatus ? { deliveryStatus: nextDeliveryStatus } : {}),
+                ...(nextOrderStatus ? { orderStatus: nextOrderStatus } : {}),
+                ...(nextAssignmentStatus ? { assignmentStatus: nextAssignmentStatus } : {}),
+                ...(terminalUpdate ? { riderLocation: null, deliveryLocation: null } : {})
               }
             : current
         );
@@ -312,12 +314,19 @@ export default function CustomerOrderTrackingPage() {
     socket.on("delivery:location-cleared", onDeliveryLocationCleared);
     socket.on("order:location-cleared", onDeliveryLocationCleared);
 
+    const onOnline = () => {
+      if (socket.connected) socket.emit("order:join", { orderId });
+      refreshTracking();
+    };
+    window.addEventListener("online", onOnline);
+
     const poll = window.setInterval(() => {
       if (document.visibilityState === "visible") refreshTracking();
-    }, 10_000);
+    }, 5_000);
 
     return () => {
       window.clearInterval(poll);
+      window.removeEventListener("online", onOnline);
       socket.emit("order:leave", { orderId });
       socket.off("connect", onSocketConnect);
       socket.off("disconnect", onSocketDisconnect);
@@ -330,20 +339,6 @@ export default function CustomerOrderTrackingPage() {
       releaseSharedSocket();
     };
   }, [isTerminalTracking, tracking?.orderId, user]);
-
-  async function removeSharedLocation() {
-    if (!tracking || locationBusy) return;
-    setLocationBusy(true);
-    setRefreshError("");
-    try {
-      await removeCustomerDeliveryLocation(tracking.orderId);
-      setTracking((current) => (current ? { ...current, deliveryLocation: null } : current));
-    } catch (requestError) {
-      setRefreshError(requestError instanceof Error ? requestError.message : "Unable to remove the shared location.");
-    } finally {
-      setLocationBusy(false);
-    }
-  }
 
   async function shareOrderTracking() {
     if (!tracking || typeof window === "undefined") return;
@@ -545,15 +540,6 @@ export default function CustomerOrderTrackingPage() {
                   </div>
                   {orderChatActive ? (
                     <div className="bw-rider-card-actions">
-                      {tracking.rider.phone && (
-                        <a
-                          className="bw-rider-chat-btn call"
-                          href={`tel:${tracking.rider.phone.replace(/\s+/g, "")}`}
-                        >
-                          <Phone size={14} aria-hidden="true" />
-                          <span>Call</span>
-                        </a>
-                      )}
                       <button
                         type="button"
                         className="bw-rider-chat-btn primary"
@@ -629,16 +615,6 @@ export default function CustomerOrderTrackingPage() {
                       <a className="bw-track-pill-link" href={osmDirectionsUrl} target="_blank" rel="noreferrer">
                         Open route on OSM
                       </a>
-                    )}
-                    {tracking.deliveryLocation && !isTerminal && (
-                      <button
-                        type="button"
-                        className="bw-track-pill-btn"
-                        onClick={() => void removeSharedLocation()}
-                        disabled={locationBusy}
-                      >
-                        {locationBusy ? "Removing…" : "Remove shared location"}
-                      </button>
                     )}
                     {!tracking.rider && !isTerminal && (
                       <button

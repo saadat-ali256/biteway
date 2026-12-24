@@ -16,6 +16,7 @@ import {
   createLocationPinIcon,
   formatDistanceLabel,
   formatEtaLabel,
+  haversineDistanceMeters,
   resolveRoutePath,
   type LatLngCoord,
   type RouteSummary
@@ -46,6 +47,8 @@ export function OwnerLiveMapPanel({ enabled = true }: { enabled?: boolean }) {
   const customerMarkerRef = useRef<L.Marker | null>(null);
   const bikeMarkersRef = useRef<Map<string, BikeAnimEntry>>(new Map());
   const routeLayerRef = useRef<L.Polyline | null>(null);
+  const lastRoutedKeyRef = useRef<string>("");
+  const lastRoutedOriginRef = useRef<LatLngCoord | null>(null);
   const hasFittedRef = useRef(false);
 
   const loadLiveMap = useCallback(async (signal?: AbortSignal) => {
@@ -333,13 +336,27 @@ export function OwnerLiveMapPanel({ enabled = true }: { enabled?: boolean }) {
 
     if (waypoints.length < 2) {
       if (routeLayerRef.current) { routeLayerRef.current.remove(); routeLayerRef.current = null; }
+      lastRoutedKeyRef.current = "";
+      lastRoutedOriginRef.current = null;
       setRouteSummary(null);
+      return;
+    }
+
+    const origin = waypoints[0];
+    const dest = waypoints[waypoints.length - 1];
+    const routeKey = `${selectedOrder.orderId}:${selectedOrder.deliveryStatus ?? "NONE"}:${dest.latitude.toFixed(4)},${dest.longitude.toFixed(4)}`;
+    const movedEnough =
+      !lastRoutedOriginRef.current ||
+      haversineDistanceMeters(lastRoutedOriginRef.current, origin) >= 20;
+    if (lastRoutedKeyRef.current === routeKey && !movedEnough) {
       return;
     }
 
     const controller = new AbortController();
     void resolveRoutePath(waypoints, controller.signal).then((summary) => {
       if (controller.signal.aborted || !mapRef.current || !leafletRef.current || !summary) return;
+      lastRoutedKeyRef.current = routeKey;
+      lastRoutedOriginRef.current = { ...origin };
       setRouteSummary(summary);
       const latLngs: Array<[number, number]> = summary.points.map((p) => [p.latitude, p.longitude]);
       if (routeLayerRef.current) routeLayerRef.current.remove();

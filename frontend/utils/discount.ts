@@ -62,3 +62,68 @@ export function formatPercentOff(discountCents: number, originalCents: number): 
   const percentage = Math.min(100, Math.round((discountCents / originalCents) * 1000) / 10);
   return `${Number.isInteger(percentage) ? percentage : percentage.toFixed(1)}% off`;
 }
+
+export type OrderDiscountItemSnapshot = {
+  menuItemId?: string | null;
+  quantity: number;
+  unitPrice: number;
+  originalUnitPrice?: number;
+  itemDiscountCents?: number | null;
+  itemDiscountCentsRecorded?: boolean;
+  discountPercent?: number;
+  lineTotal: number;
+};
+
+export type OrderOfferSnapshotSummary = {
+  items: Array<{ menuItemId: string; originalLineTotalCents?: number }>;
+};
+
+export function computeOrderItemConfiguredDiscountCents(
+  item: OrderDiscountItemSnapshot,
+  offerContainsItem = false
+): number {
+  if (typeof item.itemDiscountCents === "number" && item.itemDiscountCents > 0) {
+    return item.itemDiscountCents;
+  }
+  if (item.itemDiscountCentsRecorded === false || item.itemDiscountCents == null) {
+    if (offerContainsItem) return 0;
+    const originalLineTotal = (item.originalUnitPrice ?? item.unitPrice) * item.quantity;
+    const diff = Math.max(0, originalLineTotal - item.lineTotal);
+    if (diff > 0) return diff;
+  } else {
+    const originalLineTotal = (item.originalUnitPrice ?? item.unitPrice) * item.quantity;
+    const diff = Math.max(0, originalLineTotal - item.lineTotal);
+    if (diff > 0) return diff;
+  }
+  const pct = item.discountPercent ?? 0;
+  if (pct > 0 && pct <= 90 && item.lineTotal > 0) {
+    const impliedOriginal = Math.round((item.lineTotal * 100) / (100 - pct));
+    return Math.max(0, impliedOriginal - item.lineTotal);
+  }
+  return 0;
+}
+
+export function computeOrderConfiguredItemSavings(
+  items: OrderDiscountItemSnapshot[],
+  offerSnapshots: OrderOfferSnapshotSummary[] = []
+): number {
+  return items.reduce((total, item) => {
+    const offerContainsItem = offerSnapshots.some((offer) =>
+      offer.items.some((offerItem) => offerItem.menuItemId === item.menuItemId)
+    );
+    return total + computeOrderItemConfiguredDiscountCents(item, offerContainsItem);
+  }, 0);
+}
+
+export function formatDiscountWithAmount(
+  discountCents: number,
+  percentLabel: string | null | undefined,
+  formatMoney: (cents: number) => string
+): string {
+  const safeSavings = Number.isFinite(discountCents) && discountCents > 0 ? discountCents : 0;
+  const parts: string[] = [];
+  if (percentLabel) parts.push(percentLabel);
+  if (safeSavings > 0) parts.push(`-${formatMoney(safeSavings)} saved`);
+  else if (parts.length > 0) parts.push(formatMoney(0));
+  return parts.join(" · ");
+}

@@ -665,12 +665,11 @@ test.describe("BiteWay Real Browser GPS, Search, 5KM Filter, Owner/Branch & Live
     const acceptOfferBtn = riderPage.getByRole("button", { name: /^Accept offer$/i });
     await expect(acceptOfferBtn).toBeVisible({ timeout: 15000 });
     await acceptOfferBtn.click();
-    await riderPage.waitForTimeout(500);
-    await riderPage.goto("/rider/dashboard/active-order", { waitUntil: "load" });
+    await riderPage.waitForURL(/\/rider\/dashboard\/active-order/, { timeout: 15000 });
 
     await expect(riderPage.getByRole("button", { name: /^Confirm pickup$/i })).toBeVisible({ timeout: 15000 });
-    const watchCountAfterAccept = await riderPage.evaluate(() => window.__bwGeoWatchCount || 0);
-    expect(watchCountAfterAccept).toBeGreaterThan(0);
+    await expect(riderPage.getByRole("button", { name: /Stop order location sharing/i })).toHaveCount(0);
+    await expect.poll(async () => riderPage.evaluate(() => window.__bwGeoWatchCount || 0), { timeout: 8000 }).toBeGreaterThan(0);
 
     await riderPage.evaluate(() => {
       window.__bwEmitWatchPosition({
@@ -681,8 +680,11 @@ test.describe("BiteWay Real Browser GPS, Search, 5KM Filter, Owner/Branch & Live
         heading: 190
       });
     });
-    await custPage.reload({ waitUntil: "load" });
-    await expect(custPage.locator("body")).toContainText(/rider|pickup|restaurant/i);
+    await expect(custPage.locator("body")).toContainText(/Rider heading to restaurant|Heading to restaurant|E2E Rider/i, {
+      timeout: 12000
+    });
+    await expect(custPage.getByRole("button", { name: /Remove shared location|Stop sharing/i })).toHaveCount(0);
+    await expect(custPage.locator('a[href^="tel:"], a.bw-rider-chat-btn.call')).toHaveCount(0);
 
     // Stage B: Pickup -> Start delivery -> Customer-bound tracking
     await riderPage.getByRole("button", { name: /^Confirm pickup$/i }).click();
@@ -759,6 +761,13 @@ test.describe("BiteWay Real Browser GPS, Search, 5KM Filter, Owner/Branch & Live
     await expect(page.getByText("All channels")).toHaveCount(0);
     await expect(page.getByText("All statuses")).toHaveCount(0);
     await expect(page.getByText(/Loading chats/i)).toHaveCount(0);
+
+    // Account dashboard no longer renders Taste, Favorites & Discovery / Dietary, Budget & Privacy Preferences
+    await page.goto("/account", { waitUntil: "load" });
+    await page.waitForLoadState("networkidle").catch(() => undefined);
+    await expect(page.getByRole("heading", { name: "Saved addresses" })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText("Taste, Favorites & Discovery")).toHaveCount(0);
+    await expect(page.getByText("Dietary, Budget & Privacy Preferences")).toHaveCount(0);
 
     await context.close();
   });
@@ -882,5 +891,78 @@ test.describe("BiteWay Real Browser GPS, Search, 5KM Filter, Owner/Branch & Live
     await expect(page.getByRole("button", { name: /add near smash burger to cart/i })).toBeDisabled();
 
     await context.close();
+  });
+
+  test("10. Admin and Restaurant order price breakdowns display both % off and discount dollar amounts", async ({
+    browser
+  }) => {
+    const seed = loadSeed();
+    const custApi = await createAuthedApiSession(seed.users.customer.email);
+    const adminApi = await createAuthedApiSession(seed.users.admin.email);
+
+    const couponCode = `SAVE10E2E`;
+    const couponRes = await adminApi.post("/api/admin/coupons", {
+      code: couponCode,
+      title: "E2E 10% Coupon",
+      description: "10% off test coupon",
+      discountType: "PERCENT",
+      discountValue: 10,
+      minOrderCents: 0
+    });
+    expect(couponRes.ok(), `Coupon create failed: ${couponRes.status()} ${await couponRes.text()}`).toBeTruthy();
+
+    await custApi.post("/api/customer/cart/items", {
+      menuItemId: seed.restaurants.near.itemId,
+      quantity: 1
+    });
+    const orderRes = await custApi.post("/api/orders", {
+      type: "DELIVERY",
+      addressId: seed.savedAddressId,
+      deliveryLocation: { latitude: 31.521, longitude: 74.362 },
+      paymentMethod: "COD",
+      couponCode,
+      idempotencyKey: `e2e-breakdown-${Date.now()}`
+    });
+    expect(orderRes.ok(), `Order create failed: ${orderRes.status()} ${await orderRes.text()}`).toBeTruthy();
+    const orderJson = await orderRes.json();
+    const orderId = orderJson.data?.id ?? orderJson.data?.order?.id;
+    expect(orderId).toBeTruthy();
+    const orderRef = String(orderId).slice(-8).toUpperCase();
+
+    // Restaurant owner orders view shows both 20% OFF and -$2.40 saved + original/discounted subtotal
+    const ownerContext = await browser.newContext({ viewport: { width: 1366, height: 820 } });
+    const ownerPage = await ownerContext.newPage();
+    await uiLogin(ownerPage, seed.users.ownerNear.email);
+    await ownerPage.goto("/restaurant/dashboard", { waitUntil: "load" });
+    await ownerPage.waitForLoadState("networkidle").catch(() => undefined);
+    const ordersTab = ownerPage.getByRole("navigation", { name: "Restaurant navigation" }).getByRole("button", { name: /^Orders/i });
+    await expect(ordersTab).toBeVisible({ timeout: 15000 });
+    await ordersTab.click();
+    await expect(ownerPage.locator(".owner-order-list")).toContainText(`#${orderRef}`, { timeout: 15000 });
+    await expect(ownerPage.locator(".owner-order-list")).toContainText("20% OFF · -$2.40 saved");
+    await expect(ownerPage.locator(".owner-order-list")).toContainText("$12.00");
+    await expect(ownerPage.locator(".owner-order-list")).toContainText("$9.60");
+    await expect(ownerPage.locator(".owner-order-list")).toContainText(couponCode);
+    await ownerContext.close();
+
+    // Admin orders view shows applied coupon in list row, details summary, Price breakdown, and search
+    const adminContext = await browser.newContext({ viewport: { width: 1366, height: 820 } });
+    const adminPage = await adminContext.newPage();
+    await uiLogin(adminPage, seed.users.admin.email);
+    await adminPage.goto("/admin/orders", { waitUntil: "load" });
+    await adminPage.waitForLoadState("networkidle").catch(() => undefined);
+    const targetRow = adminPage.locator(".admin-order-row", { hasText: `#${orderRef}` }).first();
+    await expect(targetRow).toBeVisible({ timeout: 15000 });
+    await expect(targetRow).toContainText(`Coupon: ${couponCode}`);
+    await targetRow.click();
+    const detailsPanel = adminPage.locator(".admin-order-details");
+    await expect(detailsPanel).toContainText("Price breakdown", { timeout: 15000 });
+    await expect(detailsPanel).toContainText(couponCode);
+    await expect(detailsPanel).toContainText("20% OFF · -$2.40 saved");
+    await expect(detailsPanel).toContainText("$12.00");
+    await expect(detailsPanel).toContainText("$9.60");
+    await adminContext.close();
+
+    await Promise.all([custApi.dispose(), adminApi.dispose()]);
   });
 });
