@@ -3,7 +3,9 @@ import type { AuthenticatedRequest } from "../types/auth";
 import { User } from "../models/User";
 import { Restaurant } from "../models/Restaurant";
 import { AuthError } from "../utils/authErrors";
+import { LocationAuditLog } from "../models/LocationAuditLog";
 import { AdminRestaurantError } from "../utils/adminRestaurantErrors";
+import { effectiveDeliveryRadiusKm, fromGeoJsonPoint, validateLatLng } from "../utils/geospatial";
 import { getPrivateDocumentStorage } from "../utils/privateDocumentStorage";
 import { readRestaurantDocument, storeRestaurantDocument, type RestaurantDocumentInput } from "../utils/restaurantDocumentStorage";
 import { validateRestaurantId } from "../validation/adminRestaurantValidation";
@@ -202,9 +204,17 @@ async function ownerDashboardData(userId: string, restaurantId?: string) {
       operatingHours: restaurant.operatingHours,
       operatingSchedule: restaurant.operatingSchedule ?? null,
       isAvailable: restaurant.isAvailable !== false,
-      deliveryCoverageKm: restaurant.deliveryCoverageKm ?? 10,
+      deliveryCoverageKm: effectiveDeliveryRadiusKm(restaurant.deliveryCoverageKm),
+      configuredDeliveryCoverageKm: restaurant.deliveryCoverageKm ?? 5,
       deliveryArea: restaurant.deliveryArea ?? "",
       defaultPrepMinutes: restaurant.defaultPrepMinutes ?? 25,
+      location: Array.isArray(restaurant.location?.coordinates) && restaurant.location.coordinates.length === 2
+        ? {
+            longitude: Number(restaurant.location.coordinates[0]),
+            latitude: Number(restaurant.location.coordinates[1])
+          }
+        : null,
+      locationUpdatedAt: restaurant.locationUpdatedAt ?? null,
       galleryImages: (restaurant.galleryImages ?? []).map((img: any) => ({
         documentId: img.documentId,
         originalName: img.originalName,
@@ -242,7 +252,11 @@ type RestaurantProfileFilter = {
   status?: { $in: Array<"PENDING" | "APPROVED" | "REJECTED" | "SUSPENDED" | "ACTIVE"> };
 };
 
-async function updateRestaurantProfileRecord(filter: RestaurantProfileFilter, input: unknown) {
+async function updateRestaurantProfileRecord(
+  filter: RestaurantProfileFilter,
+  input: unknown,
+  actor?: { actorId: string; actorRole: "RESTAURANT_OWNER" | "SUPER_ADMIN" | "ADMIN" | "STAFF" }
+) {
     const body = input as Record<string, unknown>;
     if (typeof body !== "object" || body === null || Array.isArray(body)) {
       throw new AuthError(400, "VALIDATION_ERROR", "Request body must be a JSON object.");
@@ -254,6 +268,11 @@ async function updateRestaurantProfileRecord(filter: RestaurantProfileFilter, in
     const unsupported = Object.keys(body).filter((key) => !allowed.has(key));
     if (unsupported.length) throw new AuthError(400, "VALIDATION_ERROR", "Request contains unsupported fields.", unsupported);
     if (Object.keys(body).length === 0) throw new AuthError(400, "VALIDATION_ERROR", "At least one restaurant profile field must be provided.");
+
+    const existingRestaurant = await Restaurant.findOne(filter).select("address location deliveryCoverageKm ownerId").lean();
+    if (!existingRestaurant) {
+      throw new AdminRestaurantError(404, "NOT_FOUND", "Restaurant was not found.");
+    }
 
     const update: Record<string, unknown> = {};
     const textFields: Array<[string, number, number]> = [
@@ -292,10 +311,10 @@ async function updateRestaurantProfileRecord(filter: RestaurantProfileFilter, in
     }
     if ("deliveryCoverageKm" in body) {
       const km = Number(body.deliveryCoverageKm);
-      if (!Number.isFinite(km) || km < 1 || km > 100) {
-        throw new AuthError(400, "VALIDATION_ERROR", "Delivery coverage must be 1–100 km.", ["deliveryCoverageKm"]);
+      if (!Number.isFinite(km) || km < 0.5 || km > 5) {
+        throw new AuthError(400, "VALIDATION_ERROR", "Delivery coverage must be between 0.5 km and 5 km.", ["deliveryCoverageKm"]);
       }
-      update.deliveryCoverageKm = Math.round(km);
+      update.deliveryCoverageKm = Math.round(km * 10) / 10;
     }
     if ("deliveryArea" in body) {
       if (typeof body.deliveryArea !== "string" || body.deliveryArea.length > 200) {
@@ -317,14 +336,15 @@ async function updateRestaurantProfileRecord(filter: RestaurantProfileFilter, in
     }
     if ("location" in body) {
       const loc = body.location as Record<string, unknown> | null;
-      if (
-        !loc || typeof loc !== "object" || Array.isArray(loc) ||
-        typeof loc.latitude !== "number" || !Number.isFinite(loc.latitude) || loc.latitude < -90 || loc.latitude > 90 ||
-        typeof loc.longitude !== "number" || !Number.isFinite(loc.longitude) || loc.longitude < -180 || loc.longitude > 180
-      ) {
+      if (!loc || typeof loc !== "object" || Array.isArray(loc)) {
         throw new AuthError(400, "VALIDATION_ERROR", "Restaurant location coordinates are invalid.", ["location"]);
       }
-      update.location = { type: "Point", coordinates: [loc.longitude, loc.latitude] };
+      const validated = validateLatLng(loc.latitude, loc.longitude, "location");
+      update.location = { type: "Point", coordinates: [validated.longitude, validated.latitude] };
+      update.locationUpdatedAt = new Date();
+      if (actor?.actorId) {
+        update.locationUpdatedBy = actor.actorId;
+      }
     }
 
     let logoInput: RestaurantDocumentInput | undefined;
@@ -354,6 +374,27 @@ async function updateRestaurantProfileRecord(filter: RestaurantProfileFilter, in
       { new: true, runValidators: true }
     );
     if (!saved) throw new AdminRestaurantError(409, "INVALID_STATUS_TRANSITION", "Restaurant changed while the profile was being saved.");
+    if ("location" in update || "address" in update || "deliveryCoverageKm" in update) {
+      const prevLoc = fromGeoJsonPoint(existingRestaurant.location);
+      const nextLoc = fromGeoJsonPoint(saved.location);
+      const actorUserId = actor?.actorId ?? saved.ownerId?.toString();
+      if (actorUserId) {
+        await LocationAuditLog.create({
+          actorId: actorUserId,
+          actorRole: actor?.actorRole ?? "RESTAURANT_OWNER",
+          restaurantId: saved._id,
+          action: "RESTAURANT_LOCATION_UPDATE",
+          previousAddress: existingRestaurant.address ?? null,
+          newAddress: saved.address ?? null,
+          ...(prevLoc ? { previousLocation: prevLoc } : {}),
+          ...(nextLoc ? { newLocation: nextLoc } : {}),
+          previousRadiusKm: existingRestaurant.deliveryCoverageKm ?? null,
+          newRadiusKm: saved.deliveryCoverageKm ?? null,
+          source: "OWNER_SETTINGS",
+          at: new Date()
+        }).catch(() => undefined);
+      }
+    }
     if (saved.ownerId) {
       const ownerUserId = saved.ownerId.toString();
       await (async () => {
@@ -402,7 +443,8 @@ export async function updateRestaurantOwnerProfile(req: Request, res: Response, 
     if (!restaurant) throw new AuthError(403, "FORBIDDEN", "An approved restaurant is required to edit its profile.");
     await updateRestaurantProfileRecord(
       { _id: restaurant._id.toString(), ownerId: userId, status: { $in: ["APPROVED", "ACTIVE"] } },
-      req.body
+      req.body,
+      { actorId: userId, actorRole: "RESTAURANT_OWNER" }
     );
     res.json({ success: true, message: "Restaurant profile updated successfully.", data: await ownerDashboardData(userId) });
   } catch (error) { next(error); }
@@ -428,7 +470,11 @@ export async function updateAdminManagedRestaurantProfile(req: Request, res: Res
     const restaurant = await Restaurant.findById(restaurantId).select("_id ownerId").lean();
     if (!restaurant) throw new AdminRestaurantError(404, "NOT_FOUND", "Restaurant was not found.");
     if (!restaurant.ownerId) throw new AdminRestaurantError(409, "VALIDATION_ERROR", "This restaurant has no participating owner.");
-    await updateRestaurantProfileRecord({ _id: restaurantId }, req.body);
+    await updateRestaurantProfileRecord(
+      { _id: restaurantId },
+      req.body,
+      { actorId: String((req as AuthenticatedRequest).authenticatedUserId ?? restaurant.ownerId), actorRole: "SUPER_ADMIN" }
+    );
     res.json({
       success: true,
       message: "Restaurant profile updated successfully.",

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Header } from "@/components/layout/Header";
+import { useCustomerLocation } from "@/context/CustomerLocationContext";
 import { CustomerFooter } from "@/components/layout/CustomerFooter";
 import { GlobalSearchBar } from "@/components/search/GlobalSearchBar";
 import { MenuItemCard } from "@/components/restaurant/MenuItemCard";
@@ -38,6 +39,7 @@ function priceDollars(cents: number): string {
 
 export default function GlobalSearchPage() {
   const router = useRouter();
+  const { confirmedLocation, locationRevision, hydrated } = useCustomerLocation();
   const [initialized, setInitialized] = useState(false);
 
   const [inputQuery, setInputQuery] = useState("");
@@ -83,7 +85,7 @@ export default function GlobalSearchPage() {
   }, []);
 
   useEffect(() => {
-    if (!initialized) return;
+    if (!initialized || !hydrated) return;
     const params = new URLSearchParams();
     if (appliedQuery) params.set("q", appliedQuery);
     if (scope !== "all") params.set("type", scope);
@@ -114,6 +116,7 @@ export default function GlobalSearchPage() {
     const controller = new AbortController();
     setLoading(true);
     setError("");
+    setData(null);
 
     searchGlobal(
       {
@@ -128,6 +131,7 @@ export default function GlobalSearchPage() {
         maxPriceCents: maxCents !== undefined && Number.isFinite(maxCents) && maxCents >= 0 ? maxCents : undefined,
         minRating: ratingVal !== undefined && Number.isFinite(ratingVal) && ratingVal > 0 ? ratingVal : undefined,
         availableOnly,
+        ...(confirmedLocation ? { latitude: confirmedLocation.latitude, longitude: confirmedLocation.longitude } : {}),
         page,
         limit: scope === "all" ? 12 : 18
       },
@@ -150,9 +154,12 @@ export default function GlobalSearchPage() {
     appliedQuery,
     availableOnly,
     category,
+    confirmedLocation,
     cuisine,
     dietary,
+    hydrated,
     initialized,
+    locationRevision,
     maxPriceDollars,
     minPriceDollars,
     minRating,

@@ -170,6 +170,7 @@ export async function notifyRiderOffer(assignmentId: mongoose.Types.ObjectId | s
     RiderProfile.findById(assignment.riderId).select("userId").lean(),
     Order.findById(assignment.orderId).select("_id restaurantId").lean()
   ]);
+  const restaurant = order ? await Restaurant.findById(order.restaurantId).select("ownerId").lean() : null;
   const rider = profile ? await User.findById(profile.userId).select("_id role").lean() : null;
   if (!rider || !order) return;
   const ref = reference(order._id);
@@ -194,7 +195,7 @@ export async function notifyRiderOffer(assignmentId: mongoose.Types.ObjectId | s
     event: "OFFERED",
     updatedAt
   });
-  emitRestaurantOrderUpdate(order.restaurantId.toString(), null, {
+  emitRestaurantOrderUpdate(order.restaurantId.toString(), restaurant?.ownerId?.toString() ?? null, {
     orderId: order._id.toString(),
     deliveryId: assignment.deliveryId.toString(),
     assignmentStatus: "OFFERED",
@@ -565,6 +566,42 @@ export async function notifyAssignmentExhausted(deliveryId: mongoose.Types.Objec
     deliveryId: deliveryId.toString(),
     assignmentStatus: "EXHAUSTED",
     event: "ASSIGNMENT_EXHAUSTED",
+    updatedAt
+  });
+}
+
+export async function notifyNoEligibleRider(deliveryId: mongoose.Types.ObjectId | string): Promise<void> {
+  const delivery = await Delivery.findById(deliveryId).select("orderId").lean();
+  if (!delivery) return;
+  const parties = await orderParties(delivery.orderId);
+  const ref = reference(delivery.orderId);
+  const event: OrderEvent = {
+    orderId: delivery.orderId,
+    type: "OPERATIONAL_ALERT",
+    title: "No nearby rider available yet",
+    message: `No approved online rider is currently available for delivery order #${ref}. Assignment will retry automatically.`,
+    key: `delivery:${deliveryId}:no-rider-available`,
+    link: "/admin/orders",
+    metadata: { orderReference: ref, status: "PENDING" }
+  };
+  const notifications = parties?.owner ? [inputFor(parties.owner, { ...event, link: "/restaurant/dashboard" }, "DELIVERY")] : [];
+  for (const admin of await activeAdmins()) notifications.push(inputFor(admin, event, "DELIVERY"));
+  await createNotifications(notifications);
+  const updatedAt = new Date().toISOString();
+  if (parties?.order?.restaurantId) {
+    emitRestaurantOrderUpdate(parties.order.restaurantId.toString(), parties.owner?._id.toString(), {
+      orderId: delivery.orderId.toString(),
+      deliveryId: deliveryId.toString(),
+      assignmentStatus: "PENDING",
+      event: "NO_RIDER_AVAILABLE",
+      updatedAt
+    });
+  }
+  emitAdminLiveUpdate({
+    orderId: delivery.orderId.toString(),
+    deliveryId: deliveryId.toString(),
+    assignmentStatus: "PENDING",
+    event: "NO_RIDER_AVAILABLE",
     updatedAt
   });
 }

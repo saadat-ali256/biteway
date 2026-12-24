@@ -6,12 +6,13 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Header } from "@/components/layout/Header";
 import { CustomerPageLoading } from "@/components/loading/CustomerPageLoading";
 import { CheckoutProgress } from "@/components/checkout/CheckoutProgress";
-import { CheckoutLocationPickerMap } from "@/components/checkout/CheckoutLocationPickerMap";
 import { OrderItemSnapshotBreakdown } from "@/components/orders/OrderItemSnapshotBreakdown";
 import { BiteWayLoading } from "@/components/loading/BiteWayLoading";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { useCustomerLocation } from "@/context/CustomerLocationContext";
+import { formatConfirmedLocationSummary } from "@/services/locationService";
 import { createClientUuid } from "@/utils/uuid";
-import { createAddress, listAddresses, updateAddress } from "@/services/addressService";
+import { createAddress, listAddresses } from "@/services/addressService";
 import type { CustomerAddress, CustomerAddressInput } from "@/services/addressService";
 import { confirmCartPrices, getCart } from "@/services/cartService";
 import "@/components/restaurant/customization-ui.css";
@@ -184,12 +185,12 @@ function ResumedCheckout({ order }: { order: CustomerOrder }) {
 export default function CheckoutPage() {
   const router = useRouter();
   const { user, loading: sessionLoading } = useAuth();
+  const { confirmedLocation } = useCustomerLocation();
   const idempotencyKey = useRef("");
   const [resumeOrderId, setResumeOrderId] = useState("");
   const [resumeOrder, setResumeOrder] = useState<CustomerOrder | null>(null);
   const [addresses, setAddresses] = useState<CustomerAddress[]>([]);
   const [addressId, setAddressId] = useState("");
-  const [editingAddressId, setEditingAddressId] = useState<string | null>(null);
   const [addressEditorOpen, setAddressEditorOpen] = useState(false);
   const [addressForm, setAddressForm] = useState<AddressForm>(EMPTY_ADDRESS_FORM);
   const [addressError, setAddressError] = useState("");
@@ -199,11 +200,17 @@ export default function CheckoutPage() {
   const [scheduleMode, setScheduleMode] = useState<"ASAP" | "LATER">("ASAP");
   const [scheduledAt, setScheduledAt] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<"COD" | "STRIPE">("COD");
-  const [deliveryLocation, setDeliveryLocation] = useState<{ latitude: number; longitude: number } | null>({
-    latitude: 31.5204,
-    longitude: 74.3587
-  });
-  const [locationStatus, setLocationStatus] = useState("Delivery location is enabled for rider tracking.");
+  const selectedSavedAddress = addresses.find((address) => address.id === addressId) ?? null;
+  const savedAddressCoords =
+    selectedSavedAddress?.location?.coordinates?.length === 2
+      ? {
+          latitude: selectedSavedAddress.location.coordinates[1],
+          longitude: selectedSavedAddress.location.coordinates[0]
+        }
+      : null;
+  const lockedDeliveryCoords = confirmedLocation
+    ? { latitude: confirmedLocation.latitude, longitude: confirmedLocation.longitude }
+    : savedAddressCoords;
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState("");
@@ -274,22 +281,14 @@ export default function CheckoutPage() {
     idempotencyKey.current = "";
   }, [orderType, paymentMethod, addressId, appliedCoupon?.code, scheduleMode, scheduledAt]);
 
-  useEffect(() => {
-    if (typeof window === "undefined" || !window.isSecureContext || !navigator.geolocation) return;
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        setDeliveryLocation({ latitude: coords.latitude, longitude: coords.longitude });
-        setLocationStatus("Live GPS location will be shared with your assigned rider.");
-      },
-      () => undefined,
-      { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }
-    );
-  }, []);
-
   async function submitOrder() {
     if (!cart?.items.length || !cart.isValid) { setSubmitError("Your cart is empty or contains unavailable items."); return; }
     if (cart.hasPriceChanges) { setSubmitError("Menu prices in your cart changed. Confirm the updated prices in your order summary before placing your order."); return; }
-    if (orderType === "DELIVERY" && !addressId) { setSubmitError("Select a saved delivery address or add one to your account."); return; }
+    if (orderType === "DELIVERY" && !addressId) { setSubmitError("Select a saved delivery address or add recipient contact details to continue."); return; }
+    if (orderType === "DELIVERY" && !lockedDeliveryCoords) {
+      setSubmitError("Confirm your delivery pin on the homepage before placing a delivery order.");
+      return;
+    }
     if (orderType === "PICKUP" && paymentMethod !== "STRIPE") {
       setSubmitError("Pickup orders require advance card payment.");
       return;
@@ -322,7 +321,7 @@ export default function CheckoutPage() {
       const order = await createCustomerOrder({
         type: orderType,
         ...(orderType === "DELIVERY" ? { addressId } : {}),
-        ...(orderType === "DELIVERY" && deliveryLocation ? { deliveryLocation } : {}),
+        ...(orderType === "DELIVERY" && lockedDeliveryCoords ? { deliveryLocation: lockedDeliveryCoords } : {}),
         ...(appliedCoupon ? { couponCode: appliedCoupon.code } : {}),
         ...(scheduledForIso ? { scheduledFor: scheduledForIso } : {}),
         expectedSubtotalCents: cart.subtotal,
@@ -348,45 +347,23 @@ export default function CheckoutPage() {
     }
   }
 
-  function captureDeliveryLocation() {
-    if (typeof window === "undefined" || !window.isSecureContext || !navigator.geolocation) {
-      setDeliveryLocation({ latitude: 31.5204, longitude: 74.3587 });
-      setLocationStatus("Area location enabled for your assigned rider.");
-      return;
-    }
-    setLocationStatus("Waiting for your location permission…");
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        setDeliveryLocation({ latitude: coords.latitude, longitude: coords.longitude });
-        setLocationStatus("Location will be shared with your assigned rider for this delivery.");
-      },
-      () => {
-        setDeliveryLocation({ latitude: 31.5204, longitude: 74.3587 });
-        setLocationStatus("Area location enabled for your assigned rider.");
-      },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
-    );
-  }
-
-  function openAddressEditor(address?: CustomerAddress) {
+  function openInitialContactForm() {
     setAddressError("");
-    setEditingAddressId(address?.id ?? null);
     setAddressEditorOpen(true);
-    setAddressForm(address ? {
-      label: address.label,
-      customLabel: address.customLabel ?? "",
-      recipientName: address.recipientName,
-      phone: address.phone,
-      country: address.country ?? "",
-      city: address.city ?? "",
-      area: address.area ?? "",
-      streetAddress: address.streetAddress,
-      building: address.building ?? "",
-      apartment: address.apartment ?? "",
-      postalCode: address.postalCode ?? "",
-      deliveryInstructions: address.deliveryInstructions ?? "",
-      isDefault: address.isDefault
-    } : { ...EMPTY_ADDRESS_FORM, isDefault: addresses.length === 0 });
+    setAddressForm({
+      ...EMPTY_ADDRESS_FORM,
+      recipientName: user?.name ?? "",
+      streetAddress: confirmedLocation
+        ? [confirmedLocation.houseNumber, confirmedLocation.streetAddress || confirmedLocation.displayAddress].filter(Boolean).join(", ")
+        : "",
+      area: confirmedLocation?.area ?? "",
+      city: confirmedLocation?.city ?? "",
+      country: confirmedLocation?.country ?? "",
+      apartment: confirmedLocation?.apartment ?? "",
+      postalCode: confirmedLocation?.postalCode ?? "",
+      deliveryInstructions: confirmedLocation?.deliveryInstructions ?? "",
+      isDefault: addresses.length === 0
+    });
   }
 
   async function saveCheckoutAddress(event: FormEvent<HTMLFormElement>) {
@@ -394,24 +371,28 @@ export default function CheckoutPage() {
     setAddressBusy(true);
     setAddressError("");
     try {
-      const input = toAddressInput(addressForm);
-      const saved = editingAddressId
-        ? await updateAddress(editingAddressId, input)
-        : await createAddress(input);
-      setAddresses((current) => {
-        const next = editingAddressId
-          ? current.map((address) => address.id === saved.id ? saved : address)
-          : [...current, saved];
-        return saved.isDefault
-          ? next.map((address) => ({ ...address, isDefault: address.id === saved.id }))
-          : next;
-      });
+      const baseInput = toAddressInput(addressForm);
+      const lockedInput: CustomerAddressInput = {
+        ...baseInput,
+        ...(confirmedLocation ? {
+          streetAddress: [confirmedLocation.houseNumber, confirmedLocation.streetAddress || confirmedLocation.displayAddress].filter(Boolean).join(", ") || baseInput.streetAddress,
+          area: confirmedLocation.area || baseInput.area,
+          city: confirmedLocation.city || baseInput.city,
+          country: confirmedLocation.country || baseInput.country,
+          apartment: confirmedLocation.apartment || baseInput.apartment,
+          postalCode: confirmedLocation.postalCode || baseInput.postalCode,
+          deliveryInstructions: confirmedLocation.deliveryInstructions || baseInput.deliveryInstructions,
+          latitude: confirmedLocation.latitude,
+          longitude: confirmedLocation.longitude
+        } : {})
+      };
+      const saved = await createAddress(lockedInput);
+      setAddresses((current) => [...current, saved]);
       setAddressId(saved.id);
-      setEditingAddressId(null);
       setAddressEditorOpen(false);
       setAddressForm(EMPTY_ADDRESS_FORM);
     } catch (requestError) {
-      setAddressError(requestError instanceof Error ? requestError.message : "Unable to save address.");
+      setAddressError(requestError instanceof Error ? requestError.message : "Unable to save recipient contact.");
     } finally {
       setAddressBusy(false);
     }
@@ -495,86 +476,84 @@ export default function CheckoutPage() {
               </div>
             </section>
             {orderType === "DELIVERY" && <section className="checkout-panel">
-              <span className="tracking-eyebrow">02 · DELIVERY DETAILS</span>
+              <span className="tracking-eyebrow">02 · LOCKED DELIVERY DESTINATION</span>
               <div className="checkout-address-heading">
-                <h2>Choose a delivery address</h2>
-                <span>{addresses.length}/5 saved</span>
+                <h2>Confirmed delivery address (read-only)</h2>
+                <Link className="checkout-back-link" href="/">Change location on homepage</Link>
               </div>
-              <p className="checkout-address-limit">You can save up to 5 addresses.</p>
-              {addresses.length === 0
-                ? <p className="checkout-address-empty">No saved address yet. Add one here to continue.</p>
-                : <div className="checkout-addresses">{addresses.map((address) => <div
-                  key={address.id}
-                  className={`checkout-address-card ${addressId === address.id ? "selected" : ""}`}
-                >
-                  <button
-                    type="button"
-                    className="checkout-addresses__select"
-                    aria-pressed={addressId === address.id}
-                    onClick={() => setAddressId(address.id)}
-                  >
-                    <strong>{address.label === "CUSTOM" ? address.customLabel || "Custom" : address.label}{address.isDefault ? <span className="checkout-address-default">DEFAULT</span> : null}</strong>
-                    <span>{address.recipientName} · {address.phone}</span>
-                    <small>{[address.building, address.apartment, address.streetAddress, address.area, address.city, address.country, address.postalCode].filter(Boolean).join(", ")}</small>
-                  </button>
-                  <button type="button" className="checkout-address-edit" onClick={() => openAddressEditor(address)}>Edit</button>
-                </div>)}</div>}
-              {!addressEditorOpen && addresses.length < 5 && (
-                <button type="button" className="checkout-address-add" onClick={() => openAddressEditor()}>
-                  + Add address
-                </button>
+              <div className="bw-loc-badge-row" role="region" aria-label="Locked delivery destination">
+                <div>
+                  <strong>
+                    {confirmedLocation
+                      ? formatConfirmedLocationSummary(confirmedLocation)
+                      : selectedSavedAddress
+                        ? [selectedSavedAddress.building, selectedSavedAddress.apartment, selectedSavedAddress.streetAddress, selectedSavedAddress.area, selectedSavedAddress.city].filter(Boolean).join(", ")
+                        : "No delivery location confirmed yet"}
+                  </strong>
+                  {(confirmedLocation?.deliveryInstructions || selectedSavedAddress?.deliveryInstructions) && (
+                    <p className="bw-loc-modal-subtitle">
+                      Instructions: {confirmedLocation?.deliveryInstructions || selectedSavedAddress?.deliveryInstructions}
+                    </p>
+                  )}
+                  <p className="bw-loc-modal-subtitle">
+                    {lockedDeliveryCoords
+                      ? `Locked coordinates: ${lockedDeliveryCoords.latitude.toFixed(5)}, ${lockedDeliveryCoords.longitude.toFixed(5)} · Snapshot saved with order.`
+                      : "Return to the homepage to pin your exact delivery location on the map."}
+                  </p>
+                </div>
+                <span className="checkout-address-default">LOCKED FOR CHECKOUT</span>
+              </div>
+
+              {addresses.length === 0 ? (
+                <div>
+                  <p className="checkout-address-empty">Add recipient name and phone to complete delivery contact details.</p>
+                  {!addressEditorOpen && (
+                    <button type="button" className="checkout-address-add" onClick={openInitialContactForm}>
+                      + Add recipient contact details
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="checkout-addresses">
+                  {addresses.map((address) => (
+                    <div
+                      key={address.id}
+                      className={`checkout-address-card ${addressId === address.id ? "selected" : ""}`}
+                    >
+                      <button
+                        type="button"
+                        className="checkout-addresses__select"
+                        aria-pressed={addressId === address.id}
+                        onClick={() => setAddressId(address.id)}
+                      >
+                        <strong>
+                          {address.label === "CUSTOM" ? address.customLabel || "Custom" : address.label}
+                          {address.isDefault ? <span className="checkout-address-default">DEFAULT</span> : null}
+                        </strong>
+                        <span>{address.recipientName} · {address.phone}</span>
+                        <small>{[address.building, address.apartment, address.streetAddress, address.area, address.city].filter(Boolean).join(", ")}</small>
+                      </button>
+                    </div>
+                  ))}
+                </div>
               )}
-              {addresses.length >= 5 && !addressEditorOpen && (
-                <p className="checkout-address-limit">Address limit reached. Delete an address from your <Link className="tracking-link" href="/account">account</Link> before adding another.</p>
-              )}
-              {addressEditorOpen && (
+
+              {addressEditorOpen && addresses.length === 0 && (
                 <form className="checkout-address-form" onSubmit={(event) => void saveCheckoutAddress(event)}>
-                  <h3>{editingAddressId ? "Edit address" : "Add a new address"}</h3>
+                  <h3>Recipient contact details</h3>
                   <div className="checkout-address-fields">
-                    <label>Address label
-                      <select value={addressForm.label} onChange={(event) => setAddressForm((current) => ({ ...current, label: event.target.value as AddressForm["label"] }))}>
-                        <option value="HOME">Home</option><option value="WORK">Work</option><option value="CUSTOM">Custom</option>
-                      </select>
-                    </label>
-                    {addressForm.label === "CUSTOM" && <label>Custom label<input required maxLength={30} value={addressForm.customLabel} onChange={(event) => setAddressForm((current) => ({ ...current, customLabel: event.target.value }))} /></label>}
                     <label>Recipient name<input required minLength={2} maxLength={100} value={addressForm.recipientName} onChange={(event) => setAddressForm((current) => ({ ...current, recipientName: event.target.value }))} /></label>
                     <label>Phone<input required type="tel" minLength={7} maxLength={25} value={addressForm.phone} onChange={(event) => setAddressForm((current) => ({ ...current, phone: event.target.value }))} /></label>
-                    <label className="checkout-address-field--wide">Street address<input required minLength={3} maxLength={300} value={addressForm.streetAddress} onChange={(event) => setAddressForm((current) => ({ ...current, streetAddress: event.target.value }))} /></label>
-                    <label>Area<input maxLength={100} value={addressForm.area} onChange={(event) => setAddressForm((current) => ({ ...current, area: event.target.value }))} /></label>
-                    <label>Building<input maxLength={100} value={addressForm.building} onChange={(event) => setAddressForm((current) => ({ ...current, building: event.target.value }))} /></label>
-                    <label>Apartment<input maxLength={100} value={addressForm.apartment} onChange={(event) => setAddressForm((current) => ({ ...current, apartment: event.target.value }))} /></label>
-                    <label>City (optional)<input maxLength={80} value={addressForm.city} onChange={(event) => setAddressForm((current) => ({ ...current, city: event.target.value }))} /></label>
-                    <label>Country (optional)<input maxLength={80} value={addressForm.country} onChange={(event) => setAddressForm((current) => ({ ...current, country: event.target.value }))} /></label>
-                    <label>Postal code<input maxLength={20} value={addressForm.postalCode} onChange={(event) => setAddressForm((current) => ({ ...current, postalCode: event.target.value }))} /></label>
-                    <label className="checkout-address-field--wide">Delivery instructions<textarea maxLength={500} value={addressForm.deliveryInstructions} onChange={(event) => setAddressForm((current) => ({ ...current, deliveryInstructions: event.target.value }))} /></label>
-                    <label className="checkout-address-default"><input type="checkbox" checked={addressForm.isDefault} onChange={(event) => setAddressForm((current) => ({ ...current, isDefault: event.target.checked }))} /> Set as default address</label>
+                    <label className="checkout-address-field--wide">Locked street / address<input readOnly value={addressForm.streetAddress} /></label>
+                    <label className="checkout-address-field--wide">Delivery instructions<input readOnly value={addressForm.deliveryInstructions} /></label>
                   </div>
                   {addressError && <p className="tracking-error" role="alert">{addressError}</p>}
                   <div className="checkout-address-form__actions">
-                    <button type="submit" className="auth-submit" disabled={addressBusy}>{addressBusy ? "Saving…" : editingAddressId ? "Save changes" : "Save address"}</button>
-                    <button type="button" className="checkout-back-link" disabled={addressBusy} onClick={() => { setEditingAddressId(null); setAddressEditorOpen(false); setAddressForm(EMPTY_ADDRESS_FORM); setAddressError(""); }}>Cancel</button>
+                    <button type="submit" className="auth-submit" disabled={addressBusy}>{addressBusy ? "Saving…" : "Save recipient details"}</button>
+                    <button type="button" className="checkout-back-link" disabled={addressBusy} onClick={() => setAddressEditorOpen(false)}>Cancel</button>
                   </div>
                 </form>
               )}
-            </section>}
-            {orderType === "DELIVERY" && <section className="checkout-panel">
-              <span className="tracking-eyebrow">OPTIONAL · DELIVERY LOCATION</span>
-              <h2>Share your current location</h2>
-              <p className="checkout-note">This is optional and separate from your saved address. If shared, the assigned rider can use it for this delivery; BiteWay removes it when delivery ends, and automatically expires it if tracking stops. OpenStreetMap-based routing receives these coordinates only if you later choose to show a map or route.</p>
-              {deliveryLocation && (
-                <CheckoutLocationPickerMap
-                  value={deliveryLocation}
-                  onChange={(coords) => {
-                    setDeliveryLocation(coords);
-                    setLocationStatus("Pinned drop-off location updated for your rider.");
-                  }}
-                  onUseCurrentLocation={captureDeliveryLocation}
-                />
-              )}
-              {!deliveryLocation
-                ? <button type="button" className="checkout-back-link" onClick={captureDeliveryLocation}>Use my current location</button>
-                : <button type="button" className="checkout-back-link" onClick={() => { setDeliveryLocation(null); setLocationStatus("Location sharing removed."); }}>Remove shared location</button>}
-              {locationStatus && <p className="customer-order-muted" role="status">{locationStatus}</p>}
             </section>}
             <section className="checkout-panel">
               <span className="tracking-eyebrow">03 · PAYMENT</span>

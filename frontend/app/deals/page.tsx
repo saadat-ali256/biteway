@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Header } from "@/components/layout/Header";
 import { MenuItemCard } from "@/components/restaurant/MenuItemCard";
+import { useCustomerLocation } from "@/context/CustomerLocationContext";
+import { formatConfirmedLocationSummary } from "@/services/locationService";
 import { productDealCardModel } from "@/components/restaurant/productDealCardModel";
 import { apiAssetUrl } from "@/services/apiClient";
 import {
@@ -24,6 +26,7 @@ interface DealCardEntry {
 }
 
 export default function DealsPage() {
+  const { confirmedLocation, locationRevision, hydrated, openLocationModal } = useCustomerLocation();
   const [productDeals, setProductDeals] = useState<PublicProductDeal[]>([]);
   const [menuDealCards, setMenuDealCards] = useState<DealCardEntry[]>([]);
   const [campaignDeals, setCampaignDeals] = useState<PromotionalDeal[]>([]);
@@ -34,12 +37,19 @@ export default function DealsPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
+    if (!hydrated) return;
     const controller = new AbortController();
+    const coords = confirmedLocation
+      ? { latitude: confirmedLocation.latitude, longitude: confirmedLocation.longitude }
+      : null;
     setLoading(true);
     setError("");
+    setProductDeals([]);
+    setMenuDealCards([]);
+    setCampaignDeals([]);
     Promise.allSettled([
-      getPublicProductDeals(controller.signal),
-      getPublicDeals(controller.signal)
+      getPublicProductDeals(coords, controller.signal),
+      getPublicDeals(coords, controller.signal)
     ])
       .then(async ([productResult, promoResult]) => {
         if (controller.signal.aborted) return;
@@ -99,7 +109,7 @@ export default function DealsPage() {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [retry]);
+  }, [confirmedLocation, hydrated, locationRevision, retry]);
 
   const allProductCards = useMemo<DealCardEntry[]>(() => {
     const couponCards = productDeals.map((deal) => {
@@ -157,6 +167,12 @@ export default function DealsPage() {
         </div>
         <Link className="commerce-action secondary" href="/restaurants">Explore restaurants</Link>
       </div>
+      <div className="bw-loc-badge-row">
+        <span>{confirmedLocation ? `Deals near: ${formatConfirmedLocationSummary(confirmedLocation)}` : "Showing deals across all areas"}</span>
+        <button type="button" className="commerce-action secondary" onClick={openLocationModal}>
+          {confirmedLocation ? "Change Location" : "Filter within 5 km"}
+        </button>
+      </div>
       <div className="deals-page-toolbar">
         <label><span className="sr-only">Search deals</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search dish, restaurant or offer" /></label>
         <label><span className="sr-only">Filter by category</span><select value={category} onChange={(event) => setCategory(event.target.value)}><option value="">All categories</option>{categories.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
@@ -164,7 +180,11 @@ export default function DealsPage() {
       <p className="deals-page-note">Only active, approved deals are shown. Any coupon discounts and final pricing are verified at checkout.</p>
       {loading && <p className="menu-catalog-state" role="status">Loading current deals…</p>}
       {error && <div className="commerce-empty" role="alert"><p className="commerce-error">{error}</p><button type="button" className="commerce-action" onClick={() => setRetry((current) => current + 1)}>Try again</button></div>}
-      {!loading && !error && !hasAnyVisible && <div className="commerce-empty"><h2>No deals found</h2><p>{search || category ? "Try a different search or category." : "There are no active deals right now. Check back soon."}</p></div>}
+      {!loading && !error && !hasAnyVisible && (
+        confirmedLocation
+          ? <div className="commerce-empty"><h2>No restaurants deliver to this location yet.</h2><p>No active deals deliver within 5 km of your selected location.</p><button type="button" className="commerce-action" onClick={openLocationModal}>Change Location</button></div>
+          : <div className="commerce-empty"><h2>No deals found</h2><p>{search || category ? "Try a different search or category." : "There are no active deals right now. Check back soon."}</p></div>
+      )}
       {!loading && !error && visibleProductCards.length > 0 && <>
         <div className="menu-catalog-results-heading"><h2>Active product deals</h2><span>{visibleProductCards.length} {visibleProductCards.length === 1 ? "offer" : "offers"}</span></div>
         <div className="menu-product-grid">{visibleProductCards.map((entry) => (

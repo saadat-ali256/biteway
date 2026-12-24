@@ -281,17 +281,26 @@ export async function setRiderDeliveryLocationConsent(deliveryId: string, enable
   return response.data;
 }
 
-export async function updateRiderLocation(location: { latitude: number; longitude: number }): Promise<void> {
+export interface RiderGpsPayload {
+  latitude: number;
+  longitude: number;
+  accuracy?: number;
+  heading?: number;
+  speed?: number;
+  recordedAt?: string;
+}
+
+export async function updateRiderLocation(location: RiderGpsPayload): Promise<void> {
   const response = await apiClient.post<{ success: boolean }>("/api/rider/location", location);
   if (!response.success) throw new Error("Unable to update rider location.");
 }
 
-export async function updateRiderAvailabilityLocation(location: { latitude: number; longitude: number }): Promise<void> {
+export async function updateRiderAvailabilityLocation(location: RiderGpsPayload): Promise<void> {
   const response = await apiClient.post<{ success: boolean }>("/api/rider/availability/location", location);
   if (!response.success) throw new Error("Unable to update rider availability location.");
 }
 
-export async function updateRiderDeliveryLocation(deliveryId: string, location: { latitude: number; longitude: number }): Promise<void> {
+export async function updateRiderDeliveryLocation(deliveryId: string, location: RiderGpsPayload): Promise<void> {
   const response = await apiClient.post<{ success: boolean }>(
     `/api/rider/deliveries/${encodeURIComponent(deliveryId)}/location`,
     location

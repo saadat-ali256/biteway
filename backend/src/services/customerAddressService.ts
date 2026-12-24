@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import { CustomerAddress } from "../models/CustomerAddress";
+import { parseLocationPayload, toGeoJsonPoint, validateLatLng } from "../utils/geospatial";
 import { RiderError } from "../utils/riderErrors";
 
 const MAX_CUSTOMER_ADDRESSES = 5;
@@ -17,6 +18,8 @@ export interface AddressInput {
   apartment?: string;
   postalCode?: string;
   deliveryInstructions?: string;
+  location?: { type: "Point"; coordinates: [number, number] };
+  locationConfirmedAt?: Date;
   isDefault?: boolean;
 }
 
@@ -25,7 +28,7 @@ export function validateAddressInput(body: unknown): AddressInput {
     throw new RiderError(400, "VALIDATION_ERROR", "Request body must be a JSON object.");
   }
   const input = body as Record<string, unknown>;
-  const allowed = new Set(["label", "customLabel", "recipientName", "phone", "country", "city", "area", "streetAddress", "building", "apartment", "postalCode", "deliveryInstructions", "isDefault"]);
+  const allowed = new Set(["label", "customLabel", "recipientName", "phone", "country", "city", "area", "streetAddress", "building", "apartment", "postalCode", "deliveryInstructions", "latitude", "longitude", "location", "isDefault"]);
   const unsupported = Object.keys(input).filter((key) => !allowed.has(key));
   if (unsupported.length) throw new RiderError(400, "VALIDATION_ERROR", "Request contains unsupported fields.", unsupported);
 
@@ -65,6 +68,10 @@ export function validateAddressInput(body: unknown): AddressInput {
   if (input.isDefault !== undefined && typeof input.isDefault !== "boolean") {
     throw new RiderError(400, "VALIDATION_ERROR", "isDefault must be a boolean.", ["isDefault"]);
   }
+  let parsedPoint = parseLocationPayload(input.location, "location");
+  if (!parsedPoint && (input.latitude !== undefined || input.longitude !== undefined)) {
+    parsedPoint = validateLatLng(input.latitude, input.longitude, "coordinates");
+  }
   return {
     label: (input.label as AddressInput["label"] | undefined) ?? "HOME",
     ...(cleaned.customLabel ? { customLabel: cleaned.customLabel } : {}),
@@ -78,6 +85,7 @@ export function validateAddressInput(body: unknown): AddressInput {
     ...(cleaned.apartment ? { apartment: cleaned.apartment } : {}),
     ...(cleaned.postalCode ? { postalCode: cleaned.postalCode } : {}),
     ...(cleaned.deliveryInstructions ? { deliveryInstructions: cleaned.deliveryInstructions } : {}),
+    ...(parsedPoint ? { location: toGeoJsonPoint(parsedPoint), locationConfirmedAt: new Date() } : {}),
     isDefault: input.isDefault === true
   };
 }

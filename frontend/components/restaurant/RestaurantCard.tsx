@@ -44,8 +44,10 @@ export function RestaurantCard({ restaurant }: { restaurant: Restaurant }) {
         {restaurant.description && <p className="restaurant-discovery-description">{restaurant.description}</p>}
       </div>
       <small className="restaurant-discovery-address">
+        {typeof restaurant.distanceKm === "number" ? `${restaurant.distanceKm.toFixed(1)} km away · ` : ""}
+        {restaurant.matchedBranch?.name ? `${restaurant.matchedBranch.name} · ` : ""}
         {restaurant.deliveryArea ? `${restaurant.deliveryArea} · ` : ""}
-        {restaurant.address}
+        {restaurant.matchedBranch?.address || restaurant.address}
         {restaurant.defaultPrepMinutes ? ` · ~${restaurant.defaultPrepMinutes} min` : ""}
       </small>
     </div>

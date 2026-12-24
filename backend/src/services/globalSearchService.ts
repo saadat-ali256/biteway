@@ -60,6 +60,9 @@ interface AiSearchExpansion {
   correctedQuery: string | null;
 }
 
+import { parseOptionalQueryCoordinates, type EligibilityMatch } from "../utils/geospatial";
+import { findEligibleRestaurantsNearPoint } from "./restaurantGeoService";
+
 const PUBLIC_RESTAURANT_STATUSES = ["APPROVED", "ACTIVE"] as const;
 
 function parseOptionalNonNegInt(raw: unknown, field: string, max: number): number | null {
@@ -114,6 +117,10 @@ export function parseGlobalSearchOptions(rawQuery: unknown) {
   const minRating = parseOptionalRating(qObj.minRating);
   const availableOnly = qObj.availableOnly === "true" || qObj.availableOnly === true;
   const useAi = qObj.ai !== "false";
+  const coords = parseOptionalQueryCoordinates({
+    latitude: qObj.latitude,
+    longitude: qObj.longitude
+  });
 
   const maxLimit = type === "all" ? 24 : 36;
   const defaultLimit = type === "all" ? 12 : 18;
@@ -132,6 +139,7 @@ export function parseGlobalSearchOptions(rawQuery: unknown) {
     minRating,
     availableOnly,
     useAi,
+    coords,
     ...pagination
   };
 }
@@ -339,14 +347,23 @@ export async function executeGlobalSearch(
   }
 
   // Load ratings, approved restaurants, community settings, site promos, and active deals in parallel
+  const baseRestFilter = {
+    status: { $in: [...PUBLIC_RESTAURANT_STATUSES] },
+    ...(options.restaurantId ? { _id: options.restaurantId } : {})
+  };
+  const eligibilityByRestaurantId = new Map<string, EligibilityMatch>();
   const [ratingMap, allApprovedRestaurants, allMenuItemsRaw, communitySettings, siteSettings] = await Promise.all([
     loadRestaurantRatingMap(),
-    Restaurant.find({
-      status: { $in: [...PUBLIC_RESTAURANT_STATUSES] },
-      ...(options.restaurantId ? { _id: options.restaurantId } : {})
-    })
-      .select("_id name description address cuisineCategory operatingHours status isAvailable createdAt logo.documentId logo.mimeType coverImage.documentId coverImage.mimeType")
-      .lean(),
+    options.coords
+      ? findEligibleRestaurantsNearPoint(options.coords, baseRestFilter).then((matches) =>
+          matches.map((m) => {
+            eligibilityByRestaurantId.set(m.restaurant._id.toString(), m.eligibility);
+            return m.restaurant;
+          })
+        )
+      : Restaurant.find(baseRestFilter)
+          .select("_id name description address cuisineCategory operatingHours deliveryCoverageKm status isAvailable location branches createdAt logo.documentId logo.mimeType coverImage.documentId coverImage.mimeType")
+          .lean(),
     MenuItem.find({
       ...(options.restaurantId ? { restaurantId: options.restaurantId } : {})
     })
@@ -996,9 +1013,17 @@ export async function getSearchSuggestions(
   const q = sanitizePlainText(typeof qObj.q === "string" ? qObj.q : "", 100);
   const intent = normalizeSearchQuery(q);
   const cleanQuery = q.replace(/^[@#]+/, "");
+  const coords = parseOptionalQueryCoordinates({
+    latitude: qObj.latitude,
+    longitude: qObj.longitude
+  });
 
   const [approvedRestaurants, communitySettings, trendingLogs, userRecentLogs] = await Promise.all([
-    Restaurant.find({ status: { $in: [...PUBLIC_RESTAURANT_STATUSES] } }).select("_id name cuisineCategory isAvailable").lean(),
+    coords
+      ? findEligibleRestaurantsNearPoint(coords, { status: { $in: [...PUBLIC_RESTAURANT_STATUSES] } }).then((matches) =>
+          matches.map((m) => m.restaurant)
+        )
+      : Restaurant.find({ status: { $in: [...PUBLIC_RESTAURANT_STATUSES] } }).select("_id name cuisineCategory isAvailable").lean(),
     CommunitySettings.findOne({ key: "default" }).select("publicFeedVisible maintenanceMode blockedHashtags").lean(),
     SearchQueryLog.find({ userId: null, lastResultCount: { $gt: 0 } })
       .sort({ hitCount: -1, lastSearchedAt: -1 })

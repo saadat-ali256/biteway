@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { InteractiveLocationMap, type SelectedMapPoint } from "@/components/location/InteractiveLocationMap";
 import { apiClient } from "@/services/apiClient";
 import "@/components/payouts/payout-ui.css";
 
@@ -9,6 +10,7 @@ export interface RestaurantBranchRecord {
   name: string;
   address: string;
   phone: string;
+  deliveryRadiusKm?: number;
   location: { latitude: number; longitude: number } | null;
   isActive: boolean;
 }
@@ -20,12 +22,13 @@ export function RestaurantBranchesPanel() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [showForm, setShowForm] = useState(false);
+  const [editingBranchId, setEditingBranchId] = useState<string | null>(null);
 
   const [name, setName] = useState("");
   const [address, setAddress] = useState("");
   const [phone, setPhone] = useState("");
-  const [latitude, setLatitude] = useState("");
-  const [longitude, setLongitude] = useState("");
+  const [deliveryRadiusKm, setDeliveryRadiusKm] = useState("5");
+  const [branchPin, setBranchPin] = useState<{ latitude: number; longitude: number } | null>(null);
 
   const loadBranches = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
@@ -48,48 +51,69 @@ export function RestaurantBranchesPanel() {
     return () => controller.abort();
   }, [loadBranches]);
 
-  function useCurrentGps() {
-    if (typeof window === "undefined" || !navigator.geolocation) {
-      setError("Geolocation is unavailable in this browser.");
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setLatitude(pos.coords.latitude.toFixed(6));
-        setLongitude(pos.coords.longitude.toFixed(6));
-        setNotice("Branch GPS coordinates captured.");
-        setError("");
-      },
-      () => setError("Unable to read GPS coordinates. You can enter latitude and longitude manually."),
-      { enableHighAccuracy: true, timeout: 10000 }
-    );
+  function openCreateForm() {
+    setEditingBranchId(null);
+    setName("");
+    setAddress("");
+    setPhone("");
+    setDeliveryRadiusKm("5");
+    setBranchPin(null);
+    setError("");
+    setNotice("");
+    setShowForm(true);
   }
 
-  async function handleAdd(e: FormEvent<HTMLFormElement>) {
+  function openEditForm(branch: RestaurantBranchRecord) {
+    setEditingBranchId(branch.id);
+    setName(branch.name);
+    setAddress(branch.address);
+    setPhone(branch.phone ?? "");
+    setDeliveryRadiusKm(String(Math.min(5, branch.deliveryRadiusKm ?? 5)));
+    setBranchPin(branch.location);
+    setError("");
+    setNotice("");
+    setShowForm(true);
+  }
+
+  function handleBranchMapChange(next: SelectedMapPoint) {
+    setBranchPin({ latitude: next.latitude, longitude: next.longitude });
+    if (next.geocoded?.displayName) {
+      setAddress(next.geocoded.displayName.slice(0, 300));
+    }
+  }
+
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy) return;
+    if (!branchPin) {
+      setError("Please place the branch pin on the map, search an address, or detect GPS before saving.");
+      return;
+    }
     setBusy(true);
     setError("");
     setNotice("");
     try {
-      const hasCoords = latitude.trim() !== "" && longitude.trim() !== "";
-      await apiClient.post("/api/restaurant-owner/branches", {
+      const payload = {
         name: name.trim(),
         address: address.trim(),
         ...(phone.trim() ? { phone: phone.trim() } : {}),
-        ...(hasCoords ? { latitude: Number(latitude), longitude: Number(longitude) } : {}),
+        latitude: branchPin.latitude,
+        longitude: branchPin.longitude,
+        deliveryRadiusKm: Math.max(0.5, Math.min(5, Number(deliveryRadiusKm) || 5)),
         isActive: true
-      });
-      setName("");
-      setAddress("");
-      setPhone("");
-      setLatitude("");
-      setLongitude("");
+      };
+      if (editingBranchId) {
+        await apiClient.patch(`/api/restaurant-owner/branches/${encodeURIComponent(editingBranchId)}`, payload);
+        setNotice("Branch location and delivery settings updated.");
+      } else {
+        await apiClient.post("/api/restaurant-owner/branches", payload);
+        setNotice("Branch added with independent pin coordinates and radius.");
+      }
+      setEditingBranchId(null);
       setShowForm(false);
-      setNotice("Branch added. Nearest-branch order routing is active.");
       await loadBranches();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to add branch.");
+      setError(err instanceof Error ? err.message : "Unable to save branch.");
     } finally {
       setBusy(false);
     }
@@ -126,14 +150,18 @@ export function RestaurantBranchesPanel() {
   }
 
   return (
-    <section className="payout-panel csp-inline-d1ce17b43adb" aria-label="Restaurant branches" >
+    <section className="payout-panel csp-inline-d1ce17b43adb" aria-label="Restaurant branches">
       <div className="payout-panel-head">
         <div>
           <span className="payout-eyebrow">MULTI-BRANCH ROUTING</span>
           <h3>Restaurant Branches</h3>
-          <p>Add multiple branches with GPS coordinates. Orders automatically route to the branch closest to the customer.</p>
+          <p>Each branch keeps its own address, movable map pin, and delivery radius (up to 5 km).</p>
         </div>
-        <button type="button" className="payout-btn-primary" onClick={() => setShowForm((v) => !v)}>
+        <button
+          type="button"
+          className="payout-btn-primary"
+          onClick={() => (showForm ? setShowForm(false) : openCreateForm())}
+        >
           {showForm ? "Cancel" : "+ Add branch"}
         </button>
       </div>
@@ -142,7 +170,7 @@ export function RestaurantBranchesPanel() {
       {notice && <p className="payout-msg-success" role="status">{notice}</p>}
 
       {showForm && (
-        <form className="payout-form-grid" onSubmit={(e) => void handleAdd(e)}>
+        <form className="payout-form-grid" onSubmit={(e) => void handleSubmit(e)}>
           <label>
             Branch name
             <input required minLength={2} maxLength={120} placeholder="e.g. DHA Phase 5 Branch" value={name} onChange={(e) => setName(e.target.value)} />
@@ -156,19 +184,30 @@ export function RestaurantBranchesPanel() {
             <input required minLength={5} maxLength={300} placeholder="Street, block, area, city" value={address} onChange={(e) => setAddress(e.target.value)} />
           </label>
           <label>
-            Latitude (for nearest-order matching)
-            <input type="number" step="any" placeholder="31.5204" value={latitude} onChange={(e) => setLatitude(e.target.value)} />
+            Delivery radius (0.5–5 km)
+            <input
+              type="number"
+              step="0.5"
+              min="0.5"
+              max="5"
+              value={deliveryRadiusKm}
+              onChange={(e) => setDeliveryRadiusKm(e.target.value)}
+            />
           </label>
-          <label>
-            Longitude
-            <input type="number" step="any" placeholder="74.3587" value={longitude} onChange={(e) => setLongitude(e.target.value)} />
-          </label>
+          <div className="csp-inline-d7ae553bc555">
+            <InteractiveLocationMap
+              value={branchPin}
+              radiusKm={Math.max(0.5, Math.min(5, Number(deliveryRadiusKm) || 5))}
+              compact
+              gpsButtonLabel="Detect Branch GPS"
+              searchPlaceholder="Search branch street or plaza"
+              pinHint="Move or drag this pin independently of the main restaurant."
+              onChange={handleBranchMapChange}
+            />
+          </div>
           <div className="csp-inline-f6ae60762483">
-            <button type="button" className="payout-btn-secondary" onClick={useCurrentGps}>
-              Use current GPS location
-            </button>
-            <button type="submit" className="payout-btn-primary" disabled={busy}>
-              {busy ? "Saving…" : "Save branch"}
+            <button type="submit" className="payout-btn-primary" disabled={busy || !branchPin}>
+              {busy ? "Saving…" : editingBranchId ? "Confirm & Save Branch" : "Confirm & Add Branch"}
             </button>
           </div>
         </form>
@@ -177,7 +216,7 @@ export function RestaurantBranchesPanel() {
       {loading ? (
         <p className="csp-inline-e7bbc1ed139d">Loading branches…</p>
       ) : branches.length === 0 ? (
-        <p className="csp-inline-e7bbc1ed139d">No additional branches added yet. Main restaurant address is used for all orders.</p>
+        <p className="csp-inline-e7bbc1ed139d">No additional branches added yet. Main restaurant location is used for orders.</p>
       ) : (
         <div className="payout-accounts-list">
           {branches.map((b) => (
@@ -191,10 +230,14 @@ export function RestaurantBranchesPanel() {
                 </strong>
                 <small>{b.address}{b.phone ? ` · ${b.phone}` : ""}</small>
                 <small>
-                  {b.location ? `GPS: ${b.location.latitude.toFixed(4)}, ${b.location.longitude.toFixed(4)}` : "GPS not set"}
+                  {b.location ? `Pin: ${b.location.latitude.toFixed(5)}, ${b.location.longitude.toFixed(5)}` : "Pin not set"}
+                  {` · Radius: ${b.deliveryRadiusKm ?? 5} km`}
                 </small>
               </div>
               <div className="payout-account-actions">
+                <button type="button" className="payout-btn-secondary" disabled={busy} onClick={() => openEditForm(b)}>
+                  Edit Pin
+                </button>
                 <button type="button" className="payout-btn-secondary" disabled={busy} onClick={() => void toggleActive(b)}>
                   {b.isActive ? "Pause" : "Activate"}
                 </button>

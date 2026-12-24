@@ -11,7 +11,7 @@ import {
   BITEWAY_PENDING_CHAT_STORAGE_KEY,
   type OpenLiveChatPayload
 } from "@/services/floatingDockEvents";
-import type { ChatChannelType } from "@/services/chatService";
+import { prefetchMyConversations, type ChatChannelType } from "@/services/chatService";
 import "./floating-chat-dock.css";
 
 function headerTitleForChannel(channelType?: ChatChannelType): { title: string; subtitle: string } {
@@ -36,6 +36,11 @@ export function FloatingLiveChatWidget() {
   const { user } = useAuth();
   const drawerRef = useRef<HTMLElement | null>(null);
   const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (!user || user.role === "SUPER_ADMIN" || user.role === "ADMIN") return;
+    prefetchMyConversations(user.id);
+  }, [user]);
   const [requestToken, setRequestToken] = useState(0);
   const [initialConversationId, setInitialConversationId] = useState<string | undefined>(undefined);
   const [autoOpenParams, setAutoOpenParams] = useState<{

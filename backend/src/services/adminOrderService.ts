@@ -256,7 +256,7 @@ export async function getAdminLiveMap() {
   const orderIds = deliveries.map((d) => d.orderId);
   const restaurantIds = [...new Set(deliveries.map((d) => d.restaurantId.toString()))];
   const [orders, restaurants, activeRiderProfiles, consentedLocations] = await Promise.all([
-    orderIds.length ? Order.find({ _id: { $in: orderIds } }).select("_id status type branchName branchAddress branchLocation").lean() : [],
+    orderIds.length ? Order.find({ _id: { $in: orderIds } }).select("_id status type branchName branchAddress branchLocation deliveryAddressSnapshot").lean() : [],
     restaurantIds.length ? Restaurant.find({ _id: { $in: restaurantIds } }).select("_id name address location").lean() : [],
     RiderProfile.find({ status: "APPROVED", availabilityStatus: { $in: ["ONLINE", "BUSY"] } })
       .select("_id userId name availabilityStatus vehicleType vehicleMakeModel availabilityLocationSharingEnabled availabilityLocationConsentAt +availabilityLocation")
@@ -287,9 +287,23 @@ export async function getAdminLiveMap() {
       const locPoint = delivery.riderLocation;
       const locUpdatedAt = locPoint?.updatedAt instanceof Date ? locPoint.updatedAt : null;
       const consented = consentedLocationByOrderId.get(delivery.orderId.toString());
+      const snapshotCoords =
+        typeof (order as any)?.deliveryAddressSnapshot?.latitude === "number" &&
+        typeof (order as any)?.deliveryAddressSnapshot?.longitude === "number"
+          ? {
+              longitude: Number((order as any).deliveryAddressSnapshot.longitude),
+              latitude: Number((order as any).deliveryAddressSnapshot.latitude)
+            }
+          : null;
       const deliveryLocation = consented?.location?.coordinates?.length === 2
         ? { longitude: consented.location.coordinates[0], latitude: consented.location.coordinates[1] }
-        : null;
+        : snapshotCoords;
+      const trackingStage =
+        ["PICKED_UP", "OUT_FOR_DELIVERY"].includes(delivery.deliveryStatus)
+          ? "STAGE_B_TO_CUSTOMER"
+          : delivery.deliveryStatus === "ACCEPTED"
+            ? "STAGE_A_TO_RESTAURANT"
+            : "AWAITING_ASSIGNMENT";
       const branchLocation =
         order?.branchLocation?.latitude != null && order?.branchLocation?.longitude != null
           ? { longitude: order.branchLocation.longitude, latitude: order.branchLocation.latitude }
@@ -315,6 +329,7 @@ export async function getAdminLiveMap() {
         orderStatus: order?.status ?? null,
         deliveryStatus: delivery.deliveryStatus,
         assignmentStatus: delivery.assignmentStatus,
+        trackingStage,
         hasCustomerLocationConsent: Boolean(consented),
         deliveryLocation,
         restaurant: restaurant ? {

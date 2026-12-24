@@ -7,7 +7,9 @@ export interface RestaurantDiscoveryOptions {
   search?: string;
   cuisineCategory?: string;
   location?: string;
-  sortBy?: "name" | "createdAt";
+  latitude?: number;
+  longitude?: number;
+  sortBy?: "name" | "createdAt" | "distance";
   sortOrder?: "asc" | "desc";
 }
 
@@ -72,6 +74,10 @@ export async function getRestaurantPage(
   if (options.search) query.set("search", options.search);
   if (options.cuisineCategory) query.set("cuisineCategory", options.cuisineCategory);
   if (options.location) query.set("location", options.location);
+  if (typeof options.latitude === "number" && typeof options.longitude === "number") {
+    query.set("latitude", String(options.latitude));
+    query.set("longitude", String(options.longitude));
+  }
   if (options.sortBy) query.set("sortBy", options.sortBy);
   if (options.sortOrder) query.set("sortOrder", options.sortOrder);
   const queryString = query.toString();
@@ -99,16 +105,31 @@ export async function getRestaurants(signal?: AbortSignal): Promise<Restaurant[]
   return result.restaurants;
 }
 
-export async function getRestaurantMenu(restaurantId: string, signal?: AbortSignal): Promise<RestaurantMenu> {
-  const response = await apiClient.get<ApiResponse<RestaurantMenu>>(`/api/restaurants/${encodeURIComponent(restaurantId)}/menu`, signal);
+export async function getRestaurantMenu(
+  restaurantId: string,
+  signalOrCoords?: AbortSignal | { latitude: number; longitude: number } | null,
+  signalArg?: AbortSignal
+): Promise<RestaurantMenu> {
+  const isSignal = signalOrCoords instanceof AbortSignal;
+  const coords = !isSignal && signalOrCoords ? signalOrCoords : null;
+  const signal = isSignal ? signalOrCoords : signalArg;
+  const qs = coords ? `?latitude=${encodeURIComponent(String(coords.latitude))}&longitude=${encodeURIComponent(String(coords.longitude))}` : "";
+  const response = await apiClient.get<ApiResponse<RestaurantMenu>>(`/api/restaurants/${encodeURIComponent(restaurantId)}/menu${qs}`, signal);
   if (!response.success || !response.data || !Array.isArray(response.data.items)) {
     throw new Error("The restaurant menu API returned an unexpected response.");
   }
   return response.data;
 }
 
-export async function getRestaurantHighlights(signal?: AbortSignal): Promise<PublicHighlightsResult> {
-  const response = await apiClient.get<ApiResponse<PublicHighlightsResult>>("/api/restaurants/highlights", signal);
+export async function getRestaurantHighlights(
+  signalOrCoords?: AbortSignal | { latitude: number; longitude: number } | null,
+  signalArg?: AbortSignal
+): Promise<PublicHighlightsResult> {
+  const isSignal = signalOrCoords instanceof AbortSignal;
+  const coords = !isSignal && signalOrCoords ? signalOrCoords : null;
+  const signal = isSignal ? signalOrCoords : signalArg;
+  const qs = coords ? `?latitude=${encodeURIComponent(String(coords.latitude))}&longitude=${encodeURIComponent(String(coords.longitude))}` : "";
+  const response = await apiClient.get<ApiResponse<PublicHighlightsResult>>(`/api/restaurants/highlights${qs}`, signal);
   if (!response.success || !response.data) {
     throw new Error("The highlights API returned an unexpected response.");
   }

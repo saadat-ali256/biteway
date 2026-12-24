@@ -156,19 +156,16 @@ export function LiveTrackingMap({
   const routeTargetWaypoints = useMemo<LatLngCoord[]>(() => {
     if (isTerminal) return [];
     const pickedUp = deliveryStatus === "PICKED_UP" || deliveryStatus === "OUT_FOR_DELIVERY";
-    if (riderLocation && pickedUp && deliveryLocation) {
-      return [riderLocation, deliveryLocation];
+    if (pickedUp) {
+      if (riderLocation && deliveryLocation) return [riderLocation, deliveryLocation];
+      if (restaurantLocation && deliveryLocation) return [restaurantLocation, deliveryLocation];
+      return [];
     }
-    if (riderLocation && !pickedUp && restaurantLocation && deliveryLocation) {
-      return [riderLocation, restaurantLocation, deliveryLocation];
-    }
+    // Stage A: strictly Rider -> Restaurant before pickup confirmation
     if (riderLocation && restaurantLocation) {
       return [riderLocation, restaurantLocation];
     }
-    if (riderLocation && deliveryLocation) {
-      return [riderLocation, deliveryLocation];
-    }
-    if (restaurantLocation && deliveryLocation) {
+    if (restaurantLocation && deliveryLocation && deliveryStatus !== "ACCEPTED") {
       return [restaurantLocation, deliveryLocation];
     }
     return [];
@@ -529,12 +526,26 @@ export function LiveTrackingMap({
     return "Waiting";
   }, [deliveryStatus, estimatedPrepMinutes, orderStatus, routeState, routeSummary]);
 
+  const straightLineDistanceMeters = useMemo(() => {
+    if (isTerminal || routeTargetWaypoints.length < 2) return null;
+    return haversineDistanceMeters(
+      routeTargetWaypoints[0],
+      routeTargetWaypoints[routeTargetWaypoints.length - 1]
+    );
+  }, [isTerminal, routeTargetWaypoints]);
+
   const distanceDisplay = useMemo(() => {
     if (isTerminal) return "--";
-    if (routeState === "unavailable") return "Unavailable";
+    if (routeSummary && routeSummary.isRoadRoute) {
+      return `${formatDistanceLabel(routeSummary.distanceMeters)} road`;
+    }
+    if (routeState === "unavailable" && straightLineDistanceMeters !== null) {
+      return `${formatDistanceLabel(straightLineDistanceMeters)} direct`;
+    }
     if (routeSummary) return formatDistanceLabel(routeSummary.distanceMeters);
+    if (straightLineDistanceMeters !== null) return `${formatDistanceLabel(straightLineDistanceMeters)} direct`;
     return "--";
-  }, [isTerminal, routeState, routeSummary]);
+  }, [isTerminal, routeState, routeSummary, straightLineDistanceMeters]);
 
   return (
     <div className="bw-live-map-shell bw-maplibre-shell">
@@ -633,7 +644,7 @@ export function LiveTrackingMap({
       ) : (
         <div className="bw-map-hud-bottom">
           <div className="bw-hud-metric">
-            <span>Est. delivery</span>
+            <span>{deliveryStatus === "ACCEPTED" ? "Est. pickup ETA" : "Est. delivery"}</span>
             <strong>{etaDisplay}</strong>
           </div>
           <div className="bw-hud-metric">
@@ -649,19 +660,19 @@ export function LiveTrackingMap({
                   : "Inactive"
                 : riderLocation
                   ? gpsFreshness.label
-                  : deliveryStatus === "ACCEPTED"
-                    ? "Waiting rider GPS"
+                  : deliveryStatus === "ACCEPTED" || deliveryStatus === "PICKED_UP" || deliveryStatus === "OUT_FOR_DELIVERY"
+                    ? "GPS unavailable"
                     : "Awaiting dispatch"}
             </strong>
           </div>
           <div className="bw-hud-legend">
             <span>
               <Route size={13} aria-hidden="true" />
-              {routeState === "ready"
-                ? "Road route"
+              {routeState === "ready" && routeSummary?.isRoadRoute
+                ? `Road route${straightLineDistanceMeters !== null ? ` (${formatDistanceLabel(straightLineDistanceMeters)} straight-line)` : ""}`
                 : routeState === "unavailable"
-                  ? "Route unavailable"
-                  : "Road ETA"}
+                  ? "Routing unavailable · straight-line shown"
+                  : "Calculating route"}
             </span>
           </div>
         </div>

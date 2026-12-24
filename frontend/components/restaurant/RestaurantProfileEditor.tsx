@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { apiAssetUrl } from "@/services/apiClient";
 import { AssetImage } from "@/components/common/AssetImage";
+import { InteractiveLocationMap, type SelectedMapPoint } from "@/components/location/InteractiveLocationMap";
 import {
   OPERATING_DAYS,
   deleteRestaurantGalleryImage,
@@ -65,14 +66,18 @@ export function RestaurantProfileEditor({ dashboard, adminRestaurantId, onUpdate
   const [contactPhone, setContactPhone] = useState(dashboard.restaurant.contactPhone ?? "");
   const [contactEmail, setContactEmail] = useState(dashboard.restaurant.contactEmail ?? "");
   const [cuisineCategory, setCuisineCategory] = useState(dashboard.restaurant.cuisineCategory ?? "");
-  const [deliveryCoverageKm, setDeliveryCoverageKm] = useState(String(dashboard.restaurant.deliveryCoverageKm ?? 10));
+  const [deliveryCoverageKm, setDeliveryCoverageKm] = useState(
+    String(Math.min(5, dashboard.restaurant.deliveryCoverageKm ?? 5))
+  );
   const [deliveryArea, setDeliveryArea] = useState(dashboard.restaurant.deliveryArea ?? "");
   const [defaultPrepMinutes, setDefaultPrepMinutes] = useState(String(dashboard.restaurant.defaultPrepMinutes ?? 25));
   const [schedule, setSchedule] = useState<OperatingHours>(() => initialSchedule(dashboard));
   const [isAvailable, setIsAvailable] = useState(dashboard.restaurant.isAvailable);
   const [restaurantLocation, setRestaurantLocation] = useState<{ latitude: number; longitude: number } | null>(
-    dashboard.restaurant.location ?? { latitude: 31.5204, longitude: 74.3587 }
+    dashboard.restaurant.location ?? null
   );
+  const [locationPinSource, setLocationPinSource] = useState<"gps" | "search" | "map_pin" | null>(null);
+  const [locationConfirmed, setLocationConfirmed] = useState(Boolean(dashboard.restaurant.location));
   const [locationStatus, setLocationStatus] = useState("");
   const [logo, setLogo] = useState<File | null>(null);
   const [coverImage, setCoverImage] = useState<File | null>(null);
@@ -95,11 +100,13 @@ export function RestaurantProfileEditor({ dashboard, adminRestaurantId, onUpdate
     setContactPhone(dashboard.restaurant.contactPhone ?? "");
     setContactEmail(dashboard.restaurant.contactEmail ?? "");
     setCuisineCategory(dashboard.restaurant.cuisineCategory ?? "");
-    setDeliveryCoverageKm(String(dashboard.restaurant.deliveryCoverageKm ?? 10));
+    setDeliveryCoverageKm(String(Math.min(5, dashboard.restaurant.deliveryCoverageKm ?? 5)));
     setDeliveryArea(dashboard.restaurant.deliveryArea ?? "");
     setDefaultPrepMinutes(String(dashboard.restaurant.defaultPrepMinutes ?? 25));
     setSchedule(initialSchedule(dashboard));
     setIsAvailable(dashboard.restaurant.isAvailable);
+    setRestaurantLocation(dashboard.restaurant.location ?? null);
+    setLocationConfirmed(Boolean(dashboard.restaurant.location));
     setLogo(null);
     setCoverImage(null);
   }, [dashboard]);
@@ -190,11 +197,11 @@ export function RestaurantProfileEditor({ dashboard, adminRestaurantId, onUpdate
         contactPhone: contactPhone.trim(),
         contactEmail: contactEmail.trim(),
         cuisineCategory: cuisineCategory.trim(),
-        deliveryCoverageKm: Math.max(1, Math.min(100, Number(deliveryCoverageKm) || 10)),
+        deliveryCoverageKm: Math.max(0.5, Math.min(5, Number(deliveryCoverageKm) || 5)),
         deliveryArea: deliveryArea.trim(),
         defaultPrepMinutes: Math.max(5, Math.min(180, Number(defaultPrepMinutes) || 25)),
         isAvailable,
-        ...(restaurantLocation ? { location: restaurantLocation } : {}),
+        ...(restaurantLocation && locationConfirmed ? { location: restaurantLocation } : {}),
         ...(scheduleChanged ? { operatingSchedule: schedule } : {}),
         ...((logo || coverImage) ? {
           documents: {
@@ -252,39 +259,76 @@ export function RestaurantProfileEditor({ dashboard, adminRestaurantId, onUpdate
         <label className="wide">Address<input required minLength={5} maxLength={300} value={address} onChange={(event) => setAddress(event.target.value)} /></label>
         <label>Contact phone<input required minLength={7} maxLength={25} value={contactPhone} onChange={(event) => setContactPhone(event.target.value)} /></label>
         <label>Contact email<input required type="email" value={contactEmail} onChange={(event) => setContactEmail(event.target.value)} /></label>
-        <label>Delivery coverage (km)<input type="number" min="1" max="100" value={deliveryCoverageKm} onChange={(event) => setDeliveryCoverageKm(event.target.value)} /></label>
+        <label>Delivery coverage (0.5–5 km)<input type="number" step="0.5" min="0.5" max="5" value={deliveryCoverageKm} onChange={(event) => setDeliveryCoverageKm(event.target.value)} /></label>
         <label>Default prep time (mins)<input type="number" min="5" max="180" value={defaultPrepMinutes} onChange={(event) => setDefaultPrepMinutes(event.target.value)} /></label>
         <label className="wide">Delivery area / zones<input maxLength={200} placeholder="e.g. Downtown, Gulberg, Model Town" value={deliveryArea} onChange={(event) => setDeliveryArea(event.target.value)} /></label>
-        <div className="wide csp-inline-6ccaf7291f78" >
-          <span className="csp-inline-1d1309a7972b">Restaurant GPS location (for nearest rider matching)</span>
-          <div className="csp-inline-f4c64a14fb6e">
-            <small>{restaurantLocation ? `${restaurantLocation.latitude.toFixed(4)}, ${restaurantLocation.longitude.toFixed(4)}` : "Not set"}</small>
+        <div className="wide owner-schedule-panel" role="region" aria-label="Location and delivery settings">
+          <div>
+            <h3>Location &amp; Delivery Settings</h3>
+            <p>
+              Search your restaurant address, use GPS, or drag the pin to your exact entrance. Your manual pin will never be overwritten automatically by GPS.
+            </p>
+          </div>
+          <InteractiveLocationMap
+            value={restaurantLocation}
+            radiusKm={Math.max(0.5, Math.min(5, Number(deliveryCoverageKm) || 5))}
+            compact
+            gpsButtonLabel="Detect Restaurant GPS"
+            searchPlaceholder="Search restaurant address or street"
+            pinHint="Drag the pin or tap the map to adjust the restaurant's exact position."
+            onChange={(next: SelectedMapPoint) => {
+              setRestaurantLocation({ latitude: next.latitude, longitude: next.longitude });
+              setLocationPinSource(next.source);
+              setLocationConfirmed(false);
+              if (next.geocoded) {
+                if (next.geocoded.displayName) {
+                  setAddress(next.geocoded.displayName.slice(0, 300));
+                }
+                if (next.geocoded.area && !deliveryArea.trim()) {
+                  setDeliveryArea(next.geocoded.area.slice(0, 200));
+                }
+              }
+              setLocationStatus("Pin moved. Click Confirm Location or Save profile to apply changes.");
+            }}
+          />
+          <div className="bw-loc-modal-actions">
+            {restaurantLocation && (
+              <span className="bw-map-pin-coords">
+                Pin: {restaurantLocation.latitude.toFixed(5)}, {restaurantLocation.longitude.toFixed(5)}
+                {locationPinSource ? ` (${locationPinSource.replace("_", " ")})` : ""}
+              </span>
+            )}
             <button
               type="button"
               className="owner-action-pill"
-              onClick={() => {
-                if (typeof window !== "undefined" && window.isSecureContext && navigator.geolocation) {
-                  navigator.geolocation.getCurrentPosition(
-                    ({ coords }) => {
-                      setRestaurantLocation({ latitude: coords.latitude, longitude: coords.longitude });
-                      setLocationStatus("Restaurant GPS location updated.");
-                    },
-                    () => {
-                      setRestaurantLocation({ latitude: 31.5204, longitude: 74.3587 });
-                      setLocationStatus("Using default area location (31.5204, 74.3587).");
-                    },
-                    { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
-                  );
-                } else {
-                  setRestaurantLocation({ latitude: 31.5204, longitude: 74.3587 });
-                  setLocationStatus("Using default area location (31.5204, 74.3587).");
+              disabled={!restaurantLocation || busy}
+              onClick={async () => {
+                if (!restaurantLocation) return;
+                setBusy(true);
+                setError("");
+                setSuccess("");
+                try {
+                  const updated = await updateProfile({
+                    address: address.trim(),
+                    deliveryArea: deliveryArea.trim(),
+                    deliveryCoverageKm: Math.max(0.5, Math.min(5, Number(deliveryCoverageKm) || 5)),
+                    location: restaurantLocation
+                  });
+                  setLocationConfirmed(true);
+                  setLocationStatus("Restaurant location confirmed and saved to database.");
+                  setSuccess("Restaurant location updated and discovery radius refreshed.");
+                  onUpdated(updated);
+                } catch (e) {
+                  setError(e instanceof Error ? e.message : "Unable to save restaurant location.");
+                } finally {
+                  setBusy(false);
                 }
               }}
             >
-              Update restaurant location
+              {locationConfirmed ? "Location Confirmed · Save Update" : "Confirm & Save Location"}
             </button>
           </div>
-          {locationStatus && <small className="csp-inline-bf3d7955a1b6">{locationStatus}</small>}
+          {locationStatus && <small className="csp-inline-bf3d7955a1b6" role="status">{locationStatus}</small>}
         </div>
       </div>
       {!adminRestaurantId && (

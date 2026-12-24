@@ -8,6 +8,8 @@ import { Order } from "../models/Order";
 import { MenuItem } from "../models/MenuItem";
 import { RiderError } from "../utils/riderErrors";
 import { isValidCents } from "../utils/money";
+import { resolveRestaurantDeliveryEligibility, type LatLng } from "../utils/geospatial";
+import { findEligibleRestaurantsNearPoint } from "./restaurantGeoService";
 
 export function calculateCouponDiscountCents(
   coupon: {
@@ -184,7 +186,7 @@ export async function getPublicProductDealMap(items: PublicDealItemInput[]) {
   return buildPublicDealMap(items, coupons);
 }
 
-export async function listPublicProductDeals() {
+export async function listPublicProductDeals(customerPoint?: LatLng | null) {
   const coupons = await findActiveProductCoupons([]);
   if (!coupons.length) return [];
   const clauses = coupons.map((coupon: any) => ({
@@ -194,15 +196,27 @@ export async function listPublicProductDeals() {
       ? { category: { $in: coupon.categories.map((category: string) => new RegExp(`^${category.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i")) } }
       : {})
   }));
-  const restaurants = await Restaurant.find({
+  const baseRestFilter = {
     $or: [
       { status: { $in: ["APPROVED", "ACTIVE"] }, isAvailable: { $ne: false } },
       { status: "PENDING", catalogPreviewEnabled: true }
     ]
-  }).select("_id name address status isAvailable").lean();
+  };
+  let restaurants: any[] = [];
+  const eligibilityMap = new Map<string, ReturnType<typeof resolveRestaurantDeliveryEligibility>>();
+  if (customerPoint) {
+    const matches = await findEligibleRestaurantsNearPoint(customerPoint, baseRestFilter);
+    restaurants = matches.map((entry) => {
+      eligibilityMap.set(entry.restaurant._id.toString(), entry.eligibility);
+      return entry.restaurant;
+    });
+  } else {
+    restaurants = await Restaurant.find(baseRestFilter as any).select("_id name address status isAvailable location branches deliveryCoverageKm").lean();
+  }
   const publicRestaurantIds = restaurants
     .filter((restaurant) => restaurant.status !== "PENDING")
     .map((restaurant) => restaurant._id.toString());
+  if (!publicRestaurantIds.length) return [];
   const restaurantMap = new Map(restaurants.map((restaurant) => [restaurant._id.toString(), restaurant]));
   const items = await MenuItem.find({
     $and: [
@@ -230,6 +244,7 @@ export async function listPublicProductDeals() {
     const restaurant = restaurantMap.get(restaurantId);
     const deal = dealMap.get(`${restaurantId}:${item._id.toString()}`);
     if (!restaurant || !deal) return [];
+    const eligibility = eligibilityMap.get(restaurantId);
     return [{
       ...deal,
       productId: item._id.toString(),
@@ -239,6 +254,7 @@ export async function listPublicProductDeals() {
       restaurantId,
       restaurantName: restaurant.name,
       restaurantAddress: restaurant.address,
+      ...(eligibility ? { distanceKm: eligibility.distanceKm, matchedBranch: eligibility.matchedBranchId ? { id: eligibility.matchedBranchId, name: eligibility.matchedBranchName } : null } : {}),
       imageUrl: item.image?.imageId ? `/api/restaurants/${restaurantId}/menu-images/${item.image.imageId}` : null
     }];
   });

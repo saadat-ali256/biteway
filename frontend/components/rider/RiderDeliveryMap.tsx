@@ -322,11 +322,15 @@ export function RiderDeliveryMap({
         <span><i className="dot restaurant" /> Pickup</span>
         <span><i className="dot rider" /> Your bike</span>
         <span><i className="dot customer" /> Drop-off</span>
-        {routeSummary && (
+        {routeSummary ? (
           <span className="bw-rider-route-pill">
-            {formatDistanceLabel(routeSummary.distanceMeters)} · {formatEtaLabel(routeSummary.durationSeconds)}
+            {formatDistanceLabel(routeSummary.distanceMeters)} road · {formatEtaLabel(routeSummary.durationSeconds)}
           </span>
-        )}
+        ) : routeOrigin && routeDestination ? (
+          <span className="bw-rider-route-pill">
+            {formatDistanceLabel(haversineDistanceMeters(routeOrigin, routeDestination))} direct (road route unavailable)
+          </span>
+        ) : null}
       </div>
     </div>
   );

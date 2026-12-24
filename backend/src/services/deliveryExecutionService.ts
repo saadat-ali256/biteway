@@ -27,6 +27,11 @@ function publicExecution(delivery: any, order: any, restaurant: any, history: an
     orderReference: delivery.orderId.toString().slice(-8).toUpperCase(),
     deliveryStatus: delivery.deliveryStatus,
     assignmentStatus: delivery.assignmentStatus,
+    trackingStage: delivery.deliveryStatus === DELIVERY_STATUS.ACCEPTED
+      ? "STAGE_A_TO_RESTAURANT"
+      : [DELIVERY_STATUS.PICKED_UP, DELIVERY_STATUS.OUT_FOR_DELIVERY].includes(delivery.deliveryStatus)
+        ? "STAGE_B_TO_CUSTOMER"
+        : "STAGE_C_COMPLETED",
     riderLocationSharingEnabled: delivery.riderLocationSharingEnabled === true && delivery.isActive === true,
     acceptedAt: delivery.acceptedAt,
     pickedUpAt: delivery.pickedUpAt,
@@ -117,9 +122,19 @@ async function currentExecution(delivery: any) {
     getRiderPaymentSummary(delivery, order),
     order ? getOrderLifecycle(order, "RIDER", delivery.assignedRiderId?.toString()) : Promise.resolve(null)
   ]);
+  const snapshotDestination =
+    delivery.isActive === true &&
+    delivery.assignmentStatus === ASSIGNMENT_STATUS.ACCEPTED &&
+    typeof order?.deliveryAddressSnapshot?.latitude === "number" &&
+    typeof order?.deliveryAddressSnapshot?.longitude === "number"
+      ? {
+          longitude: Number(order.deliveryAddressSnapshot.longitude),
+          latitude: Number(order.deliveryAddressSnapshot.latitude)
+        }
+      : null;
   const destinationLocation = locationRecord?.location?.coordinates
     ? { longitude: locationRecord.location.coordinates[0], latitude: locationRecord.location.coordinates[1] }
-    : null;
+    : snapshotDestination;
   return publicExecution(delivery, order, restaurant, history, payment, lifecycle?.timeline ?? [], destinationLocation);
 }
 

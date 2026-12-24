@@ -320,12 +320,13 @@ export function OwnerLiveMapPanel({ enabled = true }: { enabled?: boolean }) {
     const restLoc = selectedOrder.branchLocation ?? data?.restaurant.location ?? null;
     const waypoints: LatLngCoord[] = [];
     if (selectedOrder.riderLocation) {
+      const pickedUp = selectedOrder.deliveryStatus === "PICKED_UP" || selectedOrder.deliveryStatus === "OUT_FOR_DELIVERY";
       waypoints.push(selectedOrder.riderLocation);
-      if (selectedOrder.deliveryStatus !== "PICKED_UP" && selectedOrder.deliveryStatus !== "OUT_FOR_DELIVERY" && restLoc) {
+      if (pickedUp && selectedOrder.deliveryLocation) {
+        waypoints.push(selectedOrder.deliveryLocation);
+      } else if (!pickedUp && restLoc) {
         waypoints.push(restLoc);
       }
-      if (selectedOrder.deliveryLocation) waypoints.push(selectedOrder.deliveryLocation);
-      else if (waypoints.length === 1 && restLoc) waypoints.push(restLoc);
     } else if (restLoc && selectedOrder.deliveryLocation) {
       waypoints.push(restLoc, selectedOrder.deliveryLocation);
     }

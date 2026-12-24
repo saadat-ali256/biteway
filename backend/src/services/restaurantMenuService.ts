@@ -13,6 +13,14 @@ import { getPublicProductDealMap } from "./couponService";
 import { getActiveRestaurantPromoDiscountPercent } from "./promotionalDealService";
 import { CustomizationGroup } from "../models/CustomizationGroup";
 import {
+  effectiveDeliveryRadiusKm,
+  parseOptionalQueryCoordinates,
+  resolveRestaurantDeliveryEligibility,
+  type EligibilityMatch,
+  type LatLng
+} from "../utils/geospatial";
+import { findEligibleRestaurantsNearPoint, serializeRestaurantLocationMeta } from "./restaurantGeoService";
+import {
   computeProductCustomizationSummary,
   loadPublicCustomizationGroupsByMenuItems
 } from "./productCustomizationService";
@@ -38,8 +46,9 @@ export function publicMenuItemImageUrl(restaurantId: unknown, item: {
   return item.image?.imageId ? publicImageUrl(restaurantId, item.image.imageId) : null;
 }
 
-function restaurantData(restaurant: any) {
+function restaurantData(restaurant: any, eligibility?: EligibilityMatch | null) {
   const isCatalogPreview = restaurant.status === "PENDING" && restaurant.catalogPreviewEnabled === true;
+  const geoMeta = serializeRestaurantLocationMeta(restaurant, eligibility);
   return {
     id: restaurant._id.toString(),
     name: restaurant.name,
@@ -53,7 +62,7 @@ function restaurantData(restaurant: any) {
     previewLabel: isCatalogPreview
       ? "Catalog Preview — Restaurant Participation Not Confirmed"
       : null,
-    deliveryCoverageKm: restaurant.deliveryCoverageKm ?? 10,
+    ...geoMeta,
     deliveryArea: restaurant.deliveryArea ?? "",
     defaultPrepMinutes: restaurant.defaultPrepMinutes ?? 25,
     logoUrl: restaurant.logo?.documentId && restaurant.logo.mimeType.startsWith("image/") ? `/api/restaurants/${restaurant._id}/images/logo?v=${encodeURIComponent(restaurant.logo.documentId)}` : null,
@@ -86,7 +95,7 @@ function isPublicOrderableMenuItem(item: any, catalogPreview: boolean): boolean 
     (item.priceApprovalStatus == null || item.priceApprovalStatus === "APPROVED");
 }
 
-export async function getPublicRestaurant(restaurantId: string) {
+export async function getPublicRestaurant(restaurantId: string, customerPoint?: LatLng | null) {
   if (!mongoose.Types.ObjectId.isValid(restaurantId)) throw new RiderError(400, "VALIDATION_ERROR", "Restaurant ID is invalid.", ["restaurantId"]);
   const restaurant = await Restaurant.findOne({
     _id: restaurantId,
@@ -96,11 +105,12 @@ export async function getPublicRestaurant(restaurantId: string) {
     ]
   }).lean();
   if (!restaurant) throw new RiderError(404, "NOT_FOUND", "Restaurant was not found or is unavailable.");
-  return restaurantData(restaurant);
+  const eligibility = customerPoint ? resolveRestaurantDeliveryEligibility(restaurant, customerPoint) : null;
+  return restaurantData(restaurant, eligibility);
 }
 
-export async function getPublicRestaurantMenu(restaurantId: string) {
-  const restaurant = await getPublicRestaurant(restaurantId);
+export async function getPublicRestaurantMenu(restaurantId: string, customerPoint?: LatLng | null) {
+  const restaurant = await getPublicRestaurant(restaurantId, customerPoint);
   const itemFilter: Record<string, unknown> = { restaurantId };
   if (restaurant.catalogPreview) {
     itemFilter.isSuggested = true;
@@ -197,17 +207,41 @@ export async function searchPublicMenuItems(query: Record<string, unknown>) {
   const sort = typeof query.sort === "string" ? query.sort : "popular";
   const page = Math.max(1, Math.min(1000, Number(query.page ?? 1) || 1));
   const limit = Math.max(1, Math.min(48, Number(query.limit ?? 24) || 24));
+  const coords = parseOptionalQueryCoordinates({
+    latitude: query.latitude,
+    longitude: query.longitude
+  });
 
-  const restaurants = await Restaurant.find({
+  const baseRestaurantFilter = {
     $or: [
       { status: PUBLIC_STATUS, isAvailable: { $ne: false } },
       { status: "PENDING", catalogPreviewEnabled: true }
     ]
-  })
-    .select("_id name address cuisineCategory isAvailable catalogPreviewEnabled status logo coverImage")
-    .lean();
+  };
+
+  let restaurants: any[] = [];
+  const eligibilityMap = new Map<string, EligibilityMatch>();
+  if (coords) {
+    const matches = await findEligibleRestaurantsNearPoint(coords, baseRestaurantFilter);
+    restaurants = matches.map((entry) => {
+      eligibilityMap.set(entry.restaurant._id.toString(), entry.eligibility);
+      return entry.restaurant;
+    });
+  } else {
+    restaurants = await Restaurant.find(baseRestaurantFilter as any)
+      .select("_id name address cuisineCategory isAvailable catalogPreviewEnabled status deliveryCoverageKm location branches logo coverImage")
+      .lean();
+  }
   const restaurantMap = new Map(restaurants.map((r) => [r._id.toString(), r]));
   const restaurantIds = restaurants.map((r) => r._id);
+
+  if (coords && restaurantIds.length === 0) {
+    return {
+      items: [],
+      categories: [],
+      pagination: { page, limit, total: 0, totalPages: 1 }
+    };
+  }
 
   const previewRestaurantIds = restaurants.filter((restaurant) => restaurant.status === "PENDING" && restaurant.catalogPreviewEnabled === true).map((restaurant) => restaurant._id);
   const activeRestaurantIds = restaurants.filter((restaurant) => restaurant.status !== "PENDING").map((restaurant) => restaurant._id);
@@ -271,7 +305,7 @@ export async function searchPublicMenuItems(query: Record<string, unknown>) {
         const customizationGroups = customGroupsMap.get(item._id.toString()) ?? [];
         const customSummary = computeProductCustomizationSummary(basePrice, customizationGroups);
         return {
-          restaurant: restaurantData(restaurant),
+          restaurant: restaurantData(restaurant, eligibilityMap.get(restaurant._id.toString()) ?? null),
           item: {
             id: item._id.toString(),
             name: item.name,

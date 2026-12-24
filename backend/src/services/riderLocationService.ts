@@ -10,11 +10,20 @@ import {
   emitAdminDeliveryLocationCleared,
   emitCustomerDeliveryLocation,
   emitCustomerDeliveryLocationCleared,
+  emitOrderDeliveryLocation,
+  emitOrderDeliveryLocationCleared,
   emitOwnerDeliveryLocation,
   emitOwnerDeliveryLocationCleared
 } from "./notificationSocket";
 
-type RiderCoordinates = { latitude: number; longitude: number };
+type RiderCoordinates = {
+  latitude: number;
+  longitude: number;
+  accuracy?: number;
+  heading?: number;
+  speed?: number;
+  recordedAt?: Date;
+};
 
 const locationUpdateIntervalMs = 3_000;
 const terminalDeliveryStatuses = [
@@ -28,7 +37,8 @@ function parseCoordinates(input: unknown): RiderCoordinates {
     throw new RiderError(400, "VALIDATION_ERROR", "Location must be a JSON object.");
   }
   const record = input as Record<string, unknown>;
-  const unsupported = Object.keys(record).filter((key) => key !== "latitude" && key !== "longitude");
+  const allowed = new Set(["latitude", "longitude", "accuracy", "heading", "speed", "recordedAt"]);
+  const unsupported = Object.keys(record).filter((key) => !allowed.has(key));
   if (unsupported.length) throw new RiderError(400, "VALIDATION_ERROR", "Location contains unsupported fields.", unsupported);
   if (typeof record.latitude !== "number" || !Number.isFinite(record.latitude) || record.latitude < -90 || record.latitude > 90) {
     throw new RiderError(400, "VALIDATION_ERROR", "Latitude must be between -90 and 90.", ["latitude"]);
@@ -36,7 +46,47 @@ function parseCoordinates(input: unknown): RiderCoordinates {
   if (typeof record.longitude !== "number" || !Number.isFinite(record.longitude) || record.longitude < -180 || record.longitude > 180) {
     throw new RiderError(400, "VALIDATION_ERROR", "Longitude must be between -180 and 180.", ["longitude"]);
   }
-  return { latitude: record.latitude, longitude: record.longitude };
+  let accuracy: number | undefined;
+  if (record.accuracy !== undefined && record.accuracy !== null) {
+    if (typeof record.accuracy !== "number" || !Number.isFinite(record.accuracy) || record.accuracy < 0 || record.accuracy > 5000) {
+      throw new RiderError(400, "VALIDATION_ERROR", "GPS accuracy must be a finite value between 0 and 5000 meters.", ["accuracy"]);
+    }
+    accuracy = Math.round(record.accuracy);
+  }
+  let heading: number | undefined;
+  if (record.heading !== undefined && record.heading !== null) {
+    if (typeof record.heading !== "number" || !Number.isFinite(record.heading) || record.heading < 0 || record.heading > 360) {
+      throw new RiderError(400, "VALIDATION_ERROR", "Heading must be between 0 and 360 degrees.", ["heading"]);
+    }
+    heading = record.heading;
+  }
+  let speed: number | undefined;
+  if (record.speed !== undefined && record.speed !== null) {
+    if (typeof record.speed !== "number" || !Number.isFinite(record.speed) || record.speed < 0 || record.speed > 150) {
+      throw new RiderError(400, "VALIDATION_ERROR", "Speed must be valid.", ["speed"]);
+    }
+    speed = record.speed;
+  }
+  let recordedAt: Date | undefined;
+  if (record.recordedAt !== undefined && record.recordedAt !== null) {
+    const parsedDate = record.recordedAt instanceof Date ? record.recordedAt : new Date(String(record.recordedAt));
+    if (Number.isNaN(parsedDate.getTime())) {
+      throw new RiderError(400, "VALIDATION_ERROR", "recordedAt must be a valid timestamp.", ["recordedAt"]);
+    }
+    const diffMs = Date.now() - parsedDate.getTime();
+    if (diffMs < -5 * 60_000 || diffMs > 5 * 60_000) {
+      throw new RiderError(400, "VALIDATION_ERROR", "GPS timestamp is stale or invalid.", ["recordedAt"]);
+    }
+    recordedAt = parsedDate;
+  }
+  return {
+    latitude: record.latitude,
+    longitude: record.longitude,
+    ...(accuracy !== undefined ? { accuracy } : {}),
+    ...(heading !== undefined ? { heading } : {}),
+    ...(speed !== undefined ? { speed } : {}),
+    ...(recordedAt !== undefined ? { recordedAt } : {})
+  };
 }
 
 function activeAvailability(status: string | undefined): boolean {
@@ -76,7 +126,7 @@ export async function setRiderAvailabilityLocationConsent(userId: string, enable
 export const setRiderLocationConsent = setRiderAvailabilityLocationConsent;
 
 export async function updateRiderAvailabilityLocation(userId: string, input: unknown) {
-  const { latitude, longitude } = parseCoordinates(input);
+  const { latitude, longitude, accuracy, heading, speed, recordedAt } = parseCoordinates(input);
   const profile = await requireActiveApprovedRiderProfile(userId);
   if (!profile.availabilityLocationSharingEnabled || !(profile.availabilityLocationConsentAt instanceof Date)) {
     throw new RiderError(403, "FORBIDDEN", "Enable availability location sharing before sending location updates.", ["availabilityLocationSharingEnabled"]);
@@ -104,7 +154,19 @@ export async function updateRiderAvailabilityLocation(userId: string, input: unk
         { "availabilityLocation.updatedAt": { $lte: new Date(now.getTime() - locationUpdateIntervalMs) } }
       ]
     },
-    { $set: { availabilityLocation: { type: "Point", coordinates: [longitude, latitude], updatedAt: now } } },
+    {
+      $set: {
+        availabilityLocation: {
+          type: "Point",
+          coordinates: [longitude, latitude],
+          ...(accuracy !== undefined ? { accuracy } : {}),
+          ...(heading !== undefined ? { heading } : {}),
+          ...(speed !== undefined ? { speed } : {}),
+          recordedAt: recordedAt ?? now,
+          updatedAt: now
+        }
+      }
+    },
     { new: true }
   ).select("+availabilityLocation");
   if (!updated?.availabilityLocation?.updatedAt) {
@@ -159,6 +221,11 @@ export async function setRiderDeliveryLocationConsent(userId: string, deliveryId
       orderId: delivery.orderId.toString(),
       updatedAt: clearedAt
     });
+    emitOrderDeliveryLocationCleared(delivery.orderId.toString(), {
+      orderId: delivery.orderId.toString(),
+      deliveryId: delivery._id.toString(),
+      updatedAt: clearedAt
+    });
     emitAdminDeliveryLocationCleared({
       orderId: delivery.orderId.toString(),
       deliveryId: delivery._id.toString(),
@@ -177,7 +244,7 @@ export async function setRiderDeliveryLocationConsent(userId: string, deliveryId
 }
 
 export async function updateRiderDeliveryLocation(userId: string, deliveryId: string, input: unknown) {
-  const { latitude, longitude } = parseCoordinates(input);
+  const { latitude, longitude, accuracy, heading, speed, recordedAt } = parseCoordinates(input);
   if (!mongoose.Types.ObjectId.isValid(deliveryId)) throw new RiderError(400, "VALIDATION_ERROR", "Delivery ID is invalid.", ["deliveryId"]);
   const profile = await requireActiveApprovedRiderProfile(userId);
   if (profile.availabilityStatus !== "BUSY") {
@@ -209,7 +276,17 @@ export async function updateRiderDeliveryLocation(userId: string, deliveryId: st
       ]
     },
     {
-      $set: { riderLocation: { type: "Point", coordinates: [longitude, latitude], updatedAt: now } },
+      $set: {
+        riderLocation: {
+          type: "Point",
+          coordinates: [longitude, latitude],
+          ...(accuracy !== undefined ? { accuracy } : {}),
+          ...(heading !== undefined ? { heading } : {}),
+          ...(speed !== undefined ? { speed } : {}),
+          recordedAt: recordedAt ?? now,
+          updatedAt: now
+        }
+      },
       $inc: { version: 1 }
     },
     { new: true }
@@ -223,12 +300,18 @@ export async function updateRiderDeliveryLocation(userId: string, deliveryId: st
   }
 
   const updatedAtIso = updated.riderLocation.updatedAt.toISOString();
-  emitCustomerDeliveryLocation(updated.customerId.toString(), {
+  const recordedAtIso = updated.riderLocation.recordedAt ? updated.riderLocation.recordedAt.toISOString() : updatedAtIso;
+  const locationPayload = {
     orderId: updated.orderId.toString(),
+    deliveryId: updated._id.toString(),
     latitude,
     longitude,
+    ...(accuracy !== undefined ? { accuracy } : {}),
+    recordedAt: recordedAtIso,
     updatedAt: updatedAtIso
-  });
+  };
+  emitCustomerDeliveryLocation(updated.customerId.toString(), locationPayload);
+  emitOrderDeliveryLocation(updated.orderId.toString(), locationPayload);
   emitAdminDeliveryLocation({
     orderId: updated.orderId.toString(),
     deliveryId: updated._id.toString(),

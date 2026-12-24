@@ -1,19 +1,28 @@
 import type { NextFunction, Request, Response } from "express";
 import { getPublicRestaurant, getPublicRestaurantMenu, readPublicMenuImage, readPublicRestaurantGalleryImage, readPublicRestaurantImage } from "../services/restaurantMenuService";
+import { parseOptionalQueryCoordinates } from "../utils/geospatial";
 import { readMenuImage } from "../utils/menuImageStorage";
 import { readRestaurantDocument } from "../utils/restaurantDocumentStorage";
 import { setPublicMediaHeaders } from "../utils/mediaHeaders";
 
 export async function getRestaurantDetails(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const data = await getPublicRestaurant(req.params.restaurantId);
+    const coords = parseOptionalQueryCoordinates({
+      latitude: req.query.latitude,
+      longitude: req.query.longitude
+    });
+    const data = await getPublicRestaurant(req.params.restaurantId, coords);
     res.json({ success: true, message: "Restaurant retrieved successfully.", data });
   } catch (error) { next(error); }
 }
 
 export async function getRestaurantMenu(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const data = await getPublicRestaurantMenu(req.params.restaurantId);
+    const coords = parseOptionalQueryCoordinates({
+      latitude: req.query.latitude,
+      longitude: req.query.longitude
+    });
+    const data = await getPublicRestaurantMenu(req.params.restaurantId, coords);
     res.json({ success: true, message: "Restaurant menu retrieved successfully.", data });
   } catch (error) { next(error); }
 }

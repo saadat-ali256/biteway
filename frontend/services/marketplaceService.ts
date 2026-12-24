@@ -173,7 +173,7 @@ async function unwrap<T>(promise: Promise<{ success: boolean; message?: string; 
 }
 
 export function searchPublicMenu(
-  params: { search?: string; category?: string; sort?: string; page?: number; limit?: number },
+  params: { search?: string; category?: string; sort?: string; page?: number; limit?: number; latitude?: number; longitude?: number },
   signal?: AbortSignal
 ): Promise<PublicMenuCatalogResult> {
   const qs = new URLSearchParams();
@@ -182,6 +182,10 @@ export function searchPublicMenu(
   if (params.sort) qs.set("sort", params.sort);
   if (params.page) qs.set("page", String(params.page));
   if (params.limit) qs.set("limit", String(params.limit));
+  if (typeof params.latitude === "number" && typeof params.longitude === "number") {
+    qs.set("latitude", String(params.latitude));
+    qs.set("longitude", String(params.longitude));
+  }
   return unwrap(apiClient.get<{ success: boolean; data: PublicMenuCatalogResult }>(`/api/restaurants/menu-items?${qs.toString()}`, signal));
 }
 
@@ -237,12 +241,26 @@ export async function removeOwnedStaff(staffId: string): Promise<void> {
   await unwrap(apiClient.delete<{ success: boolean; data: null }>(`/api/restaurant-owner/staff/${encodeURIComponent(staffId)}`));
 }
 
-export function getPublicDeals(signal?: AbortSignal): Promise<PromotionalDeal[]> {
-  return unwrap(apiClient.get<{ success: boolean; data: PromotionalDeal[] }>("/api/site-settings/deals", signal));
+export function getPublicDeals(
+  signalOrCoords?: AbortSignal | { latitude: number; longitude: number } | null,
+  signalArg?: AbortSignal
+): Promise<PromotionalDeal[]> {
+  const isSignal = signalOrCoords instanceof AbortSignal;
+  const coords = !isSignal && signalOrCoords ? signalOrCoords : null;
+  const signal = isSignal ? signalOrCoords : signalArg;
+  const qs = coords ? `?latitude=${encodeURIComponent(String(coords.latitude))}&longitude=${encodeURIComponent(String(coords.longitude))}` : "";
+  return unwrap(apiClient.get<{ success: boolean; data: PromotionalDeal[] }>(`/api/site-settings/deals${qs}`, signal));
 }
 
-export function getPublicProductDeals(signal?: AbortSignal): Promise<PublicProductDeal[]> {
-  return unwrap(apiClient.get<{ success: boolean; data: PublicProductDeal[] }>("/api/site-settings/product-deals", signal));
+export function getPublicProductDeals(
+  signalOrCoords?: AbortSignal | { latitude: number; longitude: number } | null,
+  signalArg?: AbortSignal
+): Promise<PublicProductDeal[]> {
+  const isSignal = signalOrCoords instanceof AbortSignal;
+  const coords = !isSignal && signalOrCoords ? signalOrCoords : null;
+  const signal = isSignal ? signalOrCoords : signalArg;
+  const qs = coords ? `?latitude=${encodeURIComponent(String(coords.latitude))}&longitude=${encodeURIComponent(String(coords.longitude))}` : "";
+  return unwrap(apiClient.get<{ success: boolean; data: PublicProductDeal[] }>(`/api/site-settings/product-deals${qs}`, signal));
 }
 
 export async function trackDeal(dealId: string, type: "impression" | "click"): Promise<void> {

@@ -5,6 +5,7 @@ import {
   Banknote,
   ClipboardList,
   LayoutDashboard,
+  MapPin,
   Megaphone,
   MessageCircle,
   MessageSquareHeart,
@@ -36,7 +37,7 @@ export function AdminSidebar({
   onClose: () => void;
   onLogout: () => void;
   loggingOut: boolean;
-  currentSection?: "overview" | "homepage" | "community" | "support" | "restaurants" | "customizations" | "customers" | "riders" | "payments" | "payouts" | "cash-returns" | "orders" | "promotions" | "reviews" | "users" | "security" | "settings";
+  currentSection?: "overview" | "homepage" | "community" | "support" | "restaurants" | "locations" | "customizations" | "customers" | "riders" | "payments" | "payouts" | "cash-returns" | "orders" | "promotions" | "reviews" | "users" | "security" | "settings";
 }) {
   useMobileDrawerEffect(open, onClose, 851);
 
@@ -46,6 +47,7 @@ export function AdminSidebar({
     { href: "/admin/community", key: "community", icon: MessageSquareHeart, label: "Community" },
     { href: "/admin/support", key: "support", icon: MessageCircle, label: "Support inbox" },
     { href: "/admin/restaurants", key: "restaurants", icon: Store, label: "Restaurants" },
+    { href: "/admin/locations", key: "locations", icon: MapPin, label: "Locations & GPS" },
     { href: "/admin/customizations", key: "customizations", icon: SlidersHorizontal, label: "Customizations" },
     { href: "/admin/customers", key: "customers", icon: Users, label: "Customers" },
     { href: "/admin/riders", key: "riders", icon: Bike, label: "Riders" },

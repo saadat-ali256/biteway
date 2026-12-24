@@ -20,6 +20,7 @@ import { MenuItemCard } from "@/components/restaurant/MenuItemCard";
 import { ScrollReveal } from "@/components/ui/ScrollReveal";
 import { apiAssetUrl } from "@/services/apiClient";
 import { trackDeal, type PromotionalDeal, type PublicProductDeal } from "@/services/marketplaceService";
+import { useCustomerLocation } from "@/context/CustomerLocationContext";
 import type { CommunityPost } from "@/types/community";
 import type { Restaurant, RestaurantMenu, RestaurantMenuItem } from "@/types/api";
 import { productDealCardModel } from "@/components/restaurant/productDealCardModel";
@@ -96,6 +97,7 @@ export function HomepageShowcase({
   communityLoading,
   communityError
 }: HomepageShowcaseProps) {
+  const { confirmedLocation, openLocationModal } = useCustomerLocation();
   const [favorites, setFavorites] = useState<{ restaurants: string[]; dishes: string[] }>({
     restaurants: [],
     dishes: []
@@ -189,7 +191,15 @@ export function HomepageShowcase({
       {restaurantsLoading && <div className={styles.loadingState} role="status">Finding approved restaurants…</div>}
       {!restaurantsLoading && restaurantError && <p className={styles.errorState} role="alert">{restaurantError}</p>}
       {!restaurantsLoading && !restaurantError && featuredRestaurants.length === 0 && (
-        <p className={styles.emptyState}>Approved restaurants will appear here when available.</p>
+        confirmedLocation ? (
+          <div className="bw-loc-empty-banner">
+            <strong>No restaurants deliver to this location yet.</strong>
+            <p className="bw-loc-modal-subtitle">No restaurants currently cover {confirmedLocation.displayAddress} within 5 km.</p>
+            <button type="button" className="bw-loc-btn-primary" onClick={openLocationModal}>Change Location</button>
+          </div>
+        ) : (
+          <p className={styles.emptyState}>Approved restaurants will appear here when available.</p>
+        )
       )}
       {!restaurantsLoading && featuredRestaurants.length > 0 && <div className={styles.restaurantGrid}>
         {featuredRestaurants.map((restaurant) => {

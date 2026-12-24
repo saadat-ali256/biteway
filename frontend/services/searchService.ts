@@ -188,6 +188,8 @@ export interface GlobalSearchQueryParams {
   minRating?: number;
   availableOnly?: boolean;
   ai?: boolean;
+  latitude?: number;
+  longitude?: number;
   page?: number;
   limit?: number;
 }
@@ -242,6 +244,10 @@ export function searchGlobal(params: GlobalSearchQueryParams, signal?: AbortSign
   if (params.minRating !== undefined && params.minRating > 0) qs.set("minRating", String(params.minRating));
   if (params.availableOnly) qs.set("availableOnly", "true");
   if (params.ai === false) qs.set("ai", "false");
+  if (typeof params.latitude === "number" && typeof params.longitude === "number") {
+    qs.set("latitude", String(params.latitude));
+    qs.set("longitude", String(params.longitude));
+  }
   if (params.page && params.page > 1) qs.set("page", String(params.page));
   if (params.limit) qs.set("limit", String(params.limit));
 
@@ -249,8 +255,21 @@ export function searchGlobal(params: GlobalSearchQueryParams, signal?: AbortSign
   return unwrap(apiClient.get<{ success: boolean; data: GlobalSearchResponse }>(`/api/search${query ? `?${query}` : ""}`, signal));
 }
 
-export function getSearchSuggestions(q: string, signal?: AbortSignal): Promise<SearchSuggestionsResponse> {
-  const qs = q.trim() ? `?q=${encodeURIComponent(q.trim())}` : "";
+export function getSearchSuggestions(
+  q: string,
+  signalOrCoords?: AbortSignal | { latitude: number; longitude: number } | null,
+  signalArg?: AbortSignal
+): Promise<SearchSuggestionsResponse> {
+  const isSignal = signalOrCoords instanceof AbortSignal;
+  const coords = !isSignal && signalOrCoords ? signalOrCoords : null;
+  const signal = isSignal ? signalOrCoords : signalArg;
+  const params = new URLSearchParams();
+  if (q.trim()) params.set("q", q.trim());
+  if (coords) {
+    params.set("latitude", String(coords.latitude));
+    params.set("longitude", String(coords.longitude));
+  }
+  const qs = params.toString() ? `?${params.toString()}` : "";
   return unwrap(
     apiClient.get<{ success: boolean; data: SearchSuggestionsResponse }>(`/api/search/suggestions${qs}`, signal)
   );

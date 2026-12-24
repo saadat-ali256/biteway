@@ -1,4 +1,6 @@
-export type RestaurantSortField = "name" | "createdAt";
+import { parseOptionalQueryCoordinates } from "./geospatial";
+
+export type RestaurantSortField = "name" | "createdAt" | "distance";
 export type SortOrder = "asc" | "desc";
 
 export interface RestaurantDiscoveryQuery {
@@ -7,6 +9,8 @@ export interface RestaurantDiscoveryQuery {
   search?: string;
   cuisineCategory?: string;
   location?: string;
+  latitude?: number;
+  longitude?: number;
   status: "ACTIVE";
   sortBy: RestaurantSortField;
   sortOrder: SortOrder;
@@ -25,7 +29,7 @@ const MAX_PAGE = 100_000;
 const MAX_LIMIT = 50;
 const MAX_SEARCH_LENGTH = 100;
 const MAX_CUISINE_CATEGORY_LENGTH = 100;
-const ALLOWED_PARAMETERS = new Set(["page", "limit", "search", "cuisineCategory", "location", "status", "sortBy", "sortOrder"]);
+const ALLOWED_PARAMETERS = new Set(["page", "limit", "search", "cuisineCategory", "location", "latitude", "longitude", "status", "sortBy", "sortOrder"]);
 
 function invalid(message: string, field: string): never {
   throw new RestaurantQueryValidationError(message, [field]);
@@ -107,15 +111,35 @@ export function parseRestaurantDiscoveryQuery(query: unknown): RestaurantDiscove
     invalid("Only ACTIVE restaurants are available through public discovery.", "status");
   }
 
-  const sortBy = readString(parameters, "sortBy") ?? "createdAt";
-  if (sortBy !== "name" && sortBy !== "createdAt") {
-    invalid("sortBy must be either name or createdAt.", "sortBy");
+  let coords: { latitude: number; longitude: number } | null = null;
+  try {
+    coords = parseOptionalQueryCoordinates({
+      latitude: readString(parameters, "latitude"),
+      longitude: readString(parameters, "longitude")
+    });
+  } catch (err) {
+    throw new RestaurantQueryValidationError(err instanceof Error ? err.message : "Invalid coordinates.", ["latitude", "longitude"]);
   }
 
-  const sortOrder = readString(parameters, "sortOrder") ?? "desc";
+  const sortBy = readString(parameters, "sortBy") ?? (coords ? "distance" : "createdAt");
+  if (sortBy !== "name" && sortBy !== "createdAt" && sortBy !== "distance") {
+    invalid("sortBy must be name, createdAt, or distance.", "sortBy");
+  }
+
+  const sortOrder = readString(parameters, "sortOrder") ?? (sortBy === "distance" ? "asc" : "desc");
   if (sortOrder !== "asc" && sortOrder !== "desc") {
     invalid("sortOrder must be either asc or desc.", "sortOrder");
   }
 
-  return { page, limit, search, cuisineCategory, location, status: "ACTIVE", sortBy, sortOrder };
+  return {
+    page,
+    limit,
+    search,
+    cuisineCategory,
+    location,
+    ...(coords ? { latitude: coords.latitude, longitude: coords.longitude } : {}),
+    status: "ACTIVE",
+    sortBy,
+    sortOrder
+  };
 }

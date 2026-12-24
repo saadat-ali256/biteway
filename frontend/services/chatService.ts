@@ -267,3 +267,36 @@ export async function adminListChatDirectory(
   }>(`/api/chat/admin/directory${query ? `?${query}` : ""}`, signal);
   return res.data;
 }
+
+const conversationListCache = new Map<string, ChatConversationSummary[]>();
+const threadMessagesCache = new Map<string, { conversation: ChatConversationSummary; messages: ChatMessageItem[] }>();
+
+export function getCachedConversations(cacheKey: string): ChatConversationSummary[] | null {
+  return conversationListCache.get(cacheKey) ?? null;
+}
+
+export function setCachedConversations(cacheKey: string, list: ChatConversationSummary[]): void {
+  conversationListCache.set(cacheKey, list);
+}
+
+export function getCachedConversationMessages(
+  conversationId: string
+): { conversation: ChatConversationSummary; messages: ChatMessageItem[] } | null {
+  return threadMessagesCache.get(conversationId) ?? null;
+}
+
+export function setCachedConversationMessages(
+  conversationId: string,
+  payload: { conversation: ChatConversationSummary; messages: ChatMessageItem[] }
+): void {
+  threadMessagesCache.set(conversationId, payload);
+}
+
+export function prefetchMyConversations(userId: string): void {
+  const key = `${userId}:user`;
+  void listMyConversations({})
+    .then((res) => {
+      conversationListCache.set(key, res.conversations);
+    })
+    .catch(() => undefined);
+}

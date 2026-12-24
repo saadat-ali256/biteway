@@ -173,8 +173,12 @@ const orderSchema = new Schema({
     building: { type: String, trim: true, maxlength: 100 },
     apartment: { type: String, trim: true, maxlength: 100 },
     postalCode: { type: String, trim: true, maxlength: 20 },
-    deliveryInstructions: { type: String, trim: true, maxlength: 500 }
-  }
+    deliveryInstructions: { type: String, trim: true, maxlength: 500 },
+    latitude: { type: Number },
+    longitude: { type: Number }
+  },
+  deliveryDistanceKm: { type: Number, default: null },
+  deliveryRadiusKm: { type: Number, default: null }
 }, { timestamps: true });
 
 orderSchema.index({ customerId: 1, createdAt: -1 });

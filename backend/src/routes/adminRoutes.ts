@@ -13,6 +13,10 @@ import {
 } from "../controllers/adminRestaurantController";
 import { authenticate } from "../middleware/authenticate";
 import { requireCsrfToken } from "../middleware/requireCsrfToken";
+import {
+  getAdminLocationEligibilityCheckController,
+  getAdminLocationMonitoringController
+} from "../controllers/adminLocationController";
 import { authorizeRoles } from "../middleware/authorizeRoles";
 import communityAdminRoutes from "./communityAdminRoutes";
 import {
@@ -176,6 +180,8 @@ router.get("/riders/:riderId/history", authorizePermission("riders.manage"), rid
 router.get("/riders/:riderId/documents/:documentId", authorizePermission("riders.manage"), getRiderDocument);
 router.get("/deliveries", authorizePermission("riders.manage"), listDeliveries);
 router.get("/live-map", authorizeRoles("SUPER_ADMIN"), getAdminLiveMapController);
+router.get("/location-monitoring", authorizeRoles("SUPER_ADMIN"), getAdminLocationMonitoringController);
+router.get("/location-eligibility-check", authorizeRoles("SUPER_ADMIN"), getAdminLocationEligibilityCheckController);
 router.post("/deliveries/:deliveryId/initiate", authorizePermission("riders.manage"), requireCsrfToken, initiateDeliveryAssignment);
 router.post("/riders/:riderId/approve", authorizePermission("riders.approve"), requireCsrfToken, approveRider);
 router.post("/riders/:riderId/reject", authorizePermission("riders.approve"), requireCsrfToken, rejectRider);

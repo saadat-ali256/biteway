@@ -43,6 +43,9 @@ const restaurantBranchSchema = new Schema({
   address: { type: String, required: true, trim: true, maxlength: 300 },
   phone: { type: String, trim: true, maxlength: 30, default: "" },
   location: { type: restaurantLocationSchema, default: undefined },
+  deliveryRadiusKm: { type: Number, min: 0.5, max: 50, default: 5 },
+  locationUpdatedAt: { type: Date, default: null },
+  locationUpdatedBy: { type: Schema.Types.ObjectId, ref: "User", default: null },
   isActive: { type: Boolean, default: true, required: true }
 }, { timestamps: true });
 
@@ -94,9 +97,11 @@ const restaurantSchema = new Schema({
   operatingSchedule: { type: operatingScheduleSchema },
   menuCategories: { type: [String], default: [] },
   isAvailable: { type: Boolean, default: true },
-  deliveryCoverageKm: { type: Number, default: 10, min: 1, max: 100 },
+  deliveryCoverageKm: { type: Number, default: 5, min: 0.5, max: 100 },
   deliveryArea: { type: String, trim: true, maxlength: 200, default: "" },
   defaultPrepMinutes: { type: Number, default: 25, min: 5, max: 180 },
+  locationUpdatedAt: { type: Date, default: null },
+  locationUpdatedBy: { type: Schema.Types.ObjectId, ref: "User", default: null },
   branches: { type: [restaurantBranchSchema], default: [] },
   suggestedSettings: { type: suggestedRestaurantSettingsSchema, default: undefined },
   galleryImages: { type: [restaurantDocumentSchema], default: [] },
@@ -112,6 +117,7 @@ restaurantSchema.index({ status: 1, createdAt: -1 });
 restaurantSchema.index({ status: 1, isAvailable: 1, cuisineCategory: 1 });
 restaurantSchema.index({ ownerId: 1, status: 1 });
 restaurantSchema.index({ location: "2dsphere" });
+restaurantSchema.index({ "branches.location": "2dsphere" });
 restaurantSchema.index(
   { name: "text", description: "text", cuisineCategory: "text", address: "text" },
   { name: "restaurant_search_text" }

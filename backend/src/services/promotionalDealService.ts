@@ -4,6 +4,8 @@ import { PromotionalDeal } from "../models/PromotionalDeal";
 import { MenuItem } from "../models/MenuItem";
 import { Restaurant } from "../models/Restaurant";
 import { RiderError } from "../utils/riderErrors";
+import { resolveRestaurantDeliveryEligibility, type LatLng } from "../utils/geospatial";
+import { buildMongoGeoWithinOrClause } from "./restaurantGeoService";
 import { isValidCents } from "../utils/money";
 import { CLIENT_ORIGIN, resolveStripeConfig } from "../config/env";
 import { getStripeClient } from "./stripePaymentService";
@@ -52,7 +54,7 @@ function publicRestaurantDealImage(restaurant: {
   return null;
 }
 
-export async function listActivePublicDeals() {
+export async function listActivePublicDeals(customerPoint?: LatLng | null) {
   const now = new Date();
   const deals = await PromotionalDeal.find({
     status: "ACTIVE",
@@ -66,12 +68,21 @@ export async function listActivePublicDeals() {
 
   const restaurantIds = deals.map((d) => d.restaurantId);
   if (!restaurantIds.length) return [];
-  const restaurants = await Restaurant.find({
+  const restFilter: Record<string, unknown> = {
     _id: { $in: restaurantIds },
     status: { $in: ["APPROVED", "ACTIVE"] }
-  }).select("name coverImage logo").lean();
+  };
+  if (customerPoint) {
+    restFilter.$or = buildMongoGeoWithinOrClause(customerPoint);
+  }
+  const restaurants = await Restaurant.find(restFilter)
+    .select("name coverImage logo address location branches deliveryCoverageKm")
+    .lean();
+  const eligibleRestaurants = customerPoint
+    ? restaurants.filter((r) => resolveRestaurantDeliveryEligibility(r, customerPoint).eligible)
+    : restaurants;
   const restMap = new Map(
-    restaurants.map((r) => [
+    eligibleRestaurants.map((r) => [
       r._id.toString(),
       { name: r.name, imageUrl: publicRestaurantDealImage(r) }
     ])

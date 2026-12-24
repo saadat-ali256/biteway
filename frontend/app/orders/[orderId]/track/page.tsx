@@ -230,9 +230,13 @@ export default function CustomerOrderTrackingPage() {
 
     const socket = acquireSharedSocket();
     setSocketStatus(socket.connected ? "live" : "reconnecting");
+    if (socket.connected) {
+      socket.emit("order:join", { orderId });
+    }
 
     const onSocketConnect = () => {
       setSocketStatus("live");
+      socket.emit("order:join", { orderId });
       refreshTracking();
     };
     const onSocketDisconnect = () => {
@@ -304,7 +308,9 @@ export default function CustomerOrderTrackingPage() {
     socket.on("connect_error", onSocketError);
     socket.on("order:status", onOrderStatus);
     socket.on("delivery:location", onDeliveryLocation);
+    socket.on("order:location-updated", onDeliveryLocation);
     socket.on("delivery:location-cleared", onDeliveryLocationCleared);
+    socket.on("order:location-cleared", onDeliveryLocationCleared);
 
     const poll = window.setInterval(() => {
       if (document.visibilityState === "visible") refreshTracking();
@@ -312,12 +318,15 @@ export default function CustomerOrderTrackingPage() {
 
     return () => {
       window.clearInterval(poll);
+      socket.emit("order:leave", { orderId });
       socket.off("connect", onSocketConnect);
       socket.off("disconnect", onSocketDisconnect);
       socket.off("connect_error", onSocketError);
       socket.off("order:status", onOrderStatus);
       socket.off("delivery:location", onDeliveryLocation);
+      socket.off("order:location-updated", onDeliveryLocation);
       socket.off("delivery:location-cleared", onDeliveryLocationCleared);
+      socket.off("order:location-cleared", onDeliveryLocationCleared);
       releaseSharedSocket();
     };
   }, [isTerminalTracking, tracking?.orderId, user]);

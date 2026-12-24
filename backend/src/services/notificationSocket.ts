@@ -3,6 +3,8 @@ import { Server } from "socket.io";
 import mongoose from "mongoose";
 import { verifyToken } from "@clerk/backend";
 import { CORS_ORIGINS, isAllowedCorsOrigin } from "../config/env";
+import { Delivery } from "../models/Delivery";
+import { Order } from "../models/Order";
 import { RiderProfile } from "../models/RiderProfile";
 import { Restaurant } from "../models/Restaurant";
 import { User } from "../models/User";
@@ -26,6 +28,27 @@ function roomForUser(userId: string) {
 
 function roomForChat(conversationId: string) {
   return `chat:${conversationId}`;
+}
+
+function roomForOrder(orderId: string) {
+  return `order:${orderId}`;
+}
+
+async function canSocketJoinOrder(userId: string, role: UserRole, orderId: string): Promise<boolean> {
+  if (!mongoose.Types.ObjectId.isValid(orderId)) return false;
+  const order = await Order.findById(orderId).select("customerId restaurantId").lean();
+  if (!order) return false;
+  if (role === "SUPER_ADMIN" || role === "ADMIN") return true;
+  if (order.customerId?.toString() === userId) return true;
+  if (role === "RESTAURANT_OWNER" || role === "RESTAURANT") {
+    return Boolean(await Restaurant.exists({ _id: order.restaurantId, ownerId: userId }));
+  }
+  if (role === "RIDER") {
+    const profile = await RiderProfile.findOne({ userId }).select("_id").lean();
+    if (!profile) return false;
+    return Boolean(await Delivery.exists({ orderId: order._id, assignedRiderId: profile._id, isActive: true }));
+  }
+  return false;
 }
 
 export function isChatUserOnline(userId: string): boolean {
@@ -126,7 +149,27 @@ export function emitCustomerOrderStatus(recipientId: string, update: {
   assignmentStatus?: string;
   updatedAt?: string;
 }): void {
-  io?.to(roomForUser(recipientId)).emit("order:status", update);
+  io?.to([roomForUser(recipientId), roomForOrder(update.orderId)]).emit("order:status", update);
+}
+
+export function emitOrderDeliveryLocation(orderId: string, update: {
+  orderId: string;
+  deliveryId?: string;
+  latitude: number;
+  longitude: number;
+  accuracy?: number;
+  recordedAt?: string;
+  updatedAt: string;
+}): void {
+  io?.to(roomForOrder(orderId)).emit("order:location-updated", update);
+}
+
+export function emitOrderDeliveryLocationCleared(orderId: string, update: {
+  orderId: string;
+  deliveryId?: string;
+  updatedAt: string;
+}): void {
+  io?.to(roomForOrder(orderId)).emit("order:location-cleared", update);
 }
 
 export function emitRestaurantOrderUpdate(
@@ -334,6 +377,40 @@ export function createNotificationSocket(httpServer: HttpServer): Server {
 
     const expiresIn = Math.max(0, (socket.data.authExpiresAt as number) - Date.now());
     const authExpiry = setTimeout(() => socket.disconnect(true), expiresIn);
+
+    socket.on("order:join", async (payload: unknown, ack?: (result: { ok: boolean; error?: string }) => void) => {
+      try {
+        const orderId =
+          typeof payload === "object" && payload !== null && typeof (payload as any).orderId === "string"
+            ? (payload as any).orderId.trim()
+            : typeof payload === "string"
+              ? payload.trim()
+              : "";
+        const allowed = await canSocketJoinOrder(userId, role, orderId);
+        if (!allowed) {
+          socket.emit("order:error", { code: "FORBIDDEN", message: "Not authorized to join this order tracking room." });
+          if (typeof ack === "function") ack({ ok: false, error: "FORBIDDEN" });
+          return;
+        }
+        await socket.join(roomForOrder(orderId));
+        if (typeof ack === "function") ack({ ok: true });
+      } catch {
+        socket.emit("order:error", { code: "INTERNAL_SERVER_ERROR", message: "Unable to join order tracking room." });
+        if (typeof ack === "function") ack({ ok: false, error: "INTERNAL_SERVER_ERROR" });
+      }
+    });
+
+    socket.on("order:leave", (payload: unknown) => {
+      const orderId =
+        typeof payload === "object" && payload !== null && typeof (payload as any).orderId === "string"
+          ? (payload as any).orderId.trim()
+          : typeof payload === "string"
+            ? payload.trim()
+            : "";
+      if (mongoose.Types.ObjectId.isValid(orderId)) {
+        void socket.leave(roomForOrder(orderId));
+      }
+    });
 
     socket.on("chat:join", async (payload: unknown, ack?: (resp: unknown) => void) => {
       try {

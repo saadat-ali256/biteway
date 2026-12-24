@@ -1,5 +1,6 @@
 import type { Request, Response, NextFunction } from "express";
 import { getPublicMarketplaceHighlights, listRestaurants } from "../services/restaurantService";
+import { parseOptionalQueryCoordinates } from "../utils/geospatial";
 import { parseRestaurantDiscoveryQuery } from "../utils/restaurantQuery";
 
 export async function getRestaurants(req: Request, res: Response, next: NextFunction) {
@@ -17,9 +18,13 @@ export async function getRestaurants(req: Request, res: Response, next: NextFunc
   }
 }
 
-export async function getRestaurantHighlights(_req: Request, res: Response, next: NextFunction) {
+export async function getRestaurantHighlights(req: Request, res: Response, next: NextFunction) {
   try {
-    const data = await getPublicMarketplaceHighlights();
+    const coords = parseOptionalQueryCoordinates({
+      latitude: req.query.latitude,
+      longitude: req.query.longitude
+    });
+    const data = await getPublicMarketplaceHighlights(coords);
     res.json({
       success: true,
       message: "Marketplace highlights retrieved successfully.",

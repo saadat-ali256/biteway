@@ -535,7 +535,7 @@ async function updateRestaurantOrderStatus(
     if (updated) order.estimatedPrepMinutes = updated.estimatedPrepMinutes;
   }
 
-  if (order.status === "READY" && order.type === "DELIVERY") {
+  if (["ACCEPTED", "PREPARING", "READY"].includes(order.status) && order.type === "DELIVERY") {
     const delivery = await Delivery.findOne({ orderId: order._id });
     if (!delivery) throw new RiderError(409, "INVALID_STATUS_TRANSITION", "Delivery record is missing for this delivery order.");
     if (delivery.assignmentStatus !== "ACCEPTED" && delivery.assignmentStatus !== "OFFERED") {
@@ -632,7 +632,7 @@ export async function getOwnedRestaurantLiveMap(ownerId: string) {
       { paymentStatus: { $in: [PAYMENT_STATUS.PAID, PAYMENT_STATUS.REFUNDED, PAYMENT_STATUS.PARTIALLY_REFUNDED] } }
     ]
   })
-    .select("_id status paymentMethod paymentStatus createdAt branchName branchAddress branchLocation")
+    .select("_id status paymentMethod paymentStatus createdAt branchName branchAddress branchLocation deliveryAddressSnapshot")
     .sort({ createdAt: -1 })
     .limit(50)
     .lean();
@@ -685,9 +685,23 @@ export async function getOwnedRestaurantLiveMap(ownerId: string) {
       const locPoint = delivery?.riderLocation;
       const locUpdatedAt = locPoint?.updatedAt instanceof Date ? locPoint.updatedAt : null;
       const customerLoc = customerLocByOrder.get(order._id.toString());
+      const snapshotCoords =
+        typeof (order as any).deliveryAddressSnapshot?.latitude === "number" &&
+        typeof (order as any).deliveryAddressSnapshot?.longitude === "number"
+          ? {
+              longitude: Number((order as any).deliveryAddressSnapshot.longitude),
+              latitude: Number((order as any).deliveryAddressSnapshot.latitude)
+            }
+          : null;
       const deliveryPoint = customerLoc?.location?.coordinates?.length === 2
         ? { longitude: customerLoc.location.coordinates[0], latitude: customerLoc.location.coordinates[1] }
-        : null;
+        : snapshotCoords;
+      const trackingStage =
+        delivery && ["PICKED_UP", "OUT_FOR_DELIVERY"].includes(delivery.deliveryStatus)
+          ? "STAGE_B_TO_CUSTOMER"
+          : delivery?.deliveryStatus === "ACCEPTED"
+            ? "STAGE_A_TO_RESTAURANT"
+            : "AWAITING_ASSIGNMENT";
       const orderBranchLocation =
         order.branchLocation?.latitude != null && order.branchLocation?.longitude != null
           ? { longitude: order.branchLocation.longitude, latitude: order.branchLocation.latitude }
@@ -713,6 +727,7 @@ export async function getOwnedRestaurantLiveMap(ownerId: string) {
         deliveryId: delivery?._id.toString() ?? null,
         deliveryStatus: delivery?.deliveryStatus ?? null,
         assignmentStatus: delivery?.assignmentStatus ?? null,
+        trackingStage,
         branchLocation: orderBranchLocation,
         deliveryLocation: deliveryPoint,
         rider: rider && delivery?.assignmentStatus === "ACCEPTED" ? {

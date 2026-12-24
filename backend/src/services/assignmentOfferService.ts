@@ -16,10 +16,13 @@ import {
   notifyAssignmentExhausted,
   notifyAssignmentExpired,
   notifyAssignmentRejected,
+  notifyNoEligibleRider,
   notifyRiderOffer,
   notifySafely
 } from "./notificationEvents";
 import { emitCustomerDeliveryLocationCleared, emitRiderRequestPoolUpdate } from "./notificationSocket";
+
+const ASSIGNABLE_ORDER_STATUSES = new Set(["ACCEPTED", "PREPARING", "READY"]);
 
 export async function releaseRiderIfIdle(profileId: mongoose.Types.ObjectId) {
   const active = await Delivery.exists({ isActive: true, assignedRiderId: profileId });
@@ -58,13 +61,15 @@ function publicDelivery(delivery: any, order: any, restaurant: any, history?: an
     assignmentStatus: delivery.assignmentStatus,
     assignmentAttemptCount: delivery.assignmentAttemptCount,
     assignmentExpiresAt: delivery.assignmentExpiresAt,
-    restaurant: restaurant ? {
-      id: restaurant._id.toString(),
-      name: restaurant.name,
-      pickupAddress: restaurant.address,
-      location: Array.isArray(restaurant.location?.coordinates) && restaurant.location.coordinates.length === 2
-        ? { latitude: restaurant.location.coordinates[1], longitude: restaurant.location.coordinates[0] }
-        : null
+    restaurant: restaurant || order ? {
+      id: restaurant?._id?.toString?.() ?? delivery.restaurantId?.toString?.() ?? "",
+      name: order?.branchName || restaurant?.name || "Restaurant",
+      pickupAddress: order?.branchAddress ?? restaurant?.address ?? "",
+      location: order?.branchLocation?.latitude != null && order?.branchLocation?.longitude != null
+        ? { latitude: order.branchLocation.latitude, longitude: order.branchLocation.longitude }
+        : Array.isArray(restaurant?.location?.coordinates) && restaurant.location.coordinates.length === 2
+          ? { latitude: restaurant.location.coordinates[1], longitude: restaurant.location.coordinates[0] }
+          : null
     } : null,
     deliveryLocation: Array.isArray(delivery.deliveryLocation?.coordinates) && delivery.deliveryLocation.coordinates.length === 2
       ? { latitude: delivery.deliveryLocation.coordinates[1], longitude: delivery.deliveryLocation.coordinates[0] }
@@ -106,13 +111,15 @@ function publicOpenDeliveryRequest(delivery: any, order: any, restaurant: any) {
     deliveryStatus: delivery.deliveryStatus,
     assignmentStatus: delivery.assignmentStatus,
     assignmentAttemptCount: delivery.assignmentAttemptCount,
-    restaurant: restaurant ? {
-      id: restaurant._id.toString(),
-      name: restaurant.name,
-      pickupAddress: restaurant.address,
-      location: Array.isArray(restaurant.location?.coordinates) && restaurant.location.coordinates.length === 2
-        ? { latitude: restaurant.location.coordinates[1], longitude: restaurant.location.coordinates[0] }
-        : null
+    restaurant: restaurant || order ? {
+      id: restaurant?._id?.toString?.() ?? delivery.restaurantId?.toString?.() ?? "",
+      name: order?.branchName || restaurant?.name || "Restaurant",
+      pickupAddress: order?.branchAddress ?? restaurant?.address ?? "",
+      location: order?.branchLocation?.latitude != null && order?.branchLocation?.longitude != null
+        ? { latitude: order.branchLocation.latitude, longitude: order.branchLocation.longitude }
+        : Array.isArray(restaurant?.location?.coordinates) && restaurant.location.coordinates.length === 2
+          ? { latitude: restaurant.location.coordinates[1], longitude: restaurant.location.coordinates[0] }
+          : null
     } : null,
     destinationArea: destinationParts.join(", ") || null,
     orderStatus: order?.status ?? null,
@@ -141,8 +148,8 @@ export async function initiateAssignment(deliveryId: string) {
   const delivery = await Delivery.findById(deliveryId);
   if (!delivery || !delivery.isActive) throw new RiderError(404, "NOT_FOUND", "Delivery was not found.");
   const linkedOrder = await Order.findById(delivery.orderId).select("type status +cancellationLock").lean();
-  if (!linkedOrder || linkedOrder.type !== "DELIVERY" || linkedOrder.status !== "READY" || linkedOrder.cancellationLock) {
-    throw new RiderError(409, "INVALID_STATUS_TRANSITION", "Rider assignment can begin only after a delivery order is ready.");
+  if (!linkedOrder || linkedOrder.type !== "DELIVERY" || !ASSIGNABLE_ORDER_STATUSES.has(linkedOrder.status) || linkedOrder.cancellationLock) {
+    throw new RiderError(409, "INVALID_STATUS_TRANSITION", "Rider assignment can begin only after a delivery order is accepted.");
   }
   if (delivery.assignmentStatus === ASSIGNMENT_STATUS.OFFERED) {
     const history = await waitForOfferedHistory(delivery._id);
@@ -205,6 +212,8 @@ export async function initiateAssignment(deliveryId: string) {
         event: "OPENED",
         updatedAt: new Date().toISOString()
       });
+    } else {
+      await notifySafely(`no-rider-available:${delivery._id}`, () => notifyNoEligibleRider(delivery._id));
     }
     return publicDelivery(update.toObject(), await Order.findById(delivery.orderId).lean(), await Restaurant.findById(delivery.restaurantId).lean());
   }
@@ -256,7 +265,7 @@ export async function initiateAssignment(deliveryId: string) {
   }
 
   const currentOrder = await Order.findById(delivery.orderId).select("type status +cancellationLock").lean();
-  if (!currentOrder || currentOrder.type !== "DELIVERY" || currentOrder.status !== "READY" || currentOrder.cancellationLock) {
+  if (!currentOrder || currentOrder.type !== "DELIVERY" || !ASSIGNABLE_ORDER_STATUSES.has(currentOrder.status) || currentOrder.cancellationLock) {
     await releaseRiderIfIdle(rider._id);
     throw new RiderError(409, "INVALID_STATUS_TRANSITION", "Order changed before a rider could be offered the delivery.");
   }
@@ -325,7 +334,7 @@ export async function initiateAssignment(deliveryId: string) {
   }
   const orderAfterOffer = await Order.findById(delivery.orderId).select("type status +cancellationLock").lean();
   const currentDelivery = await Delivery.findById(delivery._id).lean();
-  if (!orderAfterOffer || orderAfterOffer.status !== "READY" || orderAfterOffer.cancellationLock ||
+  if (!orderAfterOffer || !ASSIGNABLE_ORDER_STATUSES.has(orderAfterOffer.status) || orderAfterOffer.cancellationLock ||
     !currentDelivery?.isActive || currentDelivery.assignmentStatus !== ASSIGNMENT_STATUS.OFFERED) {
     await AssignmentHistory.collection.updateOne(
       { _id: history._id, status: ASSIGNMENT_STATUS.OFFERED },
@@ -359,7 +368,7 @@ export async function getCurrentAssignmentForUser(userId: string) {
     Order.findById(delivery.orderId).select("status +cancellationLock").lean(),
     Restaurant.findById(delivery.restaurantId).lean()
   ]);
-  if (!order || order.status !== "READY" || order.cancellationLock || !delivery.isActive) return null;
+  if (!order || !ASSIGNABLE_ORDER_STATUSES.has(order.status) || order.cancellationLock || !delivery.isActive) return null;
   return publicDelivery(delivery, order, restaurant, history);
 }
 
@@ -378,9 +387,9 @@ export async function listOpenDeliveryRequestsForUser(userId: string) {
     Order.find({
       _id: { $in: deliveries.map((delivery) => delivery.orderId) },
       type: "DELIVERY",
-      status: "READY",
+      status: { $in: ["ACCEPTED", "PREPARING", "READY"] },
       cancellationLock: { $exists: false }
-    }).select("_id status createdAt").lean(),
+    }).select("_id status branchName branchAddress branchLocation createdAt").lean(),
     Restaurant.find({ _id: { $in: deliveries.map((delivery) => delivery.restaurantId) } })
       .select("_id name address location").lean()
   ]);
@@ -442,7 +451,7 @@ export async function acceptOpenDeliveryRequest(userId: string, deliveryId: stri
   }).lean();
   if (!current) throw new RiderError(409, "INVALID_STATUS_TRANSITION", "This delivery request is no longer available.");
   const order = await Order.findById(current.orderId).select("status +cancellationLock").lean();
-  if (!order || order.status !== "READY" || order.cancellationLock) {
+  if (!order || !ASSIGNABLE_ORDER_STATUSES.has(order.status) || order.cancellationLock) {
     throw new RiderError(409, "INVALID_STATUS_TRANSITION", "This order is no longer eligible for rider assignment.");
   }
 
@@ -501,8 +510,8 @@ export async function acceptOpenDeliveryRequest(userId: string, deliveryId: stri
     await releaseRiderIfIdle(profile._id);
   };
 
-  const orderAfterClaim = await Order.findById(claimed.orderId).select("status +cancellationLock").lean();
-  if (!orderAfterClaim || orderAfterClaim.status !== "READY" || orderAfterClaim.cancellationLock || !claimed.isActive) {
+  const orderAfterClaim = await Order.findById(claimed.orderId).select("status +cancellationLock branchName branchAddress branchLocation").lean();
+  if (!orderAfterClaim || !ASSIGNABLE_ORDER_STATUSES.has(orderAfterClaim.status) || orderAfterClaim.cancellationLock || !claimed.isActive) {
     await restoreOpenRequest();
     throw new RiderError(409, "INVALID_STATUS_TRANSITION", "This order changed before the delivery request could be accepted.");
   }
@@ -586,7 +595,7 @@ export async function releaseAcceptedAssignment(userId: string, assignmentId: st
     throw new RiderError(409, "INVALID_STATUS_TRANSITION", "A delivery can only be released before pickup.");
   }
   const order = await Order.findById(delivery.orderId).select("status +cancellationLock").lean();
-  if (!order || order.status !== "READY" || order.cancellationLock) {
+  if (!order || !ASSIGNABLE_ORDER_STATUSES.has(order.status) || order.cancellationLock) {
     throw new RiderError(409, "INVALID_STATUS_TRANSITION", "This order is no longer eligible for reassignment.");
   }
 
@@ -659,7 +668,7 @@ export async function acceptAssignment(userId: string, assignmentId: string) {
   if (history.status !== ASSIGNMENT_STATUS.OFFERED) throw new RiderError(409, "INVALID_STATUS_TRANSITION", "This assignment is no longer available.");
   if (history.expiresAt.getTime() <= Date.now()) throw new RiderError(410, "ASSIGNMENT_EXPIRED", "This assignment offer has expired.");
   const orderBeforeAccept = await Order.findById(history.orderId).select("status +cancellationLock").lean();
-  if (!orderBeforeAccept || orderBeforeAccept.status !== "READY" || orderBeforeAccept.cancellationLock) {
+  if (!orderBeforeAccept || !ASSIGNABLE_ORDER_STATUSES.has(orderBeforeAccept.status) || orderBeforeAccept.cancellationLock) {
     throw new RiderError(409, "INVALID_STATUS_TRANSITION", "This order is no longer eligible for rider assignment.");
   }
 
@@ -698,10 +707,10 @@ export async function acceptAssignment(userId: string, assignmentId: string) {
     at: acceptedAt
   });
   const [order, restaurant] = await Promise.all([
-    Order.findById(delivery.orderId).select("status +cancellationLock").lean(),
+    Order.findById(delivery.orderId).select("status +cancellationLock branchName branchAddress branchLocation").lean(),
     Restaurant.findById(delivery.restaurantId).lean()
   ]);
-  if (!order || order.status !== "READY" || order.cancellationLock || !delivery.isActive) {
+  if (!order || !ASSIGNABLE_ORDER_STATUSES.has(order.status) || order.cancellationLock || !delivery.isActive) {
     throw new RiderError(409, "INVALID_STATUS_TRANSITION", "This order was cancelled while the assignment was being accepted.");
   }
   await notifySafely(`assignment-accepted:${history._id}`, () => notifyAssignmentAccepted(history._id));
@@ -716,7 +725,7 @@ export async function rejectAssignment(userId: string, assignmentId: string, rea
   if (history.riderId.toString() !== profile._id.toString()) throw new RiderError(403, "FORBIDDEN", "This assignment belongs to another rider.");
   if (history.status !== ASSIGNMENT_STATUS.OFFERED) throw new RiderError(409, "INVALID_STATUS_TRANSITION", "This assignment is no longer available.");
   const order = await Order.findById(history.orderId).select("status +cancellationLock").lean();
-  if (!order || order.status !== "READY" || order.cancellationLock) {
+  if (!order || !ASSIGNABLE_ORDER_STATUSES.has(order.status) || order.cancellationLock) {
     throw new RiderError(409, "INVALID_STATUS_TRANSITION", "This order is no longer eligible for rider assignment.");
   }
   const validatedReason = reason?.trim();
@@ -830,7 +839,7 @@ export async function processPendingAssignments(limit = 20) {
   const orders = await Order.find({
     _id: { $in: pendingDeliveries.map((d) => d.orderId) },
     type: "DELIVERY",
-    status: "READY"
+    status: { $in: ["ACCEPTED", "PREPARING", "READY"] }
   })
     .select("_id cancellationLock")
     .lean();

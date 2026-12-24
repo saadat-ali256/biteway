@@ -4,7 +4,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { MapPin } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { useCustomerLocation } from "@/context/CustomerLocationContext";
+import { formatConfirmedLocationSummary } from "@/services/locationService";
 import { BrandLogo } from "@/components/layout/BrandLogo";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { CUSTOMER_CART_UPDATED_EVENT, getCart } from "@/services/cartService";
@@ -33,6 +36,7 @@ function NavigationIcon({ name }: { name: NavigationIconName }) {
 
 export function Header({ showSearch = true }: { showSearch?: boolean }) {
   const { user, loading } = useAuth();
+  const { confirmedLocation, openLocationModal } = useCustomerLocation();
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const [drawerMounted, setDrawerMounted] = useState(false);
@@ -201,6 +205,18 @@ export function Header({ showSearch = true }: { showSearch?: boolean }) {
         {customerNavigation.map((item) => <Link aria-current={item.active ? "page" : undefined} className={item.active ? "current" : ""} href={item.href} key={item.label}>{item.label}</Link>)}
       </nav>
       <div className="headerActions">
+        {isCustomerRoute && (
+          <button
+            type="button"
+            className={`bw-header-loc-icon-btn${confirmedLocation ? " is-confirmed" : ""}`}
+            onClick={openLocationModal}
+            title={confirmedLocation ? `Delivering to: ${formatConfirmedLocationSummary(confirmedLocation)}` : "Set delivery location"}
+            aria-label={confirmedLocation ? `Change delivery location (${formatConfirmedLocationSummary(confirmedLocation)})` : "Set delivery location"}
+          >
+            <MapPin size={16} aria-hidden="true" />
+            {confirmedLocation && <span className="bw-header-loc-dot" aria-hidden="true" />}
+          </button>
+        )}
         {!loading && !user && (
           <>
             <Link className="plain header-account" href="/login">Login</Link>

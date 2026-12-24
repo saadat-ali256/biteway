@@ -29,6 +29,7 @@ import aiAssistantRoutes from "./routes/aiAssistantRoutes";
 import chatRoutes from "./routes/chatRoutes";
 import loyaltyRoutes from "./routes/loyaltyRoutes";
 import customerDashboardRoutes from "./routes/customerDashboardRoutes";
+import locationRoutes from "./routes/locationRoutes";
 const app = express();
 app.disable("x-powered-by");
 app.set("trust proxy", TRUST_PROXY_HOPS);
@@ -55,6 +56,7 @@ app.use("/api/payments/stripe/webhook", express.raw({ type: "application/json" }
 app.use("/api/admin/site/homepage-ad-video", express.json({ limit: "42mb" }));
 app.use(express.json({ limit: "25mb" }));
 app.use("/api/health", healthRoutes);
+app.use("/api/locations", locationRoutes);
 app.use("/api/restaurants", restaurantRoutes);
 app.use("/api/site-settings", siteSettingsRoutes);
 app.use("/api/auth", authRoutes);

@@ -44,12 +44,20 @@ export async function getCustomerOrderTracking(customerUserId: string, orderId: 
       { $set: { expiresAt: new Date(now.getTime() + 24 * 60 * 60 * 1000) } }
     );
   }
+  const snapshotCoords =
+    typeof (order.deliveryAddressSnapshot as any)?.latitude === "number" &&
+    typeof (order.deliveryAddressSnapshot as any)?.longitude === "number"
+      ? {
+          longitude: Number((order.deliveryAddressSnapshot as any).longitude),
+          latitude: Number((order.deliveryAddressSnapshot as any).latitude)
+        }
+      : null;
   const deliveryLocation = customerLocationRecord?.location?.coordinates
     ? {
         longitude: customerLocationRecord.location.coordinates[0],
         latitude: customerLocationRecord.location.coordinates[1]
       }
-    : null;
+    : snapshotCoords;
   const branchLocation =
     order.branchLocation?.latitude != null && order.branchLocation?.longitude != null
       ? { longitude: order.branchLocation.longitude, latitude: order.branchLocation.latitude }
@@ -114,6 +122,7 @@ export async function getCustomerOrderTracking(customerUserId: string, orderId: 
   const riderAccount = profile ? await User.findById(profile.userId).select("status emailVerified").lean() : null;
   const riderLocationPoint = activeDeliveryLocation?.riderLocation;
   const locationUpdatedAt = riderLocationPoint?.updatedAt;
+  const isStaleLocation = Boolean(locationUpdatedAt && now.getTime() - locationUpdatedAt.getTime() > 90 * 1000);
   const riderLocation = isActiveDelivery
     && activeDeliveryLocation !== null
     && activeDeliveryLocation?.assignedRiderId?.toString() === assignedRiderId?.toString()
@@ -129,9 +138,20 @@ export async function getCustomerOrderTracking(customerUserId: string, orderId: 
     ? {
         longitude: riderLocationPoint.coordinates[0],
         latitude: riderLocationPoint.coordinates[1],
-        updatedAt: locationUpdatedAt
+        accuracy: riderLocationPoint.accuracy ?? null,
+        recordedAt: riderLocationPoint.recordedAt ?? locationUpdatedAt,
+        updatedAt: locationUpdatedAt,
+        isStale: isStaleLocation
       }
     : null;
+  const trackingStage =
+    order.status === "DELIVERED" || order.status === "COMPLETED" || delivery.deliveryStatus === "DELIVERED"
+      ? "STAGE_C_COMPLETED"
+      : ["PICKED_UP", "OUT_FOR_DELIVERY"].includes(delivery.deliveryStatus ?? "")
+        ? "STAGE_B_TO_CUSTOMER"
+        : isActiveDelivery && delivery.deliveryStatus === "ACCEPTED"
+          ? "STAGE_A_TO_RESTAURANT"
+          : "AWAITING_ASSIGNMENT";
   const activeTrackingWindow =
     isActiveDelivery &&
     !["CANCELLED", "DELIVERED", "COMPLETED"].includes(order.status) &&
@@ -159,6 +179,7 @@ export async function getCustomerOrderTracking(customerUserId: string, orderId: 
     estimatedPrepMinutes: order.estimatedPrepMinutes ?? null,
     deliveryStatus: delivery.deliveryStatus,
     assignmentStatus: delivery.assignmentStatus,
+    trackingStage,
     restaurant: restaurantSummary,
     acceptedAt: delivery.acceptedAt,
     pickedUpAt: delivery.pickedUpAt,

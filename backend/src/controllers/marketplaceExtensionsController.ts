@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import type { AuthenticatedRequest } from "../types/auth";
 import { AuthError } from "../utils/authErrors";
+import { parseOptionalQueryCoordinates } from "../utils/geospatial";
 import { searchPublicMenuItems } from "../services/restaurantMenuService";
 import { getPlatformConfig, updatePlatformConfig } from "../services/siteSettingsService";
 import {
@@ -69,9 +70,13 @@ function requireUser(req: Request): { userId: string; role: string } {
   return { userId: auth.authenticatedUserId.toString(), role: auth.authenticatedUserRole };
 }
 
-export async function getPublicProductDeals(_req: Request, res: Response, next: NextFunction): Promise<void> {
+export async function getPublicProductDeals(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    res.json({ success: true, message: "Product deals retrieved.", data: await listPublicProductDeals() });
+    const coords = parseOptionalQueryCoordinates({
+      latitude: req.query.latitude,
+      longitude: req.query.longitude
+    });
+    res.json({ success: true, message: "Product deals retrieved.", data: await listPublicProductDeals(coords) });
   } catch (error) { next(error); }
 }
 
@@ -342,9 +347,13 @@ export async function deleteOwnedStaffMember(req: Request, res: Response, next: 
   } catch (error) { next(error); }
 }
 
-export async function getPublicDeals(_req: Request, res: Response, next: NextFunction): Promise<void> {
+export async function getPublicDeals(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    res.json({ success: true, message: "Deals retrieved.", data: await listActivePublicDeals() });
+    const coords = parseOptionalQueryCoordinates({
+      latitude: req.query.latitude,
+      longitude: req.query.longitude
+    });
+    res.json({ success: true, message: "Deals retrieved.", data: await listActivePublicDeals(coords) });
   } catch (error) { next(error); }
 }
 

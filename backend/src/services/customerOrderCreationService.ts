@@ -24,21 +24,25 @@ import {
 import { selectNearestBranchForCustomer } from "./restaurantBranchService";
 import { CustomizationGroup } from "../models/CustomizationGroup";
 import { resolveAndValidateSelectionsForItem } from "./productCustomizationService";
+import { fromGeoJsonPoint, resolveRestaurantDeliveryEligibility } from "../utils/geospatial";
 
-function snapshot(address: {
-  label: string;
-  customLabel?: string | null;
-  recipientName: string;
-  phone: string;
-  country?: string | null;
-  city?: string | null;
-  area?: string | null;
-  streetAddress: string;
-  building?: string | null;
-  apartment?: string | null;
-  postalCode?: string | null;
-  deliveryInstructions?: string | null;
-}) {
+function snapshot(
+  address: {
+    label: string;
+    customLabel?: string | null;
+    recipientName: string;
+    phone: string;
+    country?: string | null;
+    city?: string | null;
+    area?: string | null;
+    streetAddress: string;
+    building?: string | null;
+    apartment?: string | null;
+    postalCode?: string | null;
+    deliveryInstructions?: string | null;
+  },
+  coords?: { latitude: number; longitude: number } | null
+) {
   return {
     label: address.label,
     ...(address.customLabel ? { customLabel: address.customLabel } : {}),
@@ -51,7 +55,8 @@ function snapshot(address: {
     ...(address.building ? { building: address.building } : {}),
     ...(address.apartment ? { apartment: address.apartment } : {}),
     ...(address.postalCode ? { postalCode: address.postalCode } : {}),
-    ...(address.deliveryInstructions ? { deliveryInstructions: address.deliveryInstructions } : {})
+    ...(address.deliveryInstructions ? { deliveryInstructions: address.deliveryInstructions } : {}),
+    ...(coords ? { latitude: coords.latitude, longitude: coords.longitude } : {})
   };
 }
 
@@ -206,9 +211,16 @@ async function completeCreatedOrder(order: any, deliveryLocation?: DeliveryLocat
 export async function createOwnedCustomerOrder(customerId: string, body: unknown) {
   if (typeof body !== "object" || body === null || Array.isArray(body)) throw new RiderError(400, "VALIDATION_ERROR", "Request body must be a JSON object.");
   const input = body as Record<string, unknown>;
-  const allowed = new Set(["addressId", "type", "paymentMethod", "idempotencyKey", "deliveryLocation", "couponCode", "scheduledFor", "confirmUpdatedPrices", "expectedSubtotalCents"]);
+  const allowed = new Set(["addressId", "branchId", "type", "paymentMethod", "idempotencyKey", "deliveryLocation", "couponCode", "scheduledFor", "confirmUpdatedPrices", "expectedSubtotalCents"]);
   const unsupported = Object.keys(input).filter((key) => !allowed.has(key));
   if (unsupported.length) throw new RiderError(400, "VALIDATION_ERROR", "Request contains unsupported fields.", unsupported);
+  let selectedBranchId: string | undefined;
+  if (input.branchId !== undefined && input.branchId !== null && input.branchId !== "") {
+    if (typeof input.branchId !== "string" || !mongoose.Types.ObjectId.isValid(input.branchId)) {
+      throw new RiderError(400, "VALIDATION_ERROR", "Selected branch ID is invalid.", ["branchId"]);
+    }
+    selectedBranchId = input.branchId;
+  }
   if (input.expectedSubtotalCents !== undefined && (typeof input.expectedSubtotalCents !== "number" || !Number.isSafeInteger(input.expectedSubtotalCents) || input.expectedSubtotalCents < 0)) {
     throw new RiderError(400, "VALIDATION_ERROR", "expectedSubtotalCents must be a valid integer amount.", ["expectedSubtotalCents"]);
   }
@@ -427,6 +439,8 @@ export async function createOwnedCustomerOrder(customerId: string, body: unknown
   let addressId: mongoose.Types.ObjectId | undefined;
   let deliveryAddressSnapshot: Record<string, unknown> | undefined;
   let customerCoords: { latitude: number; longitude: number } | undefined = deliveryLocation;
+  let eligibilityDistanceKm: number | null = null;
+  let eligibilityRadiusKm: number | null = null;
   if (input.type === "DELIVERY") {
     if (typeof input.addressId !== "string" || !mongoose.Types.ObjectId.isValid(input.addressId)) {
       throw new RiderError(400, "VALIDATION_ERROR", "A valid saved address ID is required.", ["addressId"]);
@@ -434,16 +448,37 @@ export async function createOwnedCustomerOrder(customerId: string, body: unknown
     const address = await CustomerAddress.findOne({ _id: input.addressId, customerId });
     if (!address) throw new RiderError(404, "NOT_FOUND", "Saved address was not found.");
     addressId = address._id;
-    deliveryAddressSnapshot = snapshot(address);
     const addrCoords = (address as any).location?.coordinates;
     if (!customerCoords && Array.isArray(addrCoords) && addrCoords.length === 2) {
       customerCoords = { longitude: Number(addrCoords[0]), latitude: Number(addrCoords[1]) };
+    }
+    deliveryAddressSnapshot = snapshot(address, customerCoords ?? null);
+
+    const hasRestaurantOrBranchGeo =
+      Boolean(fromGeoJsonPoint((restaurant as any).location)) ||
+      (Array.isArray((restaurant as any).branches) &&
+        (restaurant as any).branches.some((b: any) => b.isActive !== false && Boolean(fromGeoJsonPoint(b.location))));
+
+    if (customerCoords && (hasRestaurantOrBranchGeo || selectedBranchId)) {
+      const eligibility = resolveRestaurantDeliveryEligibility(restaurant, customerCoords, selectedBranchId);
+      if (!eligibility.eligible) {
+        throw new RiderError(
+          409,
+          "INVALID_STATUS_TRANSITION",
+          eligibility.reason || "Your confirmed location is outside this restaurant's delivery radius."
+        );
+      }
+      eligibilityDistanceKm = eligibility.distanceKm;
+      eligibilityRadiusKm = eligibility.effectiveRadiusKm;
+      if (!selectedBranchId && eligibility.matchedBranchId) {
+        selectedBranchId = eligibility.matchedBranchId;
+      }
     }
   } else if (input.addressId !== undefined) {
     throw new RiderError(400, "VALIDATION_ERROR", "Pickup orders do not accept a delivery address.", ["addressId"]);
   }
 
-  const nearestBranch = selectNearestBranchForCustomer(restaurant, customerCoords);
+  const nearestBranch = selectNearestBranchForCustomer(restaurant, customerCoords, selectedBranchId);
   const couponReservation = appliedCouponCode && offerSnapshots[0]?.offerId
     ? await reserveCouponUsage(offerSnapshots[0].offerId, customerId, appliedCouponCode)
     : null;
@@ -470,7 +505,9 @@ export async function createOwnedCustomerOrder(customerId: string, body: unknown
       paymentStatus: input.paymentMethod === PAYMENT_METHOD.COD ? PAYMENT_STATUS.UNPAID : PAYMENT_STATUS.PENDING,
       idempotencyKey: input.idempotencyKey,
       requestFingerprint: requestFingerprint(input, cart),
-      ...(addressId ? { deliveryAddressId: addressId, deliveryAddressSnapshot } : {})
+      ...(addressId ? { deliveryAddressId: addressId, deliveryAddressSnapshot } : {}),
+      ...(eligibilityDistanceKm !== null ? { deliveryDistanceKm: eligibilityDistanceKm } : {}),
+      ...(eligibilityRadiusKm !== null ? { deliveryRadiusKm: eligibilityRadiusKm } : {})
     });
   } catch (error) {
     if (couponReservation) await releaseCouponUsageReservation(couponReservation);
@@ -485,7 +522,7 @@ export async function createOwnedCustomerOrder(customerId: string, body: unknown
       { $inc: { stockQuantity: -totalQty } }
     );
   }));
-  return completeCreatedOrder(order, deliveryLocation);
+  return completeCreatedOrder(order, customerCoords);
 }
 
 export async function getOwnedCustomerOrder(customerId: string, orderId: string) {

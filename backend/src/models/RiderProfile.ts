@@ -21,6 +21,10 @@ const riderReviewSchema = new Schema({
 const riderLocationSchema = new Schema({
   type: { type: String, enum: ["Point"], default: "Point", required: true },
   coordinates: { type: [Number], required: true, validate: { validator: (value: number[]) => value.length === 2 } },
+  accuracy: { type: Number, min: 0 },
+  heading: { type: Number, min: 0, max: 360 },
+  speed: { type: Number, min: 0 },
+  recordedAt: { type: Date },
   updatedAt: { type: Date, required: true }
 }, { _id: false });
 

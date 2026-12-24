@@ -14,12 +14,16 @@ export interface CustomerAddress {
   apartment?: string;
   postalCode?: string;
   deliveryInstructions?: string;
+  location?: { type: "Point"; coordinates: [number, number] };
   isDefault: boolean;
   createdAt: string;
   updatedAt: string;
 }
 
-export type CustomerAddressInput = Omit<CustomerAddress, "id" | "createdAt" | "updatedAt">;
+export type CustomerAddressInput = Omit<CustomerAddress, "id" | "createdAt" | "updatedAt" | "location"> & {
+  latitude?: number;
+  longitude?: number;
+};
 
 export async function listAddresses(): Promise<CustomerAddress[]> {
   const response = await apiClient.get<{ success: boolean; data: CustomerAddress[] }>("/api/customer/addresses");

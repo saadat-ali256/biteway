@@ -12,6 +12,10 @@ const assignmentStatuses = Object.values(ASSIGNMENT_STATUS);
 const deliveryRiderLocationSchema = new Schema({
   type: { type: String, enum: ["Point"], default: "Point", required: true },
   coordinates: { type: [Number], required: true, validate: { validator: (value: number[]) => value.length === 2 } },
+  accuracy: { type: Number, min: 0 },
+  heading: { type: Number, min: 0, max: 360 },
+  speed: { type: Number, min: 0 },
+  recordedAt: { type: Date },
   updatedAt: { type: Date, required: true }
 }, { _id: false });
 
@@ -114,7 +118,9 @@ const deliverySchema = new Schema({
     building: { type: String, trim: true, maxlength: 100 },
     apartment: { type: String, trim: true, maxlength: 100 },
     postalCode: { type: String, trim: true, maxlength: 20 },
-    deliveryInstructions: { type: String, trim: true, maxlength: 500 }
+    deliveryInstructions: { type: String, trim: true, maxlength: 500 },
+    latitude: { type: Number },
+    longitude: { type: Number }
   },
   isActive: { type: Boolean, default: true, required: true }
 }, {

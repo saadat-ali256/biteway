@@ -481,10 +481,27 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
     let active = true;
     let lastAttemptAt = 0;
     let lastSuccessfulAt = 0;
-    let latestLocation: { latitude: number; longitude: number } | null = null;
+    let latestLocation: {
+      latitude: number;
+      longitude: number;
+      accuracy?: number;
+      heading?: number;
+      speed?: number;
+      recordedAt?: string;
+    } | null = null;
     setGpsState((prev) => (prev === "live" ? "live" : "unavailable"));
 
-    const pushLocation = (location: { latitude: number; longitude: number }, force = false) => {
+    const pushLocation = (
+      location: {
+        latitude: number;
+        longitude: number;
+        accuracy?: number;
+        heading?: number;
+        speed?: number;
+        recordedAt?: string;
+      },
+      force = false
+    ) => {
       const now = Date.now();
       if (!force && lastAttemptAt > 0 && now - lastAttemptAt < 3200) return;
       const skipRedundantRemountPush =
@@ -534,9 +551,22 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
     const watchId = navigator.geolocation.watchPosition(
       ({ coords }) => {
         if (!active) return;
-        const location = { latitude: coords.latitude, longitude: coords.longitude };
+        const location = {
+          latitude: coords.latitude,
+          longitude: coords.longitude,
+          ...(typeof coords.accuracy === "number" && Number.isFinite(coords.accuracy) && coords.accuracy >= 0 && coords.accuracy <= 5000
+            ? { accuracy: Math.round(coords.accuracy) }
+            : {}),
+          ...(typeof coords.heading === "number" && Number.isFinite(coords.heading) && coords.heading >= 0 && coords.heading <= 360
+            ? { heading: coords.heading }
+            : {}),
+          ...(typeof coords.speed === "number" && Number.isFinite(coords.speed) && coords.speed >= 0 && coords.speed <= 150
+            ? { speed: coords.speed }
+            : {}),
+          recordedAt: new Date().toISOString()
+        };
         latestLocation = location;
-        setRiderMapLocation(location);
+        setRiderMapLocation({ latitude: coords.latitude, longitude: coords.longitude });
         pushLocation(location);
       },
       (locationError) => {

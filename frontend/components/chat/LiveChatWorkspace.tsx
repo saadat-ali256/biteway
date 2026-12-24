@@ -12,12 +12,16 @@ import {
   adminModerateChatReport,
   adminUpdateSupportConversation,
   createOrOpenConversation,
+  getCachedConversationMessages,
+  getCachedConversations,
   getConversationMessages,
   listMyConversations,
   markConversationDelivered,
   markConversationRead,
   reportChat,
   sendChatMessage,
+  setCachedConversationMessages,
+  setCachedConversations,
   type AdminSupportInboxResponse,
   type ChatChannelType,
   type ChatConversationSummary,
@@ -82,7 +86,10 @@ export function LiveChatWorkspace({
   const [viewTab, setViewTab] = useState<"chats" | "reports" | "directory">("chats");
   const [socketConnected, setSocketConnected] = useState(false);
 
-  const [conversations, setConversations] = useState<ChatConversationSummary[]>([]);
+  const cacheKey = user ? `${user.id}:${isAdminInbox ? "admin" : "user"}` : "";
+  const [conversations, setConversations] = useState<ChatConversationSummary[]>(() =>
+    cacheKey ? (getCachedConversations(cacheKey) ?? []) : []
+  );
   const [inboxStats, setInboxStats] = useState<AdminSupportInboxResponse["stats"] | null>(null);
   const [adminsList, setAdminsList] = useState<AdminSupportInboxResponse["admins"]>([]);
   const [reports, setReports] = useState<ChatReportItem[]>([]);
@@ -99,8 +106,7 @@ export function LiveChatWorkspace({
   const [msgPage, setMsgPage] = useState(1);
   const [hasOlderMessages, setHasOlderMessages] = useState(false);
 
-  const [loadingList, setLoadingList] = useState(true);
-  const [loadingThread, setLoadingThread] = useState(false);
+  const [loadingList, setLoadingList] = useState<boolean>(() => !(cacheKey && getCachedConversations(cacheKey)));
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -129,7 +135,8 @@ export function LiveChatWorkspace({
 
   const loadConversations = useCallback(async () => {
     if (!user) return;
-    setLoadingList(true);
+    const hasWarmCache = Boolean(cacheKey && getCachedConversations(cacheKey));
+    if (!hasWarmCache) setLoadingList(true);
     setError("");
     try {
       if (isAdminInbox) {
@@ -140,17 +147,17 @@ export function LiveChatWorkspace({
           assignment: assignmentFilter
         });
         setConversations(res.conversations);
+        if (cacheKey && !searchQuery.trim() && !channelFilter && !statusFilter && assignmentFilter === "all") {
+          setCachedConversations(cacheKey, res.conversations);
+        }
         setInboxStats(res.stats);
         setAdminsList(res.admins);
         const shouldSelectFirst = typeof window === "undefined" || (!compact && window.innerWidth > 820);
         setSelectedId((curr) => curr || (autoOpenParams || !shouldSelectFirst ? "" : res.conversations[0]?.id || ""));
       } else {
-        const res = await listMyConversations({
-          q: searchQuery.trim() || undefined,
-          channelType: (channelFilter || undefined) as ChatChannelType | undefined,
-          status: statusFilter || undefined
-        });
+        const res = await listMyConversations({});
         setConversations(res.conversations);
+        if (cacheKey) setCachedConversations(cacheKey, res.conversations);
         const shouldSelectFirst = typeof window === "undefined" || (!compact && window.innerWidth > 820);
         setSelectedId((curr) => curr || (autoOpenParams || !shouldSelectFirst ? "" : res.conversations[0]?.id || ""));
       }
@@ -159,7 +166,7 @@ export function LiveChatWorkspace({
     } finally {
       setLoadingList(false);
     }
-  }, [assignmentFilter, autoOpenParams, channelFilter, compact, isAdminInbox, searchQuery, statusFilter, user]);
+  }, [assignmentFilter, autoOpenParams, cacheKey, channelFilter, compact, isAdminInbox, searchQuery, statusFilter, user]);
 
   useEffect(() => {
     void loadConversations();
@@ -190,7 +197,13 @@ export function LiveChatWorkspace({
   const loadMessages = useCallback(
     async (convId: string, pageNum = 1, appendOlder = false) => {
       if (!convId || !user) return;
-      setLoadingThread(true);
+      if (!appendOlder && pageNum === 1) {
+        const cached = getCachedConversationMessages(convId);
+        if (cached) {
+          setActiveConv(cached.conversation);
+          setMessages(cached.messages);
+        }
+      }
       setError("");
       try {
         const res = await getConversationMessages(convId, { page: pageNum, limit: 30 });
@@ -198,9 +211,13 @@ export function LiveChatWorkspace({
         setMsgPage(res.pagination.page);
         setHasOlderMessages(res.pagination.hasNextPage);
         setMessages((prev) => {
-          if (!appendOlder) return res.messages;
-          const existingIds = new Set(prev.map((m) => m.id));
-          return [...res.messages.filter((m) => !existingIds.has(m.id)), ...prev];
+          const nextMessages = !appendOlder
+            ? res.messages
+            : [...res.messages.filter((m) => !new Set(prev.map((p) => p.id)).has(m.id)), ...prev];
+          if (pageNum === 1 && !appendOlder) {
+            setCachedConversationMessages(convId, { conversation: res.conversation, messages: nextMessages });
+          }
+          return nextMessages;
         });
         await markConversationDelivered(convId).catch(() => undefined);
         await markConversationRead(convId).catch(() => undefined);
@@ -211,8 +228,6 @@ export function LiveChatWorkspace({
           return;
         }
         setError(err instanceof Error ? err.message : "Unable to load conversation messages.");
-      } finally {
-        setLoadingThread(false);
       }
     },
     [closeConversation, user]
@@ -769,37 +784,36 @@ export function LiveChatWorkspace({
               )}
             </div>
 
-            <div className="bw-chat-sidebar-tools">
-              <input
-                type="search"
-                placeholder="Search chats…"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
-              <div className="csp-inline-6179fabd3582">
-                <select value={channelFilter} onChange={(e) => setChannelFilter(e.target.value)}>
-                  <option value="">All channels</option>
-                  {Object.entries(CHANNEL_LABELS).map(([k, label]) => (
-                    <option key={k} value={k}>{label}</option>
-                  ))}
-                </select>
-                <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)}>
-                  <option value="">All statuses</option>
-                  <option value="OPEN">Open</option>
-                  <option value="CLOSED">Closed</option>
-                </select>
-              </div>
-              {isAdminInbox && (
+            {isAdminInbox && (
+              <div className="bw-chat-sidebar-tools">
+                <input
+                  type="search"
+                  placeholder="Search chats…"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
+                <div className="csp-inline-6179fabd3582">
+                  <select value={channelFilter} onChange={(e) => setChannelFilter(e.target.value)}>
+                    <option value="">All channels</option>
+                    {Object.entries(CHANNEL_LABELS).map(([k, label]) => (
+                      <option key={k} value={k}>{label}</option>
+                    ))}
+                  </select>
+                  <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)}>
+                    <option value="">All statuses</option>
+                    <option value="OPEN">Open</option>
+                    <option value="CLOSED">Closed</option>
+                  </select>
+                </div>
                 <select value={assignmentFilter} onChange={(e) => setAssignmentFilter(e.target.value)}>
                   <option value="all">All assignments</option>
                   <option value="unassigned">Unassigned only</option>
                   <option value="mine">Assigned to me</option>
                 </select>
-              )}
-            </div>
+              </div>
+            )}
 
             <div className="bw-chat-thread-list">
-              {loadingList && <p className="csp-inline-1fd734387563">Loading chats…</p>}
               {!loadingList && conversations.length === 0 && (
                 <p className="csp-inline-d9ac128b68af">No conversations yet.</p>
               )}
@@ -948,10 +962,6 @@ export function LiveChatWorkspace({
                     >
                       Load older messages
                     </button>
-                  )}
-
-                  {loadingThread && messages.length === 0 && (
-                    <p className="csp-inline-1bb6dd37085c">Loading messages…</p>
                   )}
 
                   {messages.map((msg) => {

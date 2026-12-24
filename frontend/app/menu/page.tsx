@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { Header } from "@/components/layout/Header";
 import { MenuItemCard } from "@/components/restaurant/MenuItemCard";
+import { useCustomerLocation } from "@/context/CustomerLocationContext";
+import { formatConfirmedLocationSummary } from "@/services/locationService";
 import { searchPublicMenu } from "@/services/marketplaceService";
 import type { RestaurantMenu, RestaurantMenuItem } from "@/types/api";
 
@@ -12,6 +14,7 @@ type CatalogSort = "popular" | "name" | "price-low" | "price-high";
 
 export default function MenuPage() {
   const router = useRouter();
+  const { confirmedLocation, locationRevision, hydrated, openLocationModal } = useCustomerLocation();
   const [items, setItems] = useState<Array<{ restaurant: RestaurantMenu["restaurant"] & { _id?: string }; item: RestaurantMenuItem }>>([]);
   const [categories, setCategories] = useState<string[]>([]);
   const [search, setSearch] = useState("");
@@ -37,14 +40,16 @@ export default function MenuPage() {
   }, []);
 
   useEffect(() => {
-    if (!initialized) return;
+    if (!initialized || !hydrated) return;
     const controller = new AbortController();
     setLoading(true);
     setError("");
+    setItems([]);
     searchPublicMenu(
       {
         ...(appliedSearch ? { search: appliedSearch } : {}),
         ...(category ? { category } : {}),
+        ...(confirmedLocation ? { latitude: confirmedLocation.latitude, longitude: confirmedLocation.longitude } : {}),
         sort,
         page,
         limit: 24
@@ -68,7 +73,7 @@ export default function MenuPage() {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [appliedSearch, category, initialized, page, retry, sort]);
+  }, [appliedSearch, category, confirmedLocation, hydrated, initialized, locationRevision, page, retry, sort]);
 
   function applySearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -94,6 +99,12 @@ export default function MenuPage() {
         <div><span className="commerce-eyebrow">BITEWAY MENU</span><h1>Find something delicious.</h1><p>Browse and search real dishes across all approved restaurants on BiteWay.</p></div>
         <Link className="commerce-action secondary" href="/restaurants">Explore restaurants</Link>
       </div>
+      <div className="bw-loc-badge-row">
+        <span>{confirmedLocation ? `Dishes delivering to: ${formatConfirmedLocationSummary(confirmedLocation)}` : "Showing dishes across all areas"}</span>
+        <button type="button" className="commerce-action secondary" onClick={openLocationModal}>
+          {confirmedLocation ? "Change Location" : "Filter within 5 km"}
+        </button>
+      </div>
       <form className="menu-catalog-toolbar" role="search" onSubmit={applySearch}>
         <label className="menu-catalog-search"><span aria-hidden="true">⌕</span><input aria-label="Search dishes and restaurants" value={search} onChange={(event) => setSearch(event.target.value)} maxLength={100} placeholder="Search dishes or restaurants" /><button className="commerce-action" type="submit">Search</button></label>
         <label className="menu-catalog-sort">Sort by<select value={sort} onChange={(event) => { setSort(event.target.value as CatalogSort); setPage(1); }}><option value="popular">Popular</option><option value="name">Name</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option></select></label>
@@ -104,7 +115,11 @@ export default function MenuPage() {
       </nav>
       {error && <div className="commerce-empty" role="alert"><p className="commerce-error">{error}</p><button className="commerce-action" type="button" onClick={() => setRetry((current) => current + 1)}>Try again</button></div>}
       {loading && <p className="menu-catalog-state" role="status">Loading menus…</p>}
-      {!loading && !error && items.length === 0 && <div className="commerce-empty"><h2>No dishes found</h2><p>{appliedSearch || category ? "Try changing the search or category filter." : "Approved restaurants have not published menu items yet."}</p></div>}
+      {!loading && !error && items.length === 0 && (
+        confirmedLocation
+          ? <div className="commerce-empty"><h2>No restaurants deliver to this location yet.</h2><p>Try moving your delivery pin or changing your search filter.</p><button className="commerce-action" type="button" onClick={openLocationModal}>Change Location</button></div>
+          : <div className="commerce-empty"><h2>No dishes found</h2><p>{appliedSearch || category ? "Try changing the search or category filter." : "Approved restaurants have not published menu items yet."}</p></div>
+      )}
       {!loading && !error && items.length > 0 && <>
         <div className="menu-catalog-results-heading"><h2>{category || "All dishes"}</h2><span>{totalItems} matching dishes</span></div>
         <div className="menu-product-grid">{items.map(({ restaurant, item }) => {

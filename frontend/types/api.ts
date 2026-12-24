@@ -46,6 +46,18 @@ export interface Restaurant {
   catalogPreview?: boolean;
   previewLabel?: string | null;
   deliveryCoverageKm?: number | null;
+  configuredDeliveryCoverageKm?: number | null;
+  effectiveDeliveryRadiusKm?: number | null;
+  distanceKm?: number | null;
+  straightLineDistanceKm?: number | null;
+  canDeliver?: boolean;
+  location?: { latitude: number; longitude: number } | null;
+  matchedBranch?: {
+    id: string;
+    name: string | null;
+    address: string | null;
+    location?: { latitude: number; longitude: number } | null;
+  } | null;
   deliveryArea?: string;
   defaultPrepMinutes?: number | null;
   averageRating?: number | null;

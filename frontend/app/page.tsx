@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { useCustomerLocation } from "@/context/CustomerLocationContext";
+import { formatConfirmedLocationSummary } from "@/services/locationService";
 import { AssetImage } from "@/components/common/AssetImage";
 import { HomepageShowcase, type HomepageDish } from "@/components/home/HomepageShowcase";
 import { HeroProductShowcase } from "@/components/home/HeroProductShowcase";
@@ -68,6 +70,7 @@ function price(cents: number): string {
 export default function HomePage() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
+  const { confirmedLocation, locationRevision, hydrated, openLocationModal, clearLocation } = useCustomerLocation();
   const [lastCompletedOrder, setLastCompletedOrder] = useState<CustomerOrder | null>(null);
   const [lastOrderLoading, setLastOrderLoading] = useState(false);
   const [lastOrderError, setLastOrderError] = useState("");
@@ -202,7 +205,15 @@ export default function HomePage() {
   }, []);
 
   useEffect(() => {
+    if (!hydrated) return;
     const controller = new AbortController();
+    const coords = confirmedLocation
+      ? { latitude: confirmedLocation.latitude, longitude: confirmedLocation.longitude }
+      : null;
+    setDeals([]);
+    setProductDeals([]);
+    setRecommendedRestaurants([]);
+    setTrendingDishes([]);
     setDealsError("");
     setProductDealsError("");
     setHighlightsError("");
@@ -213,7 +224,7 @@ export default function HomePage() {
     setHighlightsLoading(true);
     setCommunityLoading(true);
 
-    getPublicDeals(controller.signal)
+    getPublicDeals(coords, controller.signal)
       .then((res) => {
         if (controller.signal.aborted) return;
         setDeals(res);
@@ -232,7 +243,7 @@ export default function HomePage() {
       .finally(() => {
         if (!controller.signal.aborted) setDealsLoading(false);
       });
-    getPublicProductDeals(controller.signal)
+    getPublicProductDeals(coords, controller.signal)
       .then((res) => {
         if (!controller.signal.aborted) setProductDeals(res);
       })
@@ -245,7 +256,7 @@ export default function HomePage() {
         if (!controller.signal.aborted) setProductDealsLoading(false);
       });
 
-    getRestaurantHighlights(controller.signal)
+    getRestaurantHighlights(coords, controller.signal)
       .then((res) => {
         if (controller.signal.aborted) return;
         setRecommendedRestaurants(res.recommendedRestaurants);
@@ -284,16 +295,29 @@ export default function HomePage() {
       });
 
     return () => controller.abort();
-  }, []);
+  }, [confirmedLocation, hydrated, locationRevision]);
 
   useEffect(() => {
+    if (!hydrated) return;
     const controller = new AbortController();
     let active = true;
+    setRestaurants([]);
+    setMenus([]);
     setMenuLoading(true);
     setMenuError("");
     setMenuWarning("");
 
-    getRestaurantPage({ limit: 50, sortBy: "createdAt", sortOrder: "desc" }, controller.signal)
+    getRestaurantPage({
+      limit: 50,
+      ...(confirmedLocation
+        ? {
+            latitude: confirmedLocation.latitude,
+            longitude: confirmedLocation.longitude,
+            sortBy: "distance",
+            sortOrder: "asc"
+          }
+        : { sortBy: "createdAt", sortOrder: "desc" })
+    }, controller.signal)
       .then(async ({ restaurants: latestRestaurants }) => {
         if (!active) return;
         setRestaurants(latestRestaurants);
@@ -321,7 +345,7 @@ export default function HomePage() {
       active = false;
       controller.abort();
     };
-  }, [menuRetry]);
+  }, [confirmedLocation, hydrated, locationRevision, menuRetry]);
 
   const featuredDishes = useMemo(() => menus.flatMap((menu) =>
     menu.items.map((item) => ({ menu, item }))
@@ -502,6 +526,30 @@ export default function HomePage() {
             <p className={styles.heroNote}>{homepage.heroNote}</p>
           </div>
           <div className="bw-global-search-wrap" ref={locationContainerRef}>
+            <div className="bw-loc-badge-row" role="region" aria-label="Customer delivery location selector">
+              <div>
+                <strong>
+                  {confirmedLocation
+                    ? `Delivering to: ${formatConfirmedLocationSummary(confirmedLocation)}`
+                    : "Where should we deliver your order?"}
+                </strong>
+                <p className="bw-loc-modal-subtitle">
+                  {confirmedLocation
+                    ? `Strictly showing restaurants within 5 km (${confirmedLocation.latitude.toFixed(4)}, ${confirmedLocation.longitude.toFixed(4)})`
+                    : "Pin your location on the map, search an address, or use GPS to see restaurants within 5 km."}
+                </p>
+              </div>
+              <div className="bw-loc-modal-actions">
+                <button type="button" className="bw-loc-btn-primary" onClick={openLocationModal}>
+                  {confirmedLocation ? "Change Location" : "Select Delivery Location"}
+                </button>
+                {confirmedLocation && (
+                  <button type="button" className="bw-loc-btn-secondary" onClick={clearLocation}>
+                    Clear
+                  </button>
+                )}
+              </div>
+            </div>
             <form
               className="bw-hero-location"
               role="search"

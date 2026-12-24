@@ -5,7 +5,16 @@ import { Restaurant } from "../models/Restaurant";
 import { Review } from "../models/Review";
 import { getActiveRestaurantPromoDiscountMap } from "./promotionalDealService";
 import { User } from "../models/User";
+import {
+  effectiveDeliveryRadiusKm,
+  resolveRestaurantDeliveryEligibility,
+  type LatLng
+} from "../utils/geospatial";
 import type { RestaurantDiscoveryQuery } from "../utils/restaurantQuery";
+import {
+  findEligibleRestaurantsNearPoint,
+  serializeRestaurantLocationMeta
+} from "./restaurantGeoService";
 import {
   computeProductCustomizationSummary,
   loadPublicCustomizationGroupsByMenuItems
@@ -19,6 +28,25 @@ export interface PublicRestaurant {
   cuisineCategory?: string | null;
   operatingHours?: string | null;
   deliveryCoverageKm?: number;
+  configuredDeliveryCoverageKm?: number;
+  effectiveDeliveryRadiusKm?: number;
+  distanceKm?: number | null;
+  straightLineDistanceKm?: number | null;
+  canDeliver?: boolean;
+  location?: LatLng | null;
+  matchedBranch?: {
+    id: string;
+    name: string | null;
+    address: string | null;
+    location: LatLng | null;
+  } | null;
+  branches?: Array<{
+    id: string;
+    name: string;
+    address: string;
+    deliveryRadiusKm: number;
+    location: LatLng | null;
+  }>;
   deliveryArea?: string;
   defaultPrepMinutes?: number;
   averageRating?: number | null;
@@ -67,7 +95,8 @@ export async function listRestaurants(query: RestaurantDiscoveryQuery): Promise<
   if (query.cuisineCategory) {
     filter.cuisineCategory = { $regex: escapeRegex(query.cuisineCategory), $options: "i" };
   }
-  if (query.location) {
+  const hasCoordinates = query.latitude !== undefined && query.longitude !== undefined;
+  if (query.location && !hasCoordinates) {
     const locationRegex = { $regex: escapeRegex(query.location), $options: "i" };
     (filter as Record<string, unknown>).$and = [
       { $or: [
@@ -79,17 +108,46 @@ export async function listRestaurants(query: RestaurantDiscoveryQuery): Promise<
 
   const skip = (query.page - 1) * query.limit;
   const direction: 1 | -1 = query.sortOrder === "asc" ? 1 : -1;
-  const sort: Record<string, 1 | -1> = { [query.sortBy]: direction, _id: direction };
 
-  const [records, total] = await Promise.all([
-    Restaurant.find(filter)
-      .select("_id name description address status cuisineCategory operatingHours deliveryCoverageKm deliveryArea defaultPrepMinutes isAvailable catalogPreviewEnabled logo.documentId logo.mimeType coverImage.documentId coverImage.mimeType catalogPreviewImage.documentId catalogPreviewImage.mimeType catalogPreviewImageSourceType catalogPreviewImageSourceUrl catalogPreviewImageLicense")
-      .sort(sort)
-      .skip(skip)
-      .limit(query.limit)
-      .lean(),
-    Restaurant.countDocuments(filter)
-  ]);
+  let records: any[] = [];
+  let total = 0;
+  const eligibilityMap = new Map<string, ReturnType<typeof resolveRestaurantDeliveryEligibility>>();
+
+  if (hasCoordinates) {
+    const customerPoint = { latitude: query.latitude!, longitude: query.longitude! };
+    const eligibleMatches = await findEligibleRestaurantsNearPoint(customerPoint, filter as Record<string, unknown>);
+    eligibleMatches.sort((a, b) => {
+      if (query.sortBy === "name") {
+        return direction * a.restaurant.name.localeCompare(b.restaurant.name);
+      }
+      if (query.sortBy === "createdAt") {
+        const aTime = new Date(a.restaurant.createdAt ?? 0).getTime();
+        const bTime = new Date(b.restaurant.createdAt ?? 0).getTime();
+        return direction * (aTime - bTime);
+      }
+      const distA = a.eligibility.distanceKm ?? Number.MAX_SAFE_INTEGER;
+      const distB = b.eligibility.distanceKm ?? Number.MAX_SAFE_INTEGER;
+      return direction * (distA - distB);
+    });
+    total = eligibleMatches.length;
+    const paged = eligibleMatches.slice(skip, skip + query.limit);
+    records = paged.map((entry) => {
+      eligibilityMap.set(entry.restaurant._id.toString(), entry.eligibility);
+      return entry.restaurant;
+    });
+  } else {
+    const sortField = query.sortBy === "distance" ? "createdAt" : query.sortBy;
+    const sort: Record<string, 1 | -1> = { [sortField]: direction, _id: direction };
+    [records, total] = await Promise.all([
+      Restaurant.find(filter)
+        .select("_id name description address status cuisineCategory operatingHours deliveryCoverageKm deliveryArea defaultPrepMinutes isAvailable catalogPreviewEnabled location branches logo.documentId logo.mimeType coverImage.documentId coverImage.mimeType catalogPreviewImage.documentId catalogPreviewImage.mimeType catalogPreviewImageSourceType catalogPreviewImageSourceUrl catalogPreviewImageLicense")
+        .sort(sort)
+        .skip(skip)
+        .limit(query.limit)
+        .lean(),
+      Restaurant.countDocuments(filter)
+    ]);
+  }
 
   const restaurantIds = records.map((r) => r._id);
   const reviewStats = restaurantIds.length
@@ -104,6 +162,8 @@ export async function listRestaurants(query: RestaurantDiscoveryQuery): Promise<
   return {
     restaurants: records.map((restaurant) => {
       const stats = ratingMap.get(restaurant._id.toString());
+      const eligibility = eligibilityMap.get(restaurant._id.toString()) ?? null;
+      const locationMeta = serializeRestaurantLocationMeta(restaurant, eligibility);
       return {
         _id: restaurant._id.toString(),
         name: restaurant.name,
@@ -111,7 +171,7 @@ export async function listRestaurants(query: RestaurantDiscoveryQuery): Promise<
         address: restaurant.address,
         cuisineCategory: restaurant.cuisineCategory ?? null,
         operatingHours: restaurant.operatingHours ?? null,
-        deliveryCoverageKm: restaurant.deliveryCoverageKm ?? 10,
+        ...locationMeta,
         deliveryArea: restaurant.deliveryArea ?? "",
         defaultPrepMinutes: restaurant.defaultPrepMinutes ?? 25,
         averageRating: stats?.averageRating ?? null,
@@ -147,10 +207,20 @@ export async function listRestaurants(query: RestaurantDiscoveryQuery): Promise<
   };
 }
 
-export async function getPublicMarketplaceHighlights() {
-  const restaurants = await Restaurant.find({ status: { $in: ["APPROVED", "ACTIVE"] } })
-    .select("_id name description address status cuisineCategory operatingHours deliveryCoverageKm deliveryArea defaultPrepMinutes isAvailable logo.documentId logo.mimeType coverImage.documentId coverImage.mimeType createdAt")
-    .lean();
+export async function getPublicMarketplaceHighlights(customerPoint?: LatLng | null) {
+  let restaurants: any[] = [];
+  const eligibilityMap = new Map<string, ReturnType<typeof resolveRestaurantDeliveryEligibility>>();
+  if (customerPoint) {
+    const matches = await findEligibleRestaurantsNearPoint(customerPoint, { status: { $in: ["APPROVED", "ACTIVE"] } });
+    restaurants = matches.map((entry) => {
+      eligibilityMap.set(entry.restaurant._id.toString(), entry.eligibility);
+      return entry.restaurant;
+    });
+  } else {
+    restaurants = await Restaurant.find({ status: { $in: ["APPROVED", "ACTIVE"] } })
+      .select("_id name description address status cuisineCategory operatingHours deliveryCoverageKm deliveryArea defaultPrepMinutes isAvailable location branches logo.documentId logo.mimeType coverImage.documentId coverImage.mimeType createdAt")
+      .lean();
+  }
 
   const restaurantIds = restaurants.map((r) => r._id);
   const [reviewStats, orderStats, visibleReviews, availableItems, itemOrderAgg] = await Promise.all([
@@ -195,6 +265,8 @@ export async function getPublicMarketplaceHighlights() {
     const id = restaurant._id.toString();
     const rating = ratingMap.get(id);
     const orders = orderCountMap.get(id) ?? 0;
+    const eligibility = eligibilityMap.get(id) ?? null;
+    const locationMeta = serializeRestaurantLocationMeta(restaurant, eligibility);
     return {
       _id: id,
       name: restaurant.name,
@@ -202,7 +274,7 @@ export async function getPublicMarketplaceHighlights() {
       address: restaurant.address,
       cuisineCategory: restaurant.cuisineCategory ?? null,
       operatingHours: restaurant.operatingHours ?? null,
-      deliveryCoverageKm: restaurant.deliveryCoverageKm ?? 10,
+      ...locationMeta,
       deliveryArea: restaurant.deliveryArea ?? "",
       defaultPrepMinutes: restaurant.defaultPrepMinutes ?? 25,
       averageRating: rating?.averageRating ?? null,

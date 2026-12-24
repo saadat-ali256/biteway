@@ -350,16 +350,15 @@ export function AdminLiveMapPanel() {
     const restLoc = selectedDelivery.restaurant?.location ?? null;
     const waypoints: LatLngCoord[] = [];
     if (selectedDelivery.riderLocation) {
+      const pickedUp =
+        selectedDelivery.deliveryStatus === "PICKED_UP" ||
+        selectedDelivery.deliveryStatus === "OUT_FOR_DELIVERY";
       waypoints.push(selectedDelivery.riderLocation);
-      if (
-        selectedDelivery.deliveryStatus !== "PICKED_UP" &&
-        selectedDelivery.deliveryStatus !== "OUT_FOR_DELIVERY" &&
-        restLoc
-      ) {
+      if (pickedUp && selectedDelivery.deliveryLocation) {
+        waypoints.push(selectedDelivery.deliveryLocation);
+      } else if (!pickedUp && restLoc) {
         waypoints.push(restLoc);
       }
-      if (selectedDelivery.deliveryLocation) waypoints.push(selectedDelivery.deliveryLocation);
-      else if (waypoints.length === 1 && restLoc) waypoints.push(restLoc);
     } else if (restLoc && selectedDelivery.deliveryLocation) {
       waypoints.push(restLoc, selectedDelivery.deliveryLocation);
     }
