@@ -3,7 +3,11 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { syncCartWithLocation } from "@/services/cartService";
-import type { ConfirmedCustomerLocation } from "@/services/locationService";
+import {
+  getSavedCustomerLocation,
+  saveCustomerLocation,
+  type ConfirmedCustomerLocation
+} from "@/services/locationService";
 
 const STORAGE_KEY = "biteway_confirmed_customer_location_v1";
 export const CUSTOMER_LOCATION_CHANGED_EVENT = "biteway:customer-location-changed";
@@ -44,6 +48,7 @@ export function CustomerLocationProvider({ children }: { children: ReactNode }) 
   const [hydrated, setHydrated] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const lastCartSyncKeyRef = useRef("");
+  const serverHydratedUserIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     try {
@@ -93,8 +98,49 @@ export function CustomerLocationProvider({ children }: { children: ReactNode }) 
     } catch {
       // Storage quota fallback
     }
+    if (user?.role === "CUSTOMER") {
+      void saveCustomerLocation(location).catch(() => undefined);
+    }
     window.dispatchEvent(new CustomEvent(CUSTOMER_LOCATION_CHANGED_EVENT, { detail: location }));
-  }, []);
+  }, [user?.role]);
+
+  useEffect(() => {
+    if (!hydrated || authLoading || user?.role !== "CUSTOMER") return;
+    if (serverHydratedUserIdRef.current === user.id) return;
+    serverHydratedUserIdRef.current = user.id;
+
+    let active = true;
+    const controller = new AbortController();
+    void getSavedCustomerLocation(controller.signal)
+      .then((serverLoc) => {
+        if (!active) return;
+        const localLoc = confirmedLocation;
+        if (serverLoc && isValidStoredLocation(serverLoc)) {
+          const localTime = localLoc?.confirmedAt ? Date.parse(localLoc.confirmedAt) : 0;
+          const serverTime = serverLoc.confirmedAt ? Date.parse(serverLoc.confirmedAt) : 0;
+          if (!localLoc || (Number.isFinite(serverTime) && serverTime > (Number.isFinite(localTime) ? localTime : 0))) {
+            setConfirmedLocation(serverLoc);
+            setLocationRevision((r) => r + 1);
+            try {
+              window.localStorage.setItem(STORAGE_KEY, JSON.stringify(serverLoc));
+            } catch {
+              // Ignore
+            }
+            window.dispatchEvent(new CustomEvent(CUSTOMER_LOCATION_CHANGED_EVENT, { detail: serverLoc }));
+            return;
+          }
+        }
+        if (localLoc && isValidStoredLocation(localLoc)) {
+          void saveCustomerLocation(localLoc).catch(() => undefined);
+        }
+      })
+      .catch(() => undefined);
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [authLoading, confirmedLocation, hydrated, user]);
 
   const clearLocation = useCallback(() => {
     setConfirmedLocation(null);

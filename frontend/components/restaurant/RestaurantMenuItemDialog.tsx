@@ -543,9 +543,14 @@ export function RestaurantMenuItemDialog({
                 >+</button>
               </div>
               {added && mode === "add" ? (
-                <Link className="bw-custom-add-btn" href="/cart" onClick={onClose}>
-                  <span><Check size={16} style={{ verticalAlign: "middle", marginRight: 6 }} />Added to cart</span>
-                  <span>View cart · {price(totalPriceForQuantity, menu.restaurant.catalogPreview)} →</span>
+                <Link className="bw-custom-add-btn is-added" href="/cart" onClick={onClose}>
+                  <span className="bw-custom-add-btn-label">
+                    <Check size={16} aria-hidden="true" />
+                    <span>View cart</span>
+                  </span>
+                  <span className="bw-custom-add-btn-price">
+                    {price(totalPriceForQuantity, menu.restaurant.catalogPreview)} →
+                  </span>
                 </Link>
               ) : (
                 <button
@@ -554,7 +559,7 @@ export function RestaurantMenuItemDialog({
                   disabled={!canOrder || adding}
                   onClick={() => void submitAction()}
                 >
-                  <span>
+                  <span className="bw-custom-add-btn-label">
                     {adding && <BiteWayLoading variant="button" message="Saving item" />}
                     {!canOrder
                       ? "Unavailable"
@@ -563,10 +568,12 @@ export function RestaurantMenuItemDialog({
                         : mode === "edit"
                           ? "Update cart item"
                           : mode === "preview"
-                            ? "Validate Preview Selection"
+                            ? "Validate Preview"
                             : "Add to cart"}
                   </span>
-                  <span>{price(totalPriceForQuantity, menu.restaurant.catalogPreview)}</span>
+                  <span className="bw-custom-add-btn-price">
+                    {price(totalPriceForQuantity, menu.restaurant.catalogPreview)}
+                  </span>
                 </button>
               )}
             </>

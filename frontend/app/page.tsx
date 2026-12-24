@@ -70,7 +70,7 @@ function price(cents: number): string {
 export default function HomePage() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
-  const { confirmedLocation, locationRevision, hydrated, openLocationModal, clearLocation } = useCustomerLocation();
+  const { confirmedLocation, locationRevision, hydrated, openLocationModal } = useCustomerLocation();
   const [lastCompletedOrder, setLastCompletedOrder] = useState<CustomerOrder | null>(null);
   const [lastOrderLoading, setLastOrderLoading] = useState(false);
   const [lastOrderError, setLastOrderError] = useState("");
@@ -610,11 +610,6 @@ export default function HomePage() {
                 <button type="button" className="bw-loc-btn-primary" onClick={openLocationModal}>
                   {confirmedLocation ? "Change Location" : "Select Delivery Location"}
                 </button>
-                {confirmedLocation && (
-                  <button type="button" className="bw-loc-btn-secondary" onClick={clearLocation}>
-                    Clear
-                  </button>
-                )}
               </div>
             </div>
             <form

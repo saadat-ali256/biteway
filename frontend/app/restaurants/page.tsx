@@ -8,7 +8,6 @@ import { Header } from "@/components/layout/Header";
 import { RestaurantCard } from "@/components/restaurant/RestaurantCard";
 import { useCustomerLocation } from "@/context/CustomerLocationContext";
 import { formatConfirmedLocationSummary } from "@/services/locationService";
-import { listAddresses } from "@/services/addressService";
 import { getRestaurantPage } from "@/services/restaurantService";
 import type { RestaurantDiscoveryResult } from "@/types/api";
 
@@ -17,7 +16,7 @@ type RestaurantSort = "distance" | "recent" | "name-asc" | "name-desc";
 export default function RestaurantsPage() {
   const router = useRouter();
   const { user } = useAuth();
-  const { confirmedLocation, locationRevision, hydrated, openLocationModal, clearLocation } = useCustomerLocation();
+  const { confirmedLocation, locationRevision, hydrated, openLocationModal } = useCustomerLocation();
   const [result, setResult] = useState<RestaurantDiscoveryResult | null>(null);
   const [search, setSearch] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
@@ -52,14 +51,9 @@ export default function RestaurantsPage() {
       setSavedCity("");
       return;
     }
-    listAddresses()
-      .then((addresses) => {
-        const preferred = addresses.find((a) => a.isDefault) ?? addresses[0];
-        const cityOrArea = (preferred?.area || preferred?.city || "").trim();
-        setSavedCity(cityOrArea);
-      })
-      .catch(() => setSavedCity(""));
-  }, [user]);
+    const cityOrArea = (confirmedLocation?.area || confirmedLocation?.city || "").trim();
+    setSavedCity(cityOrArea);
+  }, [confirmedLocation?.area, confirmedLocation?.city, user]);
 
   useEffect(() => {
     if (!initialized || !hydrated) return;
@@ -148,11 +142,6 @@ export default function RestaurantsPage() {
         <button type="button" className="commerce-action" onClick={openLocationModal}>
           {confirmedLocation ? "Change Location" : "Select Location on Map"}
         </button>
-        {confirmedLocation && (
-          <button type="button" className="commerce-action secondary" onClick={clearLocation}>
-            Show all areas
-          </button>
-        )}
       </div>
     </div>
     <form className="restaurant-discovery-filters" role="search" onSubmit={applySearch}>

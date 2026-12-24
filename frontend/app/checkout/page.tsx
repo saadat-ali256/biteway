@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Header } from "@/components/layout/Header";
 import { CustomerPageLoading } from "@/components/loading/CustomerPageLoading";
 import { CheckoutProgress } from "@/components/checkout/CheckoutProgress";
@@ -12,8 +12,6 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { useCustomerLocation } from "@/context/CustomerLocationContext";
 import { formatConfirmedLocationSummary } from "@/services/locationService";
 import { createClientUuid } from "@/utils/uuid";
-import { createAddress, listAddresses } from "@/services/addressService";
-import type { CustomerAddress, CustomerAddressInput } from "@/services/addressService";
 import { confirmCartPrices, getCart } from "@/services/cartService";
 import "@/components/restaurant/customization-ui.css";
 import type { CustomerCart } from "@/types/api";
@@ -23,43 +21,6 @@ import { formatConfiguredDiscountPercent, formatPercentOff } from "@/utils/disco
 
 function price(cents: number) {
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
-}
-
-type AddressForm = Omit<CustomerAddressInput, "customLabel" | "area" | "building" | "apartment" | "postalCode" | "deliveryInstructions"> & {
-  customLabel: string;
-  area: string;
-  building: string;
-  apartment: string;
-  postalCode: string;
-  deliveryInstructions: string;
-};
-
-const EMPTY_ADDRESS_FORM: AddressForm = {
-  label: "HOME",
-  customLabel: "",
-  recipientName: "",
-  phone: "",
-  country: "",
-  city: "",
-  area: "",
-  streetAddress: "",
-  building: "",
-  apartment: "",
-  postalCode: "",
-  deliveryInstructions: "",
-  isDefault: false
-};
-
-function toAddressInput(form: AddressForm): CustomerAddressInput {
-  return {
-    ...form,
-    customLabel: form.label === "CUSTOM" ? form.customLabel.trim() || undefined : undefined,
-    area: form.area.trim() || undefined,
-    building: form.building.trim() || undefined,
-    apartment: form.apartment.trim() || undefined,
-    postalCode: form.postalCode.trim() || undefined,
-    deliveryInstructions: form.deliveryInstructions.trim() || undefined
-  };
 }
 
 function ResumedCheckout({ order }: { order: CustomerOrder }) {
@@ -189,28 +150,16 @@ export default function CheckoutPage() {
   const idempotencyKey = useRef("");
   const [resumeOrderId, setResumeOrderId] = useState("");
   const [resumeOrder, setResumeOrder] = useState<CustomerOrder | null>(null);
-  const [addresses, setAddresses] = useState<CustomerAddress[]>([]);
-  const [addressId, setAddressId] = useState("");
-  const [addressEditorOpen, setAddressEditorOpen] = useState(false);
-  const [addressForm, setAddressForm] = useState<AddressForm>(EMPTY_ADDRESS_FORM);
-  const [addressError, setAddressError] = useState("");
-  const [addressBusy, setAddressBusy] = useState(false);
+  const [recipientName, setRecipientName] = useState("");
+  const [recipientPhone, setRecipientPhone] = useState("");
   const [cart, setCart] = useState<CustomerCart | null>(null);
   const [orderType, setOrderType] = useState<"DELIVERY" | "PICKUP">("DELIVERY");
   const [scheduleMode, setScheduleMode] = useState<"ASAP" | "LATER">("ASAP");
   const [scheduledAt, setScheduledAt] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<"COD" | "STRIPE">("COD");
-  const selectedSavedAddress = addresses.find((address) => address.id === addressId) ?? null;
-  const savedAddressCoords =
-    selectedSavedAddress?.location?.coordinates?.length === 2
-      ? {
-          latitude: selectedSavedAddress.location.coordinates[1],
-          longitude: selectedSavedAddress.location.coordinates[0]
-        }
-      : null;
   const lockedDeliveryCoords = confirmedLocation
     ? { latitude: confirmedLocation.latitude, longitude: confirmedLocation.longitude }
-    : savedAddressCoords;
+    : null;
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState("");
@@ -258,10 +207,10 @@ export default function CheckoutPage() {
         .finally(() => setLoading(false));
       return () => controller.abort();
     }
-    Promise.all([listAddresses(), getCart(controller.signal), getPlatformConfig(controller.signal)])
-      .then(([savedAddresses, customerCart, cfg]) => {
-        setAddresses(savedAddresses);
-        setAddressId(savedAddresses.find((address) => address.isDefault)?.id ?? savedAddresses[0]?.id ?? "");
+    setRecipientName((current) => current || user.name || "");
+    setRecipientPhone((current) => current || user.phone || "");
+    Promise.all([getCart(controller.signal), getPlatformConfig(controller.signal)])
+      .then(([customerCart, cfg]) => {
         setCart(customerCart);
         setPlatformConfig(cfg);
         if (cfg.stripeEnabled === false) {
@@ -279,14 +228,21 @@ export default function CheckoutPage() {
 
   useEffect(() => {
     idempotencyKey.current = "";
-  }, [orderType, paymentMethod, addressId, appliedCoupon?.code, scheduleMode, scheduledAt]);
+  }, [orderType, paymentMethod, lockedDeliveryCoords?.latitude, lockedDeliveryCoords?.longitude, recipientName, recipientPhone, appliedCoupon?.code, scheduleMode, scheduledAt]);
 
   async function submitOrder() {
     if (!cart?.items.length || !cart.isValid) { setSubmitError("Your cart is empty or contains unavailable items."); return; }
     if (cart.hasPriceChanges) { setSubmitError("Menu prices in your cart changed. Confirm the updated prices in your order summary before placing your order."); return; }
-    if (orderType === "DELIVERY" && !addressId) { setSubmitError("Select a saved delivery address or add recipient contact details to continue."); return; }
     if (orderType === "DELIVERY" && !lockedDeliveryCoords) {
       setSubmitError("Confirm your delivery pin on the homepage before placing a delivery order.");
+      return;
+    }
+    if (orderType === "DELIVERY" && recipientName.trim().length < 2) {
+      setSubmitError("Enter recipient name (at least 2 characters) for delivery.");
+      return;
+    }
+    if (orderType === "DELIVERY" && recipientPhone.replace(/\D/g, "").length < 7) {
+      setSubmitError("Enter a valid contact phone number (at least 7 digits) for delivery.");
       return;
     }
     if (orderType === "PICKUP" && paymentMethod !== "STRIPE") {
@@ -320,8 +276,26 @@ export default function CheckoutPage() {
     try {
       const order = await createCustomerOrder({
         type: orderType,
-        ...(orderType === "DELIVERY" ? { addressId } : {}),
         ...(orderType === "DELIVERY" && lockedDeliveryCoords ? { deliveryLocation: lockedDeliveryCoords } : {}),
+        ...(orderType === "DELIVERY" && confirmedLocation
+          ? {
+              deliveryAddress: {
+                recipientName: recipientName.trim(),
+                phone: recipientPhone.trim(),
+                streetAddress:
+                  [confirmedLocation.houseNumber, confirmedLocation.streetAddress || confirmedLocation.displayAddress]
+                    .filter(Boolean)
+                    .join(", ") || `${confirmedLocation.latitude.toFixed(5)}, ${confirmedLocation.longitude.toFixed(5)}`,
+                ...(confirmedLocation.houseNumber ? { building: confirmedLocation.houseNumber } : {}),
+                ...(confirmedLocation.apartment ? { apartment: confirmedLocation.apartment } : {}),
+                ...(confirmedLocation.area ? { area: confirmedLocation.area } : {}),
+                ...(confirmedLocation.city ? { city: confirmedLocation.city } : {}),
+                ...(confirmedLocation.country ? { country: confirmedLocation.country } : {}),
+                ...(confirmedLocation.postalCode ? { postalCode: confirmedLocation.postalCode } : {}),
+                ...(confirmedLocation.deliveryInstructions ? { deliveryInstructions: confirmedLocation.deliveryInstructions } : {})
+              }
+            }
+          : {}),
         ...(appliedCoupon ? { couponCode: appliedCoupon.code } : {}),
         ...(scheduledForIso ? { scheduledFor: scheduledForIso } : {}),
         expectedSubtotalCents: cart.subtotal,
@@ -344,57 +318,6 @@ export default function CheckoutPage() {
       setSubmitError(message);
     } finally {
       setBusy(false);
-    }
-  }
-
-  function openInitialContactForm() {
-    setAddressError("");
-    setAddressEditorOpen(true);
-    setAddressForm({
-      ...EMPTY_ADDRESS_FORM,
-      recipientName: user?.name ?? "",
-      streetAddress: confirmedLocation
-        ? [confirmedLocation.houseNumber, confirmedLocation.streetAddress || confirmedLocation.displayAddress].filter(Boolean).join(", ")
-        : "",
-      area: confirmedLocation?.area ?? "",
-      city: confirmedLocation?.city ?? "",
-      country: confirmedLocation?.country ?? "",
-      apartment: confirmedLocation?.apartment ?? "",
-      postalCode: confirmedLocation?.postalCode ?? "",
-      deliveryInstructions: confirmedLocation?.deliveryInstructions ?? "",
-      isDefault: addresses.length === 0
-    });
-  }
-
-  async function saveCheckoutAddress(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setAddressBusy(true);
-    setAddressError("");
-    try {
-      const baseInput = toAddressInput(addressForm);
-      const lockedInput: CustomerAddressInput = {
-        ...baseInput,
-        ...(confirmedLocation ? {
-          streetAddress: [confirmedLocation.houseNumber, confirmedLocation.streetAddress || confirmedLocation.displayAddress].filter(Boolean).join(", ") || baseInput.streetAddress,
-          area: confirmedLocation.area || baseInput.area,
-          city: confirmedLocation.city || baseInput.city,
-          country: confirmedLocation.country || baseInput.country,
-          apartment: confirmedLocation.apartment || baseInput.apartment,
-          postalCode: confirmedLocation.postalCode || baseInput.postalCode,
-          deliveryInstructions: confirmedLocation.deliveryInstructions || baseInput.deliveryInstructions,
-          latitude: confirmedLocation.latitude,
-          longitude: confirmedLocation.longitude
-        } : {})
-      };
-      const saved = await createAddress(lockedInput);
-      setAddresses((current) => [...current, saved]);
-      setAddressId(saved.id);
-      setAddressEditorOpen(false);
-      setAddressForm(EMPTY_ADDRESS_FORM);
-    } catch (requestError) {
-      setAddressError(requestError instanceof Error ? requestError.message : "Unable to save recipient contact.");
-    } finally {
-      setAddressBusy(false);
     }
   }
 
@@ -428,8 +351,8 @@ export default function CheckoutPage() {
               <h2>How would you like your order?</h2>
               <fieldset className="checkout-choice-group">
                 <legend className="visually-hidden">Fulfilment</legend>
-                <label className={orderType === "DELIVERY" ? "selected" : ""}><input type="radio" name="type" checked={orderType === "DELIVERY"} onChange={() => { setOrderType("DELIVERY"); setSubmitError(""); }} /> <span><strong>Home delivery</strong><small>Delivered to your saved address</small></span></label>
-                <label className={orderType === "PICKUP" ? "selected" : ""}><input type="radio" name="type" checked={orderType === "PICKUP"} onChange={() => { setOrderType("PICKUP"); setPaymentMethod("STRIPE"); setAddressEditorOpen(false); setSubmitError(""); }} /> <span><strong>Pickup</strong><small>Collect from the restaurant · No delivery fee · Advance payment only</small></span></label>
+                <label className={orderType === "DELIVERY" ? "selected" : ""}><input type="radio" name="type" checked={orderType === "DELIVERY"} onChange={() => { setOrderType("DELIVERY"); setSubmitError(""); }} /> <span><strong>Home delivery</strong><small>Delivered to your confirmed live location</small></span></label>
+                <label className={orderType === "PICKUP" ? "selected" : ""}><input type="radio" name="type" checked={orderType === "PICKUP"} onChange={() => { setOrderType("PICKUP"); setPaymentMethod("STRIPE"); setSubmitError(""); }} /> <span><strong>Pickup</strong><small>Collect from the restaurant · No delivery fee · Advance payment only</small></span></label>
               </fieldset>
               {orderType === "PICKUP" && (
                 <p className="checkout-note checkout-pickup-note">
@@ -486,13 +409,11 @@ export default function CheckoutPage() {
                   <strong>
                     {confirmedLocation
                       ? formatConfirmedLocationSummary(confirmedLocation)
-                      : selectedSavedAddress
-                        ? [selectedSavedAddress.building, selectedSavedAddress.apartment, selectedSavedAddress.streetAddress, selectedSavedAddress.area, selectedSavedAddress.city].filter(Boolean).join(", ")
-                        : "No delivery location confirmed yet"}
+                      : "No live delivery location confirmed yet"}
                   </strong>
-                  {(confirmedLocation?.deliveryInstructions || selectedSavedAddress?.deliveryInstructions) && (
+                  {confirmedLocation?.deliveryInstructions && (
                     <p className="bw-loc-modal-subtitle">
-                      Instructions: {confirmedLocation?.deliveryInstructions || selectedSavedAddress?.deliveryInstructions}
+                      Instructions: {confirmedLocation.deliveryInstructions}
                     </p>
                   )}
                   <p className="bw-loc-modal-subtitle">
@@ -504,56 +425,31 @@ export default function CheckoutPage() {
                 <span className="checkout-address-default">LOCKED FOR CHECKOUT</span>
               </div>
 
-              {addresses.length === 0 ? (
-                <div>
-                  <p className="checkout-address-empty">Add recipient name and phone to complete delivery contact details.</p>
-                  {!addressEditorOpen && (
-                    <button type="button" className="checkout-address-add" onClick={openInitialContactForm}>
-                      + Add recipient contact details
-                    </button>
-                  )}
-                </div>
-              ) : (
-                <div className="checkout-addresses">
-                  {addresses.map((address) => (
-                    <div
-                      key={address.id}
-                      className={`checkout-address-card ${addressId === address.id ? "selected" : ""}`}
-                    >
-                      <button
-                        type="button"
-                        className="checkout-addresses__select"
-                        aria-pressed={addressId === address.id}
-                        onClick={() => setAddressId(address.id)}
-                      >
-                        <strong>
-                          {address.label === "CUSTOM" ? address.customLabel || "Custom" : address.label}
-                          {address.isDefault ? <span className="checkout-address-default">DEFAULT</span> : null}
-                        </strong>
-                        <span>{address.recipientName} · {address.phone}</span>
-                        <small>{[address.building, address.apartment, address.streetAddress, address.area, address.city].filter(Boolean).join(", ")}</small>
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {addressEditorOpen && addresses.length === 0 && (
-                <form className="checkout-address-form" onSubmit={(event) => void saveCheckoutAddress(event)}>
-                  <h3>Recipient contact details</h3>
-                  <div className="checkout-address-fields">
-                    <label>Recipient name<input required minLength={2} maxLength={100} value={addressForm.recipientName} onChange={(event) => setAddressForm((current) => ({ ...current, recipientName: event.target.value }))} /></label>
-                    <label>Phone<input required type="tel" minLength={7} maxLength={25} value={addressForm.phone} onChange={(event) => setAddressForm((current) => ({ ...current, phone: event.target.value }))} /></label>
-                    <label className="checkout-address-field--wide">Locked street / address<input readOnly value={addressForm.streetAddress} /></label>
-                    <label className="checkout-address-field--wide">Delivery instructions<input readOnly value={addressForm.deliveryInstructions} /></label>
-                  </div>
-                  {addressError && <p className="tracking-error" role="alert">{addressError}</p>}
-                  <div className="checkout-address-form__actions">
-                    <button type="submit" className="auth-submit" disabled={addressBusy}>{addressBusy ? "Saving…" : "Save recipient details"}</button>
-                    <button type="button" className="checkout-back-link" disabled={addressBusy} onClick={() => setAddressEditorOpen(false)}>Cancel</button>
-                  </div>
-                </form>
-              )}
+              <div className="checkout-address-fields">
+                <label>
+                  Recipient name
+                  <input
+                    required
+                    minLength={2}
+                    maxLength={100}
+                    value={recipientName}
+                    onChange={(event) => setRecipientName(event.target.value)}
+                    placeholder="Full name"
+                  />
+                </label>
+                <label>
+                  Contact phone
+                  <input
+                    required
+                    type="tel"
+                    minLength={7}
+                    maxLength={25}
+                    value={recipientPhone}
+                    onChange={(event) => setRecipientPhone(event.target.value)}
+                    placeholder="e.g. +92 300 0000000"
+                  />
+                </label>
+              </div>
             </section>}
             <section className="checkout-panel">
               <span className="tracking-eyebrow">03 · PAYMENT</span>
@@ -572,8 +468,8 @@ export default function CheckoutPage() {
             {submitError && <p className="tracking-error" role="alert">{submitError}</p>}
             {orderType === "PICKUP" && platformConfig.stripeEnabled === false && <p className="tracking-error" role="alert">Pickup orders require advance card payment, which is currently unavailable.</p>}
             {!platformConfig.orderingEnabled && <p className="tracking-error" role="alert">{platformConfig.maintenanceMessage || "Ordering is temporarily paused."}</p>}
-            {orderType === "DELIVERY" && !addressId && <p className="tracking-error" role="alert">Please select or add a delivery address above to place your order.</p>}
-            <button type="button" className={`auth-submit checkout-submit ${orderType === "DELIVERY" && addressEditorOpen ? "checkout-submit--address-editing" : ""}`} disabled={(orderType === "DELIVERY" && addressEditorOpen) || busy || !platformConfig.orderingEnabled || !cart.isValid || Boolean(cart.hasPriceChanges) || (orderType === "DELIVERY" && !addressId) || (orderType === "PICKUP" && (paymentMethod !== "STRIPE" || platformConfig.stripeEnabled === false)) || (paymentMethod === "STRIPE" && platformConfig.stripeEnabled === false)} onClick={() => void submitOrder()}>{busy && <BiteWayLoading variant="button" message="Placing order" />}{busy ? "Preparing checkout…" : paymentMethod === "STRIPE" ? `Pay ${price(orderTotalCents)} securely` : "Place COD order"}</button>
+            {orderType === "DELIVERY" && !lockedDeliveryCoords && <p className="tracking-error" role="alert">Please confirm your delivery location on the homepage to place your order.</p>}
+            <button type="button" className="auth-submit checkout-submit" disabled={busy || !platformConfig.orderingEnabled || !cart.isValid || Boolean(cart.hasPriceChanges) || (orderType === "DELIVERY" && (!lockedDeliveryCoords || recipientName.trim().length < 2 || recipientPhone.replace(/\D/g, "").length < 7)) || (orderType === "PICKUP" && (paymentMethod !== "STRIPE" || platformConfig.stripeEnabled === false)) || (paymentMethod === "STRIPE" && platformConfig.stripeEnabled === false)} onClick={() => void submitOrder()}>{busy && <BiteWayLoading variant="button" message="Placing order" />}{busy ? "Preparing checkout…" : paymentMethod === "STRIPE" ? `Pay ${price(orderTotalCents)} securely` : "Place COD order"}</button>
           </div>
           <aside className="checkout-order-summary">
             <span className="tracking-eyebrow">YOUR ORDER</span>

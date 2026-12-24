@@ -1,11 +1,23 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { MapPin, X } from "lucide-react";
+import { useAuth } from "@/components/auth/AuthProvider";
 import { useCustomerLocation } from "@/context/CustomerLocationContext";
 import { InteractiveLocationMap, type SelectedMapPoint } from "@/components/location/InteractiveLocationMap";
+import { syncCartWithLocation } from "@/services/cartService";
+import type { ConfirmedCustomerLocation } from "@/services/locationService";
+
+type CartDistanceConflict = {
+  restaurantName: string;
+  pendingLocation: ConfirmedCustomerLocation;
+};
 
 export function CustomerLocationModal() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const { user } = useAuth();
   const { confirmedLocation, modalOpen, closeLocationModal, confirmLocation } = useCustomerLocation();
   const [pin, setPin] = useState<{ latitude: number; longitude: number } | null>(null);
   const [pinSource, setPinSource] = useState<"gps" | "search" | "map_pin">("map_pin");
@@ -19,10 +31,13 @@ export function CustomerLocationModal() {
   const [postalCode, setPostalCode] = useState("");
   const [deliveryInstructions, setDeliveryInstructions] = useState("");
   const [error, setError] = useState("");
+  const [confirming, setConfirming] = useState(false);
+  const [cartConflict, setCartConflict] = useState<CartDistanceConflict | null>(null);
 
   useEffect(() => {
     if (!modalOpen) return;
     setError("");
+    setCartConflict(null);
     if (confirmedLocation) {
       setPin({ latitude: confirmedLocation.latitude, longitude: confirmedLocation.longitude });
       setPinSource(confirmedLocation.source);
@@ -38,7 +53,7 @@ export function CustomerLocationModal() {
     }
   }, [modalOpen, confirmedLocation]);
 
-  if (!modalOpen) return null;
+  if (!modalOpen && !cartConflict) return null;
 
   function handleMapChange(next: SelectedMapPoint) {
     setError("");
@@ -54,9 +69,9 @@ export function CustomerLocationModal() {
     }
   }
 
-  function handleConfirm() {
-    if (!pin) {
-      setError("Please tap the map, drag the pin, search an address, or use GPS first.");
+  async function handleConfirm() {
+    if (!pin || confirming) {
+      if (!pin) setError("Please tap the map, drag the pin, search an address, or use GPS first.");
       return;
     }
     const cleanStreet = streetAddress.trim();
@@ -65,7 +80,7 @@ export function CustomerLocationModal() {
         .filter(Boolean)
         .join(", ") || `${pin.latitude.toFixed(5)}, ${pin.longitude.toFixed(5)}`;
 
-    confirmLocation({
+    const nextLocation: ConfirmedCustomerLocation = {
       latitude: pin.latitude,
       longitude: pin.longitude,
       displayAddress: resolvedDisplay,
@@ -79,7 +94,80 @@ export function CustomerLocationModal() {
       deliveryInstructions: deliveryInstructions.trim(),
       confirmedAt: new Date().toISOString(),
       source: pinSource
-    });
+    };
+
+    if (user?.role === "CUSTOMER") {
+      setConfirming(true);
+      try {
+        const preview = await syncCartWithLocation(nextLocation.latitude, nextLocation.longitude, { dryRun: true });
+        if (preview.outOfRadius) {
+          closeLocationModal();
+          setCartConflict({
+            restaurantName: preview.previousRestaurantName || "This restaurant",
+            pendingLocation: nextLocation
+          });
+          return;
+        }
+      } catch {
+        // Proceed cleanly and let CustomerLocationProvider reconcile in background.
+      } finally {
+        setConfirming(false);
+      }
+    }
+
+    confirmLocation(nextLocation);
+  }
+
+  function handleBackToPreviousLocation() {
+    setCartConflict(null);
+    closeLocationModal();
+  }
+
+  function handleBrowseOtherRestaurants() {
+    if (!cartConflict) return;
+    const nextLocation = cartConflict.pendingLocation;
+    setCartConflict(null);
+    confirmLocation(nextLocation);
+    if (pathname?.startsWith("/restaurants/") || pathname === "/cart" || pathname === "/checkout") {
+      router.push("/");
+    }
+  }
+
+  if (cartConflict) {
+    return (
+      <div
+        className="bw-loc-modal-backdrop"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="bw-cart-conflict-title"
+        onClick={handleBackToPreviousLocation}
+      >
+        <div className="bw-loc-conflict-card" onClick={(event) => event.stopPropagation()}>
+          <div className="bw-loc-modal-header">
+            <h2 id="bw-cart-conflict-title">{cartConflict.restaurantName} is a little too far from you</h2>
+            <button
+              type="button"
+              className="bw-loc-close-btn"
+              aria-label="Close location conflict dialog"
+              onClick={handleBackToPreviousLocation}
+            >
+              <X size={18} />
+            </button>
+          </div>
+          <p className="bw-loc-conflict-body">
+            Browse other restaurants or change your location back.
+          </p>
+          <div className="bw-loc-conflict-actions">
+            <button type="button" className="bw-loc-btn-secondary" onClick={handleBackToPreviousLocation}>
+              Back to previous location
+            </button>
+            <button type="button" className="bw-loc-btn-primary" onClick={handleBrowseOtherRestaurants}>
+              Browse other restaurants
+            </button>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -205,8 +293,8 @@ export function CustomerLocationModal() {
           <button type="button" className="bw-loc-btn-secondary" onClick={closeLocationModal}>
             Cancel
           </button>
-          <button type="button" className="bw-loc-btn-primary" onClick={handleConfirm} disabled={!pin}>
-            Confirm Location
+          <button type="button" className="bw-loc-btn-primary" onClick={() => void handleConfirm()} disabled={!pin || confirming}>
+            {confirming ? "Checking location…" : "Confirm Location"}
           </button>
         </div>
       </div>

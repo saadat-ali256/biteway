@@ -472,6 +472,7 @@ export async function reconcileCustomerCartForLocation(customerId: string, body:
   const payload = body && typeof body === "object" && !Array.isArray(body)
     ? (body as Record<string, unknown>)
     : {};
+  const dryRun = payload.dryRun === true;
   const locationInput = payload.location ?? payload.deliveryLocation ?? body;
   const customerPoint = parseLocationPayload(locationInput, "location");
   if (!customerPoint) {
@@ -482,6 +483,7 @@ export async function reconcileCustomerCartForLocation(customerId: string, body:
   if (!cart || !Array.isArray(cart.items) || cart.items.length === 0 || !cart.restaurantId) {
     return {
       cleared: false,
+      outOfRadius: false,
       reason: null,
       previousRestaurantName: null,
       cart: await getCustomerCart(customerId)
@@ -493,28 +495,53 @@ export async function reconcileCustomerCartForLocation(customerId: string, body:
     .lean();
 
   if (!restaurant || !["APPROVED", "ACTIVE"].includes(restaurant.status ?? "") || restaurant.isAvailable === false) {
+    const reason = "This restaurant is unavailable for delivery to your selected location.";
+    const previousRestaurantName = restaurant?.name ?? null;
+    if (dryRun) {
+      return {
+        cleared: false,
+        outOfRadius: true,
+        reason,
+        previousRestaurantName,
+        cart: await getCustomerCart(customerId)
+      };
+    }
     const emptyCart = await clearCustomerCart(customerId);
     return {
       cleared: true,
-      reason: "This restaurant is unavailable for delivery to your selected location.",
-      previousRestaurantName: restaurant?.name ?? null,
+      outOfRadius: true,
+      reason,
+      previousRestaurantName,
       cart: emptyCart
     };
   }
 
   const eligibility = resolveRestaurantDeliveryEligibility(restaurant as any, customerPoint);
   if (!eligibility.eligible) {
+    const reason = eligibility.reason ?? "Selected location is outside this restaurant's delivery radius.";
+    const previousRestaurantName = restaurant.name ?? null;
+    if (dryRun) {
+      return {
+        cleared: false,
+        outOfRadius: true,
+        reason,
+        previousRestaurantName,
+        cart: await getCustomerCart(customerId)
+      };
+    }
     const emptyCart = await clearCustomerCart(customerId);
     return {
       cleared: true,
-      reason: eligibility.reason ?? "Selected location is outside this restaurant's delivery radius.",
-      previousRestaurantName: restaurant.name ?? null,
+      outOfRadius: true,
+      reason,
+      previousRestaurantName,
       cart: emptyCart
     };
   }
 
   return {
     cleared: false,
+    outOfRadius: false,
     reason: null,
     previousRestaurantName: null,
     cart: await getCustomerCart(customerId)

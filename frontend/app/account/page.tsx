@@ -10,8 +10,6 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { CancellationDialog } from "@/components/orders/CancellationDialog";
 import { SavedCardsSection } from "@/components/account/SavedCardsSection";
 import { logout } from "@/services/authService";
-import { createAddress, deleteAddress, listAddresses, setDefaultAddress, updateAddress } from "@/services/addressService";
-import type { CustomerAddress } from "@/services/addressService";
 import { cancelCustomerOrder, canShowOrderTracking, getCustomerOrderSummary, needsStripePayment } from "@/services/orderService";
 import type { CustomerOrder, CustomerOrderSummary } from "@/services/orderService";
 import { applyReferralCode, getLoyaltySummary, getReferralDetails, redeemLoyaltyPoints, updateMarketingPreferences } from "@/services/loyaltyService";
@@ -23,10 +21,6 @@ export default function AccountPage() {
   const { user, loading, error: sessionError, clearUser } = useAuth();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [addresses, setAddresses] = useState<CustomerAddress[]>([]);
-  const [addressesLoading, setAddressesLoading] = useState(false);
-  const [addressesLoadError, setAddressesLoadError] = useState("");
-  const [addressRetry, setAddressRetry] = useState(0);
   const [orderSummary, setOrderSummary] = useState<CustomerOrderSummary | null>(null);
   const [ordersLoading, setOrdersLoading] = useState(false);
   const [ordersError, setOrdersError] = useState("");
@@ -34,24 +28,6 @@ export default function AccountPage() {
   const [cancellingOrderId, setCancellingOrderId] = useState("");
   const [ordersSuccess, setOrdersSuccess] = useState("");
   const [cancellationTarget, setCancellationTarget] = useState<CustomerOrder | null>(null);
-  const [addressBusy, setAddressBusy] = useState(false);
-  const [addressError, setAddressError] = useState("");
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [addressForm, setAddressForm] = useState({
-    label: "HOME" as "HOME" | "WORK" | "CUSTOM",
-    customLabel: "",
-    recipientName: "",
-    phone: "",
-    country: "",
-    city: "",
-    area: "",
-    streetAddress: "",
-    building: "",
-    apartment: "",
-    postalCode: "",
-    deliveryInstructions: "",
-    isDefault: false
-  });
   const [loyalty, setLoyalty] = useState<LoyaltySummary | null>(null);
   const [loyaltyLoading, setLoyaltyLoading] = useState(false);
   const [loyaltyError, setLoyaltyError] = useState("");
@@ -64,17 +40,6 @@ export default function AccountPage() {
   useEffect(() => {
     if (!loading && !sessionError && user?.role === "SUPER_ADMIN") router.replace("/admin/dashboard");
   }, [loading, sessionError, user, router]);
-
-  useEffect(() => {
-    if (!loading && user) {
-      setAddressesLoading(true);
-      setAddressesLoadError("");
-      listAddresses()
-        .then(setAddresses)
-        .catch((requestError) => setAddressesLoadError(requestError instanceof Error ? requestError.message : "Unable to load addresses."))
-        .finally(() => setAddressesLoading(false));
-    }
-  }, [addressRetry, loading, user]);
 
   useEffect(() => {
     if (!loading && user) {
@@ -115,93 +80,6 @@ export default function AccountPage() {
       setError(requestError instanceof Error ? requestError.message : "Unable to sign out.");
     } finally {
       setBusy(false);
-    }
-  }
-
-  function resetAddressForm() {
-    setEditingId(null);
-    setAddressForm({ label: "HOME", customLabel: "", recipientName: "", phone: "", country: "", city: "", area: "", streetAddress: "", building: "", apartment: "", postalCode: "", deliveryInstructions: "", isDefault: false });
-  }
-
-  function editAddress(address: CustomerAddress) {
-    setEditingId(address.id);
-    setAddressForm({
-      label: address.label,
-      customLabel: address.customLabel ?? "",
-      recipientName: address.recipientName,
-      phone: address.phone,
-      country: address.country ?? "",
-      city: address.city ?? "",
-      area: address.area ?? "",
-      streetAddress: address.streetAddress,
-      building: address.building ?? "",
-      apartment: address.apartment ?? "",
-      postalCode: address.postalCode ?? "",
-      deliveryInstructions: address.deliveryInstructions ?? "",
-      isDefault: address.isDefault
-    });
-  }
-
-  async function saveAddress() {
-    if (!editingId && addresses.length >= 5) {
-      setAddressError("You can save up to 5 delivery addresses. Delete one before adding another.");
-      return;
-    }
-    const requiredFields = [addressForm.recipientName, addressForm.phone, addressForm.streetAddress];
-    if (requiredFields.some((value) => !value.trim()) || (addressForm.label === "CUSTOM" && !addressForm.customLabel.trim())) {
-      setAddressError("Complete all required address fields before saving.");
-      return;
-    }
-    if (addressForm.phone.replace(/\D/g, "").length < 7) {
-      setAddressError("Enter a phone number with at least 7 digits.");
-      return;
-    }
-    setAddressBusy(true);
-    setAddressError("");
-    try {
-      const addressInput = {
-        ...addressForm,
-        customLabel: addressForm.label === "CUSTOM" ? addressForm.customLabel.trim() : undefined,
-        area: addressForm.area.trim() || undefined,
-        building: addressForm.building.trim() || undefined,
-        apartment: addressForm.apartment.trim() || undefined,
-        postalCode: addressForm.postalCode.trim() || undefined,
-        deliveryInstructions: addressForm.deliveryInstructions.trim() || undefined
-      };
-      const saved = editingId ? await updateAddress(editingId, addressInput) : await createAddress(addressInput);
-      setAddresses((current) => editingId ? current.map((item) => item.id === editingId ? saved : item) : [saved, ...current]);
-      if (saved.isDefault) setAddresses((current) => current.map((item) => ({ ...item, isDefault: item.id === saved.id })));
-      resetAddressForm();
-    } catch (requestError) {
-      setAddressError(requestError instanceof Error ? requestError.message : "Unable to save address.");
-    } finally {
-      setAddressBusy(false);
-    }
-  }
-
-  async function makeDefault(addressId: string) {
-    setAddressBusy(true);
-    setAddressError("");
-    try {
-      const saved = await setDefaultAddress(addressId);
-      setAddresses((current) => current.map((item) => ({ ...item, isDefault: item.id === saved.id })));
-    } catch (requestError) {
-      setAddressError(requestError instanceof Error ? requestError.message : "Unable to update default address.");
-    } finally {
-      setAddressBusy(false);
-    }
-  }
-
-  async function removeAddress(addressId: string) {
-    setAddressBusy(true);
-    setAddressError("");
-    try {
-      await deleteAddress(addressId);
-      setAddresses((current) => current.filter((item) => item.id !== addressId));
-    } catch (requestError) {
-      setAddressError(requestError instanceof Error ? requestError.message : "Unable to delete address.");
-    } finally {
-      setAddressBusy(false);
     }
   }
 
@@ -302,7 +180,7 @@ export default function AccountPage() {
       <div className="account-page-intro">
         <span className="commerce-eyebrow">YOUR BITEWAY ACCOUNT</span>
         <div>
-          <div><h1>Hello, {user.name.split(" ")[0]}</h1><p>Your profile, orders, saved addresses and payment cards in one place.</p></div>
+          <div><h1>Hello, {user.name.split(" ")[0]}</h1><p>Your profile, orders, rewards and payment cards in one place.</p></div>
           <div className="csp-inline-b0b86e4d7575">
             {dashboardHref && <Link className="commerce-action" href={dashboardHref}>{dashboardButtonLabel}</Link>}
             <Link className="commerce-action secondary" href="/restaurants">Explore restaurants</Link>
@@ -379,37 +257,6 @@ export default function AccountPage() {
       </>}
         </section>
       </div>
-      <section className="account-addresses">
-      <div className="account-address-heading"><h2>Saved addresses</h2><span>{addresses.length}/5 saved</span><button type="button" className="account-address-add" disabled={addresses.length >= 5} onClick={resetAddressForm}>Add address</button></div>
-      <p className="account-address-empty">You can save up to 5 addresses.</p>
-      {addressesLoading && <p className="account-address-empty" role="status">Loading saved addresses…</p>}
-      {addressesLoadError && <p className="auth-message error" role="alert">{addressesLoadError} <button type="button" className="auth-text-button" onClick={() => setAddressRetry((current) => current + 1)}>Try again</button></p>}
-      {!addressesLoading && !addressesLoadError && addresses.length === 0 && <p className="account-address-empty">No saved addresses yet.</p>}
-      {addresses.map((address) => <article className="account-address-card" key={address.id}>
-        <div><strong>{address.label === "CUSTOM" ? address.customLabel || "Custom" : address.label}</strong>{address.isDefault && <span>DEFAULT</span>}<p>{address.recipientName} · {address.phone}<br />{[address.building, address.apartment, address.streetAddress, address.area, address.city, address.country, address.postalCode].filter(Boolean).join(", ")}</p>{address.deliveryInstructions && <small>{address.deliveryInstructions}</small>}</div>
-        <div className="account-address-actions"><button type="button" disabled={addressBusy} onClick={() => editAddress(address)}>Edit</button>{!address.isDefault && <button type="button" disabled={addressBusy} onClick={() => void makeDefault(address.id)}>Set default</button>}<button type="button" disabled={addressBusy} onClick={() => void removeAddress(address.id)}>Delete</button></div>
-      </article>)}
-      <div className="account-address-form">
-        <h3>{editingId ? "Edit address" : "New address"}</h3>
-        <div className="account-address-fields">
-          <label>Label<select value={addressForm.label} onChange={(event) => setAddressForm((current) => ({ ...current, label: event.target.value as "HOME" | "WORK" | "CUSTOM" }))}><option value="HOME">Home</option><option value="WORK">Work</option><option value="CUSTOM">Custom</option></select></label>
-          {addressForm.label === "CUSTOM" && <label>Custom label<input required value={addressForm.customLabel} onChange={(event) => setAddressForm((current) => ({ ...current, customLabel: event.target.value }))} /></label>}
-          <label>Recipient name<input required value={addressForm.recipientName} onChange={(event) => setAddressForm((current) => ({ ...current, recipientName: event.target.value }))} /></label>
-          <label>Phone<input type="tel" required minLength={7} value={addressForm.phone} onChange={(event) => setAddressForm((current) => ({ ...current, phone: event.target.value }))} /></label>
-          <label>Country (optional)<input value={addressForm.country} onChange={(event) => setAddressForm((current) => ({ ...current, country: event.target.value }))} /></label>
-          <label>City (optional)<input value={addressForm.city} onChange={(event) => setAddressForm((current) => ({ ...current, city: event.target.value }))} /></label>
-          <label>Area<input value={addressForm.area} onChange={(event) => setAddressForm((current) => ({ ...current, area: event.target.value }))} /></label>
-          <label>Street address<input required value={addressForm.streetAddress} onChange={(event) => setAddressForm((current) => ({ ...current, streetAddress: event.target.value }))} /></label>
-          <label>Building<input value={addressForm.building} onChange={(event) => setAddressForm((current) => ({ ...current, building: event.target.value }))} /></label>
-          <label>Apartment<input value={addressForm.apartment} onChange={(event) => setAddressForm((current) => ({ ...current, apartment: event.target.value }))} /></label>
-          <label>Postal code<input value={addressForm.postalCode} onChange={(event) => setAddressForm((current) => ({ ...current, postalCode: event.target.value }))} /></label>
-          <label>Delivery instructions<textarea value={addressForm.deliveryInstructions} onChange={(event) => setAddressForm((current) => ({ ...current, deliveryInstructions: event.target.value }))} /></label>
-          <label className="account-address-default"><input type="checkbox" checked={addressForm.isDefault} onChange={(event) => setAddressForm((current) => ({ ...current, isDefault: event.target.checked }))} /> Set as default</label>
-        </div>
-        <button type="button" className="auth-submit" disabled={addressBusy} onClick={() => void saveAddress()}>{addressBusy && <BiteWayLoading variant="button" message="Saving address" />}{addressBusy ? "Saving…" : editingId ? "Save changes" : "Save address"}</button>
-      </div>
-      </section>
-      {addressError && <p className="auth-message error" role="alert">{addressError}</p>}
       {user.role === "CUSTOMER" && <SavedCardsSection />}
       <CancellationDialog
         open={Boolean(cancellationTarget)}

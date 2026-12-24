@@ -8,6 +8,18 @@ export interface CustomerOrderInput {
   paymentMethod: "COD" | "STRIPE";
   idempotencyKey: string;
   deliveryLocation?: { latitude: number; longitude: number };
+  deliveryAddress?: {
+    recipientName?: string;
+    phone?: string;
+    streetAddress: string;
+    building?: string;
+    apartment?: string;
+    area?: string;
+    city?: string;
+    country?: string;
+    postalCode?: string;
+    deliveryInstructions?: string;
+  };
   couponCode?: string;
   scheduledFor?: string;
   confirmUpdatedPrices?: boolean;

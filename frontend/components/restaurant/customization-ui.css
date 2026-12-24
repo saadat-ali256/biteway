@@ -610,21 +610,45 @@ dialog.bw-custom-dialog::backdrop {
 .bw-custom-add-btn {
   flex: 1 1 0;
   min-width: 0;
-  height: 44px;
-  display: flex;
+  min-height: 44px;
+  display: inline-flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 0 16px;
+  padding: 10px 16px;
   border: 0;
   border-radius: 11px;
   background: #0d9488;
   color: #ffffff;
   font-weight: 700;
-  font-size: 14px;
+  font-size: 13.5px;
+  line-height: 1.2;
   cursor: pointer;
   text-decoration: none;
-  transition: background-color 140ms ease;
+  box-sizing: border-box;
+  transition: background-color 140ms ease, box-shadow 140ms ease;
+}
+
+.bw-custom-add-btn.is-added {
+  background: linear-gradient(135deg, #0f766e, #0d9488);
+  box-shadow: 0 6px 16px rgba(13, 148, 136, 0.24);
+}
+
+.bw-custom-add-btn-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.bw-custom-add-btn-price {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
 }
 
 .bw-custom-add-btn:hover:not(:disabled) {

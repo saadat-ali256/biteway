@@ -19,7 +19,7 @@ export const defaultHomepageContent: HomepageContent = {
   categories,
   accountBannerEyebrow: "A LITTLE MORE BITEWAY",
   accountBannerTitle: "Your orders, all in one place.",
-  accountBannerDescription: "Create an account to keep saved addresses and order updates close at hand.",
+  accountBannerDescription: "Create an account to keep order updates and live delivery tracking close at hand.",
   accountBannerButtonLabel: "Create account",
   reorderBannerEnabled: true,
   reorderBannerEyebrow: "HEY, THERE!",

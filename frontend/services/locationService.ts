@@ -99,3 +99,21 @@ export function formatConfirmedLocationSummary(loc: ConfirmedCustomerLocation): 
   const full = [prefix, middle].filter(Boolean).join(" — ");
   return full || loc.displayAddress || `${loc.latitude.toFixed(5)}, ${loc.longitude.toFixed(5)}`;
 }
+
+export async function getSavedCustomerLocation(signal?: AbortSignal): Promise<ConfirmedCustomerLocation | null> {
+  const response = await apiClient.get<{
+    success: boolean;
+    data: { confirmedLocation: ConfirmedCustomerLocation | null };
+  }>("/api/locations/customer", signal);
+  return response.data?.confirmedLocation ?? null;
+}
+
+export async function saveCustomerLocation(
+  location: ConfirmedCustomerLocation
+): Promise<ConfirmedCustomerLocation | null> {
+  const response = await apiClient.patch<{
+    success: boolean;
+    data: { confirmedLocation: ConfirmedCustomerLocation | null };
+  }>("/api/locations/customer", location);
+  return response.data?.confirmedLocation ?? null;
+}

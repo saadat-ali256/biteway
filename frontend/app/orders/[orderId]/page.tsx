@@ -22,7 +22,7 @@ import {
 } from "@/services/orderService";
 import type { CustomerOrder, CustomerPaymentDetails, CustomerRefundRequest } from "@/services/orderService";
 import { acquireSharedSocket, releaseSharedSocket } from "@/services/socketClient";
-import { formatConfiguredDiscountPercent, formatPercentOff, summarizeConfiguredDiscounts } from "@/utils/discount";
+import { computeOrderConfiguredItemSavings, formatConfiguredDiscountPercent, formatDiscountWithAmount, formatPercentOff, summarizeConfiguredDiscounts } from "@/utils/discount";
 
 const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 
@@ -305,20 +305,39 @@ export default function OrderDetailsPage() {
                 )}</strong>
               </div>)}
             </div>}
-            <div className="customer-order-totals">
-              {summarizeConfiguredDiscounts(order.items.map((item) => item.discountPercent)) && <div><span>Configured item offers</span><strong>{summarizeConfiguredDiscounts(order.items.map((item) => item.discountPercent))}</strong></div>}
-              <div><span>Subtotal</span><strong>{amount(order.subtotal)}</strong></div>
-              <div><span>Delivery fee</span><strong>{amount(order.deliveryFee)}</strong></div>
-              {(order.platformFeeCents ?? 0) > 0 && <div><span>Platform fee</span><strong>{amount(order.platformFeeCents ?? 0)}</strong></div>}
-              {(order.taxCents ?? 0) > 0 && <div><span>Tax</span><strong>{amount(order.taxCents ?? 0)}</strong></div>}
-              {(order.discountCents ?? 0) > 0 && <div><span>Discount{order.couponCode ? ` (${order.couponCode})` : ""}</span><strong>−{amount(order.discountCents ?? 0)} · {formatPercentOff(
-                order.discountCents ?? 0,
-                order.offerSnapshots?.reduce((total, offer) => total + offer.items.reduce((sum, item) => sum + item.originalLineTotalCents, 0), 0) ||
-                  order.offerSnapshots?.[0]?.originalSubtotalCents ||
-                  order.subtotal
-              )}</strong></div>}
-              <div className="customer-order-grand-total"><span>Total</span><strong>{amount(order.total)}</strong></div>
-            </div>
+            {(() => {
+              const configuredSummary = summarizeConfiguredDiscounts(order.items.map((item) => item.discountPercent));
+              const configuredSavings = computeOrderConfiguredItemSavings(order.items, order.offerSnapshots ?? []);
+              const originalItemsSubtotal = order.subtotal + configuredSavings;
+              return (
+                <div className="customer-order-totals">
+                  {(configuredSummary || configuredSavings > 0) && (
+                    <div>
+                      <span>Configured item offers</span>
+                      <strong>{formatDiscountWithAmount(configuredSavings, configuredSummary, amount)}</strong>
+                    </div>
+                  )}
+                  <div>
+                    <span>Subtotal</span>
+                    <strong>
+                      {configuredSavings > 0
+                        ? <><s>{amount(originalItemsSubtotal)}</s> {amount(order.subtotal)}</>
+                        : amount(order.subtotal)}
+                    </strong>
+                  </div>
+                  <div><span>Delivery fee</span><strong>{amount(order.deliveryFee)}</strong></div>
+                  {(order.platformFeeCents ?? 0) > 0 && <div><span>Platform fee</span><strong>{amount(order.platformFeeCents ?? 0)}</strong></div>}
+                  {(order.taxCents ?? 0) > 0 && <div><span>Tax</span><strong>{amount(order.taxCents ?? 0)}</strong></div>}
+                  {(order.discountCents ?? 0) > 0 && <div><span>Discount{order.couponCode ? ` (${order.couponCode})` : ""}</span><strong>−{amount(order.discountCents ?? 0)} · {formatPercentOff(
+                    order.discountCents ?? 0,
+                    order.offerSnapshots?.reduce((total, offer) => total + offer.items.reduce((sum, item) => sum + item.originalLineTotalCents, 0), 0) ||
+                      order.offerSnapshots?.[0]?.originalSubtotalCents ||
+                      order.subtotal
+                  )}</strong></div>}
+                  <div className="customer-order-grand-total"><span>Total</span><strong>{amount(order.total)}</strong></div>
+                </div>
+              );
+            })()}
           </section>
 
           <section className="customer-order-panel">

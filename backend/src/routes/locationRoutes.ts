@@ -1,11 +1,79 @@
 import { Router, type NextFunction, type Request, type Response } from "express";
 import mongoose from "mongoose";
 import { Restaurant } from "../models/Restaurant";
+import { User } from "../models/User";
+import { authenticate } from "../middleware/authenticate";
+import { requireCsrfToken } from "../middleware/requireCsrfToken";
 import { publicSearchLimiter } from "../middleware/rateLimiters";
 import { reverseGeocodeCoordinates, searchAddresses } from "../services/geocodingService";
 import { resolveRestaurantDeliveryEligibility, validateLatLng, parseOptionalQueryCoordinates } from "../utils/geospatial";
+import type { AuthenticatedRequest } from "../types/auth";
 
 const router = Router();
+
+function cleanOptionalString(value: unknown, maxLen: number): string {
+  return typeof value === "string" ? value.trim().slice(0, maxLen) : "";
+}
+
+router.get("/customer", authenticate, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const userId = (req as AuthenticatedRequest).authenticatedUserId?.toString();
+    if (!userId) {
+      res.status(401).json({ success: false, message: "Authentication required.", data: null });
+      return;
+    }
+    const user = await User.findById(userId).select("confirmedLocation").lean();
+    res.json({
+      success: true,
+      message: "Confirmed customer location loaded.",
+      data: { confirmedLocation: user?.confirmedLocation ?? null }
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+async function handleSaveCustomerLocation(req: Request, res: Response, next: NextFunction) {
+  try {
+    const userId = (req as AuthenticatedRequest).authenticatedUserId?.toString();
+    if (!userId) {
+      res.status(401).json({ success: false, message: "Authentication required.", data: null });
+      return;
+    }
+    const body = req.body && typeof req.body === "object" && !Array.isArray(req.body)
+      ? (req.body as Record<string, unknown>)
+      : {};
+    const point = validateLatLng(body.latitude, body.longitude, "coordinates");
+    const sourceRaw = body.source;
+    const source = sourceRaw === "gps" || sourceRaw === "search" || sourceRaw === "map_pin" ? sourceRaw : "map_pin";
+    const confirmedLocation = {
+      latitude: point.latitude,
+      longitude: point.longitude,
+      displayAddress: cleanOptionalString(body.displayAddress, 300) || `${point.latitude.toFixed(5)}, ${point.longitude.toFixed(5)}`,
+      streetAddress: cleanOptionalString(body.streetAddress, 240) || `${point.latitude.toFixed(5)}, ${point.longitude.toFixed(5)}`,
+      houseNumber: cleanOptionalString(body.houseNumber, 80),
+      apartment: cleanOptionalString(body.apartment, 80),
+      area: cleanOptionalString(body.area, 100),
+      city: cleanOptionalString(body.city, 80),
+      country: cleanOptionalString(body.country, 80),
+      postalCode: cleanOptionalString(body.postalCode, 40),
+      deliveryInstructions: cleanOptionalString(body.deliveryInstructions, 300),
+      confirmedAt: cleanOptionalString(body.confirmedAt, 64) || new Date().toISOString(),
+      source
+    };
+    await User.updateOne({ _id: userId }, { $set: { confirmedLocation } });
+    res.json({
+      success: true,
+      message: "Confirmed customer location saved.",
+      data: { confirmedLocation }
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+router.patch("/customer", authenticate, requireCsrfToken, handleSaveCustomerLocation);
+router.put("/customer", authenticate, requireCsrfToken, handleSaveCustomerLocation);
 
 router.get("/eligibility", async (req: Request, res: Response, next: NextFunction) => {
   try {

@@ -69,6 +69,33 @@
   padding: 20px;
 }
 
+.bw-loc-conflict-card {
+  width: min(560px, 100%);
+  border-radius: 22px;
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
+  border: 1px solid #dbe8e4;
+  display: grid;
+  gap: 16px;
+  padding: 22px 24px;
+}
+
+.bw-loc-conflict-body {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: #334155;
+}
+
+.bw-loc-conflict-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 12px;
+  padding-top: 8px;
+}
+
 .bw-loc-modal-header {
   display: flex;
   align-items: flex-start;
@@ -469,6 +496,16 @@
     border-radius: 20px 20px 0 0;
     max-height: 94vh;
     padding: 16px;
+  }
+  .bw-loc-conflict-card {
+    border-radius: 20px 20px 0 0;
+    padding: 18px 16px;
+  }
+  .bw-loc-conflict-actions {
+    flex-direction: column-reverse;
+  }
+  .bw-loc-conflict-actions button {
+    width: 100%;
   }
   .bw-map-picker-controls {
     grid-template-columns: 1fr;

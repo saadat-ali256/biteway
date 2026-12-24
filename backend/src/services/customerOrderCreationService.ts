@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import { createHash } from "node:crypto";
 import { CustomerCart } from "../models/CustomerCart";
 import { CustomerAddress } from "../models/CustomerAddress";
+import { User } from "../models/User";
 import { MenuItem } from "../models/MenuItem";
 import { Order } from "../models/Order";
 import { Restaurant } from "../models/Restaurant";
@@ -70,7 +71,8 @@ function requestFingerprint(input: Record<string, unknown>, cart: { restaurantId
     .sort((left, right) => left.menuItemId.localeCompare(right.menuItemId) || left.configHash.localeCompare(right.configHash));
   const request = {
     type: input.type,
-    addressId: input.type === "DELIVERY" ? input.addressId : null,
+    addressId: input.type === "DELIVERY" ? (input.addressId ?? null) : null,
+    deliveryLocation: input.type === "DELIVERY" ? (input.deliveryLocation ?? null) : null,
     paymentMethod: input.paymentMethod,
     restaurantId: String(cart.restaurantId),
     items
@@ -211,7 +213,7 @@ async function completeCreatedOrder(order: any, deliveryLocation?: DeliveryLocat
 export async function createOwnedCustomerOrder(customerId: string, body: unknown) {
   if (typeof body !== "object" || body === null || Array.isArray(body)) throw new RiderError(400, "VALIDATION_ERROR", "Request body must be a JSON object.");
   const input = body as Record<string, unknown>;
-  const allowed = new Set(["addressId", "branchId", "type", "paymentMethod", "idempotencyKey", "deliveryLocation", "couponCode", "scheduledFor", "confirmUpdatedPrices", "expectedSubtotalCents"]);
+  const allowed = new Set(["addressId", "branchId", "type", "paymentMethod", "idempotencyKey", "deliveryLocation", "deliveryAddress", "couponCode", "scheduledFor", "confirmUpdatedPrices", "expectedSubtotalCents"]);
   const unsupported = Object.keys(input).filter((key) => !allowed.has(key));
   if (unsupported.length) throw new RiderError(400, "VALIDATION_ERROR", "Request contains unsupported fields.", unsupported);
   let selectedBranchId: string | undefined;
@@ -442,17 +444,61 @@ export async function createOwnedCustomerOrder(customerId: string, body: unknown
   let eligibilityDistanceKm: number | null = null;
   let eligibilityRadiusKm: number | null = null;
   if (input.type === "DELIVERY") {
-    if (typeof input.addressId !== "string" || !mongoose.Types.ObjectId.isValid(input.addressId)) {
-      throw new RiderError(400, "VALIDATION_ERROR", "A valid saved address ID is required.", ["addressId"]);
+    const cleanField = (val: unknown, maxLen: number) =>
+      typeof val === "string" ? val.trim().slice(0, maxLen) : "";
+    const hasAddressId = typeof input.addressId === "string" && input.addressId.trim().length > 0;
+    if (hasAddressId) {
+      if (!mongoose.Types.ObjectId.isValid(String(input.addressId))) {
+        throw new RiderError(400, "VALIDATION_ERROR", "A valid saved address ID is required.", ["addressId"]);
+      }
+      const address = await CustomerAddress.findOne({ _id: input.addressId, customerId });
+      if (!address) throw new RiderError(404, "NOT_FOUND", "Saved address was not found.");
+      addressId = address._id;
+      const addrCoords = (address as any).location?.coordinates;
+      if (!customerCoords && Array.isArray(addrCoords) && addrCoords.length === 2) {
+        customerCoords = { longitude: Number(addrCoords[0]), latitude: Number(addrCoords[1]) };
+      }
+      deliveryAddressSnapshot = snapshot(address, customerCoords ?? null);
+    } else {
+      if (!customerCoords) {
+        throw new RiderError(400, "VALIDATION_ERROR", "Confirmed delivery location coordinates are required.", ["deliveryLocation"]);
+      }
+      const addrBody =
+        input.deliveryAddress && typeof input.deliveryAddress === "object" && !Array.isArray(input.deliveryAddress)
+          ? (input.deliveryAddress as Record<string, unknown>)
+          : {};
+      const customerUser = await User.findById(customerId).select("name phone").lean();
+      const recipientName = cleanField(addrBody.recipientName, 100) || cleanField(customerUser?.name, 100) || "Customer";
+      const phone = cleanField(addrBody.phone, 25) || cleanField(customerUser?.phone, 25);
+      if (recipientName.length < 2) {
+        throw new RiderError(400, "VALIDATION_ERROR", "Recipient name must be at least 2 characters.", ["deliveryAddress.recipientName"]);
+      }
+      if (!phone || phone.length < 7) {
+        throw new RiderError(400, "VALIDATION_ERROR", "A valid contact phone number is required for delivery.", ["deliveryAddress.phone"]);
+      }
+      const streetAddress =
+        cleanField(addrBody.streetAddress, 240) ||
+        cleanField(addrBody.displayAddress, 240) ||
+        `${customerCoords.latitude.toFixed(5)}, ${customerCoords.longitude.toFixed(5)}`;
+      const building = cleanField(addrBody.building, 80) || cleanField(addrBody.houseNumber, 80);
+      deliveryAddressSnapshot = snapshot(
+        {
+          label: "CUSTOM",
+          customLabel: "Live location",
+          recipientName,
+          phone,
+          country: cleanField(addrBody.country, 80) || null,
+          city: cleanField(addrBody.city, 80) || null,
+          area: cleanField(addrBody.area, 100) || null,
+          streetAddress,
+          building: building || null,
+          apartment: cleanField(addrBody.apartment, 80) || null,
+          postalCode: cleanField(addrBody.postalCode, 40) || null,
+          deliveryInstructions: cleanField(addrBody.deliveryInstructions, 300) || null
+        },
+        customerCoords
+      );
     }
-    const address = await CustomerAddress.findOne({ _id: input.addressId, customerId });
-    if (!address) throw new RiderError(404, "NOT_FOUND", "Saved address was not found.");
-    addressId = address._id;
-    const addrCoords = (address as any).location?.coordinates;
-    if (!customerCoords && Array.isArray(addrCoords) && addrCoords.length === 2) {
-      customerCoords = { longitude: Number(addrCoords[0]), latitude: Number(addrCoords[1]) };
-    }
-    deliveryAddressSnapshot = snapshot(address, customerCoords ?? null);
 
     const hasRestaurantOrBranchGeo =
       Boolean(fromGeoJsonPoint((restaurant as any).location)) ||

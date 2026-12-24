@@ -6,6 +6,7 @@ export const CUSTOMER_CART_AUTO_CLEARED_EVENT = "biteway:customer-cart-auto-clea
 
 export interface CartLocationSyncResult {
   cleared: boolean;
+  outOfRadius?: boolean;
   reason: string | null;
   previousRestaurantName: string | null;
   cart: CustomerCart;
@@ -84,12 +85,19 @@ export async function clearCart(): Promise<CustomerCart> {
   return publishCart(response.data);
 }
 
-export async function syncCartWithLocation(latitude: number, longitude: number): Promise<CartLocationSyncResult> {
+export async function syncCartWithLocation(
+  latitude: number,
+  longitude: number,
+  options?: { dryRun?: boolean }
+): Promise<CartLocationSyncResult> {
   const response = await apiClient.post<ApiResponse<CartLocationSyncResult>>("/api/customer/cart/sync-location", {
     latitude,
-    longitude
+    longitude,
+    ...(options?.dryRun ? { dryRun: true } : {})
   });
-  publishCart(response.data.cart);
+  if (!options?.dryRun || response.data.cleared) {
+    publishCart(response.data.cart);
+  }
   if (response.data.cleared && typeof window !== "undefined") {
     window.dispatchEvent(
       new CustomEvent(CUSTOMER_CART_AUTO_CLEARED_EVENT, {

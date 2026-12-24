@@ -11,6 +11,24 @@ const userSchema = new Schema({
   customPermissions: { type: [String], default: undefined },
   status: { type: String, enum: ["PENDING","ACTIVE","SUSPENDED","REJECTED"], default: "PENDING" },
   emailVerified: { type: Boolean, default: false },
+  confirmedLocation: {
+    type: {
+      latitude: { type: Number },
+      longitude: { type: Number },
+      displayAddress: { type: String, trim: true, maxlength: 300 },
+      streetAddress: { type: String, trim: true, maxlength: 240 },
+      houseNumber: { type: String, trim: true, maxlength: 80 },
+      apartment: { type: String, trim: true, maxlength: 80 },
+      area: { type: String, trim: true, maxlength: 100 },
+      city: { type: String, trim: true, maxlength: 80 },
+      country: { type: String, trim: true, maxlength: 80 },
+      postalCode: { type: String, trim: true, maxlength: 40 },
+      deliveryInstructions: { type: String, trim: true, maxlength: 300 },
+      confirmedAt: { type: String },
+      source: { type: String, enum: ["gps", "search", "map_pin"], default: "map_pin" }
+    },
+    default: null
+  },
   tokenVersion: { type: Number, default: 0, min: 0, select: false },
   emailVerificationOtpHash: { type: String, select: false },
   emailVerificationOtpExpiresAt: { type: Date, select: false },

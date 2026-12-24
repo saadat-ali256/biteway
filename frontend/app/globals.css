@@ -451,7 +451,11 @@
 .customer-order-item-list article{border-color:var(--customer-border)}
 .customer-order-item-list article strong,.customer-order-item-list article>span{color:var(--customer-ink)}
 .customer-order-totals{border-color:var(--customer-border);color:var(--customer-muted)}
-.customer-order-grand-total strong{color:var(--customer-ink)}
+.customer-order-totals>div{color:var(--customer-muted);font-size:13px;gap:16px;align-items:baseline}
+.customer-order-totals strong{color:var(--customer-ink);font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+.customer-order-totals s{color:var(--customer-muted);font-weight:500;margin-right:6px}
+.customer-order-totals .customer-order-grand-total{border-top-color:var(--customer-border);color:var(--customer-ink);font-size:16px;font-weight:800}
+.customer-order-grand-total strong{color:var(--customer-ink);font-size:16px}
 .customer-order-definition-list div{border-color:var(--customer-border)}
 .customer-order-definition-list dt{color:var(--customer-muted)}
 .customer-order-definition-list dd{color:var(--customer-ink)}

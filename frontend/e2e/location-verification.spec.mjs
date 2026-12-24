@@ -252,6 +252,7 @@ test.describe("BiteWay Real Browser GPS, Search, 5KM Filter, Owner/Branch & Live
     expect(JSON.parse(savedBeforeReload).latitude).toBeCloseTo(31.515, 3);
 
     await page.reload({ waitUntil: "load" });
+    await expect(page.getByRole("button", { name: /^Clear$/i })).toHaveCount(0);
     const savedAfterReload = await page.evaluate((k) => localStorage.getItem(k), LOCATION_STORAGE_KEY);
     expect(JSON.parse(savedAfterReload).latitude).toBeCloseTo(31.515, 3);
     expect(pageErrors).toEqual([]);
@@ -416,13 +417,35 @@ test.describe("BiteWay Real Browser GPS, Search, 5KM Filter, Owner/Branch & Live
 
     await expect(page.getByText(/Near Bistro Doorstep|Street 10 Near Bistro/i).first()).toBeVisible({ timeout: 15000 });
     await expect(page.locator('a[href="/"]', { hasText: /change location/i })).toBeVisible();
+    await expect(page.locator(".checkout-address-card")).toHaveCount(0);
+
+    // Place real COD order directly from confirmed live location (no saved address selection needed)
+    await page.getByRole("button", { name: /Place COD order/i }).click();
+    await page.waitForURL(/\/orders\/[a-f0-9]+/, { timeout: 15000 });
+
+    // Verify order totals breakdown values & "Total" label are dark, legible, and not white-on-white
+    const subtotalStrong = page.locator(".customer-order-totals strong").first();
+    await expect(subtotalStrong).toBeVisible({ timeout: 15000 });
+    const totalsCheck = await page.evaluate(() => {
+      const strong = document.querySelector(".customer-order-totals strong");
+      const totalLabel = document.querySelector(".customer-order-grand-total span");
+      const row = document.querySelector(".customer-order-totals > div");
+      return {
+        strongColor: strong ? getComputedStyle(strong).color : "",
+        totalLabelColor: totalLabel ? getComputedStyle(totalLabel).color : "",
+        rowFontSize: row ? parseFloat(getComputedStyle(row).fontSize) : 0
+      };
+    });
+    expect(totalsCheck.strongColor).not.toBe("rgb(255, 255, 255)");
+    expect(totalsCheck.totalLabelColor).not.toBe("rgb(255, 255, 255)");
+    expect(totalsCheck.rowFontSize).toBeGreaterThanOrEqual(13);
 
     // Backend independently enforces delivery radius on /api/orders
     const custApi = await createAuthedApiSession(seed.users.customer.email);
     const outOfRangeRes = await custApi.post("/api/orders", {
       type: "DELIVERY",
-      addressId: seed.savedAddressId,
       deliveryLocation: { latitude: 33.7215, longitude: 73.0561 },
+      deliveryAddress: { recipientName: "E2E Customer", phone: "+15552000001", streetAddress: "Far Test" },
       paymentMethod: "COD",
       idempotencyKey: `e2e-far-${Date.now()}`
     });
@@ -762,10 +785,11 @@ test.describe("BiteWay Real Browser GPS, Search, 5KM Filter, Owner/Branch & Live
     await expect(page.getByText("All statuses")).toHaveCount(0);
     await expect(page.getByText(/Loading chats/i)).toHaveCount(0);
 
-    // Account dashboard no longer renders Taste, Favorites & Discovery / Dietary, Budget & Privacy Preferences
+    // Account dashboard no longer renders Saved addresses or Taste, Favorites & Discovery / Dietary, Budget & Privacy Preferences
     await page.goto("/account", { waitUntil: "load" });
     await page.waitForLoadState("networkidle").catch(() => undefined);
-    await expect(page.getByRole("heading", { name: "Saved addresses" })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole("heading", { name: "Your orders" })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole("heading", { name: "Saved addresses" })).toHaveCount(0);
     await expect(page.getByText("Taste, Favorites & Discovery")).toHaveCount(0);
     await expect(page.getByText("Dietary, Budget & Privacy Preferences")).toHaveCount(0);
 
@@ -811,6 +835,11 @@ test.describe("BiteWay Real Browser GPS, Search, 5KM Filter, Owner/Branch & Live
     await page.waitForLoadState("networkidle").catch(() => undefined);
     await page.getByRole("button", { name: /add near smash burger to cart/i }).click();
     await page.getByRole("dialog").getByRole("button", { name: /add to cart/i }).click();
+    const viewCartCta = page.getByRole("dialog").locator("a.bw-custom-add-btn.is-added");
+    await expect(viewCartCta).toBeVisible({ timeout: 10000 });
+    await expect(viewCartCta).toContainText(/View cart/i);
+    const ctaBox = await viewCartCta.boundingBox();
+    expect(ctaBox?.height ?? 999).toBeLessThanOrEqual(52);
     await expect(page.getByRole("link", { name: /Open cart \(1 items\)/i })).toBeVisible({ timeout: 12000 });
 
     // Customer navigates back to homepage and opens location selector to pick outside-radius location (Karachi)
@@ -828,6 +857,31 @@ test.describe("BiteWay Real Browser GPS, Search, 5KM Filter, Owner/Branch & Live
       modal.getByRole("button", { name: /confirm location/i }).click()
     ]);
     await expect(modal).toBeHidden();
+
+    // Foodpanda-style distance conflict dialog opens instead of silently deleting cart
+    const conflictDialog = page.locator('[role="dialog"][aria-labelledby="bw-cart-conflict-title"]');
+    await expect(conflictDialog).toBeVisible({ timeout: 10000 });
+    await expect(conflictDialog).toContainText(/Near Bistro E2E is a little too far from you/i);
+    await expect(conflictDialog).toContainText(/Browse other restaurants or change your location back\./i);
+
+    // 1) Choosing "Back to previous location" keeps cart item intact
+    await conflictDialog.getByRole("button", { name: /Back to previous location/i }).click();
+    await expect(conflictDialog).toBeHidden();
+    await expect(page.getByRole("link", { name: /Open cart \(1 items\)/i })).toBeVisible({ timeout: 10000 });
+
+    // 2) Choosing "Browse other restaurants" confirms new location & auto-clears incompatible cart
+    await page.locator(".bw-header-loc-icon-btn").click();
+    await expect(modal).toBeVisible();
+    await modal.locator(".bw-map-gps-btn").click();
+    await expect(modal.locator(".bw-map-pin-coords")).toContainText("24.86070, 67.00110");
+    await modal.getByRole("button", { name: /confirm location/i }).click();
+    await expect(conflictDialog).toBeVisible({ timeout: 10000 });
+
+    await Promise.all([
+      page.waitForResponse((r) => r.url().includes("/api/customer/cart/sync-location") && r.status() === 200),
+      conflictDialog.getByRole("button", { name: /Browse other restaurants/i }).click()
+    ]);
+    await expect(conflictDialog).toBeHidden();
 
     // Cart badge auto-empties immediately and /cart is empty
     await expect(page.getByRole("link", { name: /Open cart \(0 items\)/i })).toBeVisible({ timeout: 12000 });
