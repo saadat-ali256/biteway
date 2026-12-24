@@ -413,12 +413,31 @@ export default function OrderDetailsPage() {
 
           {order.type === "DELIVERY" && <section className="customer-order-panel">
             <h2>Delivery destination</h2>
-            {address ? <>
-              <strong>{address.recipientName}</strong>
-              <p>{[address.building, address.apartment, address.streetAddress, address.area, address.city, address.country, address.postalCode].filter(Boolean).join(", ")}</p>
-              {address.phone && <p>{address.phone}</p>}
-              {address.deliveryInstructions && <small>Instructions: {address.deliveryInstructions}</small>}
-            </> : <p className="customer-order-muted">No delivery address snapshot is available.</p>}
+            {address ? (() => {
+              const formattedAddress = [
+                address.building,
+                address.apartment,
+                address.streetAddress,
+                address.area,
+                address.city,
+                address.country,
+                address.postalCode
+              ]
+                .filter(Boolean)
+                .join(", ");
+              const rawLat = (address as Record<string, unknown>).latitude;
+              const rawLng = (address as Record<string, unknown>).longitude;
+              const hasCoords = typeof rawLat === "number" && typeof rawLng === "number" && Number.isFinite(rawLat) && Number.isFinite(rawLng);
+              return (
+                <>
+                  <strong>{address.recipientName || "Customer"}</strong>
+                  <p>{formattedAddress || (hasCoords ? `${rawLat.toFixed(5)}, ${rawLng.toFixed(5)}` : "Confirmed live location")}</p>
+                  {hasCoords && <small className="customer-order-muted">Pinned coordinates: {rawLat.toFixed(5)}, {rawLng.toFixed(5)}</small>}
+                  {address.phone && <p>{address.phone}</p>}
+                  {address.deliveryInstructions && <small>Instructions: {address.deliveryInstructions}</small>}
+                </>
+              );
+            })() : <p className="customer-order-muted">No delivery address snapshot is available.</p>}
           </section>}
 
           <OrderReviewPrompt orderId={order.id} orderStatus={order.status} />

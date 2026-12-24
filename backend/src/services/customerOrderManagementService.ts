@@ -1,5 +1,6 @@
 import mongoose, { type QueryFilter } from "mongoose";
 import { CustomerCart } from "../models/CustomerCart";
+import { CustomerDeliveryLocation } from "../models/CustomerDeliveryLocation";
 import { Delivery } from "../models/Delivery";
 import { MenuItem } from "../models/MenuItem";
 import { Order } from "../models/Order";
@@ -7,6 +8,7 @@ import { OrderCancellationHistory } from "../models/OrderCancellationHistory";
 import { PaymentHistory } from "../models/PaymentHistory";
 import { Restaurant } from "../models/Restaurant";
 import { RiderProfile } from "../models/RiderProfile";
+import { User } from "../models/User";
 import { PAYMENT_EVENT_TYPE, PAYMENT_METHOD, PAYMENT_STATUS } from "../constants/payment";
 import { RiderError } from "../utils/riderErrors";
 import { getCustomerCart, addItemToCustomerCart } from "./customerCartService";
@@ -215,11 +217,62 @@ export async function getCustomerOrderDetails(customerId: string, orderId: strin
     getOrderLifecycle(record, "CUSTOMER")
   ]);
   const { delivery, cancellation, timeline } = lifecycle;
+  let resolvedAddressSnapshot =
+    record.type === "DELIVERY" ? ((record as any).deliveryAddressSnapshot ?? null) : null;
+  if (record.type === "DELIVERY" && !resolvedAddressSnapshot) {
+    const [deliveryRecord, liveOrderLoc, customerUser] = await Promise.all([
+      Delivery.findOne({ orderId: record._id }).select("deliveryAddressSnapshot").lean(),
+      CustomerDeliveryLocation.findOne({ orderId: record._id }).select("location").lean(),
+      User.findById(record.customerId).select("name phone confirmedLocation").lean()
+    ]);
+    if (deliveryRecord && (deliveryRecord as any).deliveryAddressSnapshot) {
+      resolvedAddressSnapshot = (deliveryRecord as any).deliveryAddressSnapshot;
+    } else {
+      const coords = (liveOrderLoc as any)?.location?.coordinates;
+      const hasCoords = Array.isArray(coords) && coords.length === 2;
+      const lat = hasCoords ? Number(coords[1]) : null;
+      const lng = hasCoords ? Number(coords[0]) : null;
+      const confirmed = (customerUser as any)?.confirmedLocation ?? null;
+      const confirmedMatchesCoords =
+        lat !== null &&
+        lng !== null &&
+        confirmed &&
+        typeof confirmed.latitude === "number" &&
+        typeof confirmed.longitude === "number" &&
+        Math.abs(confirmed.latitude - lat) < 0.002 &&
+        Math.abs(confirmed.longitude - lng) < 0.002;
+      if (lat !== null && lng !== null) {
+        resolvedAddressSnapshot = {
+          label: "CUSTOM",
+          customLabel: "Live location",
+          recipientName: customerUser?.name || "Customer",
+          phone: (customerUser as any)?.phone || "",
+          ...(confirmedMatchesCoords
+            ? {
+                country: confirmed.country || undefined,
+                city: confirmed.city || undefined,
+                area: confirmed.area || undefined,
+                streetAddress: confirmed.streetAddress || confirmed.displayAddress || `${lat.toFixed(5)}, ${lng.toFixed(5)}`,
+                building: confirmed.houseNumber || undefined,
+                apartment: confirmed.apartment || undefined,
+                postalCode: confirmed.postalCode || undefined,
+                deliveryInstructions: confirmed.deliveryInstructions || undefined
+              }
+            : {
+                streetAddress: `${lat.toFixed(5)}, ${lng.toFixed(5)}`
+              }),
+          latitude: lat,
+          longitude: lng
+        };
+      }
+    }
+  }
   const rider = delivery?.assignmentStatus === "ACCEPTED" && delivery.assignedRiderId
     ? await RiderProfile.findById(delivery.assignedRiderId).select("name").lean()
     : null;
   return {
     ...serializeCustomerOrder(record),
+    deliveryAddressSnapshot: resolvedAddressSnapshot,
     paymentStatus: payment.paymentStatus,
     cashReturnStatus: payment.cashReturnStatus,
     cashReturnedAt: payment.cashReturnedAt,

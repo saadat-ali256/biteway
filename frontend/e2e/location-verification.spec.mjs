@@ -440,6 +440,11 @@ test.describe("BiteWay Real Browser GPS, Search, 5KM Filter, Owner/Branch & Live
     expect(totalsCheck.totalLabelColor).not.toBe("rgb(255, 255, 255)");
     expect(totalsCheck.rowFontSize).toBeGreaterThanOrEqual(13);
 
+    // Verify Delivery destination card on /orders/[orderId] displays the locked checkout location snapshot
+    await expect(page.getByText("No delivery address snapshot is available.")).toHaveCount(0);
+    await expect(page.getByText(/Near Bistro Doorstep|Street 10 Near Bistro/i).first()).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText(/Pinned coordinates:\s*31\.52700,\s*74\.37000/i)).toBeVisible();
+
     // Backend independently enforces delivery radius on /api/orders
     const custApi = await createAuthedApiSession(seed.users.customer.email);
     const outOfRangeRes = await custApi.post("/api/orders", {

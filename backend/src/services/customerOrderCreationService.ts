@@ -551,7 +551,8 @@ export async function createOwnedCustomerOrder(customerId: string, body: unknown
       paymentStatus: input.paymentMethod === PAYMENT_METHOD.COD ? PAYMENT_STATUS.UNPAID : PAYMENT_STATUS.PENDING,
       idempotencyKey: input.idempotencyKey,
       requestFingerprint: requestFingerprint(input, cart),
-      ...(addressId ? { deliveryAddressId: addressId, deliveryAddressSnapshot } : {}),
+      ...(addressId ? { deliveryAddressId: addressId } : {}),
+      ...(deliveryAddressSnapshot ? { deliveryAddressSnapshot } : {}),
       ...(eligibilityDistanceKm !== null ? { deliveryDistanceKm: eligibilityDistanceKm } : {}),
       ...(eligibilityRadiusKm !== null ? { deliveryRadiusKm: eligibilityRadiusKm } : {})
     });
