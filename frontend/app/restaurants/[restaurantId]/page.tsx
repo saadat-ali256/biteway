@@ -6,11 +6,13 @@ import { useEffect, useState } from "react";
 import { ArrowDownWideNarrow, Bike, Clock3, Eye, Heart, MapPin, Search, Sparkles, Star, UtensilsCrossed } from "lucide-react";
 import "@/components/restaurant/customization-ui.css";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { useCustomerLocation } from "@/context/CustomerLocationContext";
 import { Header } from "@/components/layout/Header";
 import { CustomerPageLoading } from "@/components/loading/CustomerPageLoading";
 import { RestaurantMenuItemDialog } from "@/components/restaurant/RestaurantMenuItemDialog";
 import { calculateMenuPriceBreakdown } from "@/utils/discount";
 import { ReviewSection } from "@/components/restaurant/ReviewSection";
+import { checkRestaurantDeliveryEligibility, type DeliveryEligibilityResult } from "@/services/locationService";
 import { getRestaurantMenu } from "@/services/restaurantService";
 import { apiAssetUrl } from "@/services/apiClient";
 import type { RestaurantMenu, RestaurantMenuItem } from "@/types/api";
@@ -29,8 +31,10 @@ function price(cents: number, isLahorePreview = false) {
 
 export default function RestaurantMenuPage() {
   const { user } = useAuth();
+  const { confirmedLocation, openLocationModal } = useCustomerLocation();
   const params = useParams<{ restaurantId: string }>();
   const restaurantId = Array.isArray(params.restaurantId) ? params.restaurantId[0] : params.restaurantId;
+  const [deliveryEligibility, setDeliveryEligibility] = useState<DeliveryEligibilityResult | null>(null);
   const [menu, setMenu] = useState<RestaurantMenu | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -91,6 +95,27 @@ export default function RestaurantMenuPage() {
       });
     return () => controller.abort();
   }, [restaurantId]);
+
+  useEffect(() => {
+    if (!confirmedLocation || !restaurantId) {
+      setDeliveryEligibility(null);
+      return;
+    }
+    const controller = new AbortController();
+    void checkRestaurantDeliveryEligibility(
+      restaurantId,
+      confirmedLocation.latitude,
+      confirmedLocation.longitude,
+      controller.signal
+    )
+      .then((res) => {
+        if (!controller.signal.aborted) setDeliveryEligibility(res);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setDeliveryEligibility(null);
+      });
+    return () => controller.abort();
+  }, [confirmedLocation, restaurantId]);
 
   useEffect(() => {
     if (!user || user.role !== "CUSTOMER" || !restaurantId) return;
@@ -312,6 +337,17 @@ export default function RestaurantMenuPage() {
       </section>
     )}
     {error && <p className="commerce-error" role="alert">{error}</p>}
+    {deliveryEligibility && !deliveryEligibility.eligible && (
+      <div className="bw-loc-empty-banner" role="status">
+        <strong>This product cannot be delivered to your selected location.</strong>
+        <p className="bw-loc-modal-subtitle">
+          {deliveryEligibility.reason || `${menu.restaurant.name} is outside your current delivery radius.`}
+        </p>
+        <button type="button" className="bw-loc-btn-primary" onClick={openLocationModal}>
+          Change Location
+        </button>
+      </div>
+    )}
     {reviewsError && <p className="restaurant-reviews-error" role="status">{reviewsError}</p>}
     {menu.items.length === 0 ? <section className="restaurant-menu-empty" aria-label="Menu unavailable">
       <div className="restaurant-menu-empty-icon"><UtensilsCrossed size={26} aria-hidden="true" /></div>
@@ -362,7 +398,8 @@ export default function RestaurantMenuPage() {
           return <section key={category} className="commerce-category restaurant-menu-category">
             <h3>{category}</h3><div className="commerce-grid">
               {categoryItems.map((item) => {
-                const canOrder = !menu.restaurant.catalogPreview && !item.isSuggested && menu.restaurant.isAvailable && item.isAvailable;
+                const outOfRadius = Boolean(deliveryEligibility && !deliveryEligibility.eligible);
+                const canOrder = !outOfRadius && !menu.restaurant.catalogPreview && !item.isSuggested && menu.restaurant.isAvailable && item.isAvailable;
                 const imageSrc = item.imageUrl ? apiAssetUrl(item.imageUrl) : null;
                 const isCustomizable = Boolean(item.isCustomizable || (item.customizationGroups?.length ?? 0) > 0);
                 const startingPrice = item.hasVariableVariantPricing && typeof item.startingPriceCents === "number"
@@ -427,7 +464,7 @@ export default function RestaurantMenuPage() {
                       </small>
                     )}
                     <div className="commerce-menu-bottom">
-                      <small className={canOrder ? "available" : "unavailable"}>{menu.restaurant.catalogPreview ? "Ordering disabled for preview" : !menu.restaurant.isAvailable ? "Restaurant closed" : item.isAvailable ? "Available" : "Unavailable"}</small>
+                      <small className={canOrder ? "available" : "unavailable"}>{deliveryEligibility && !deliveryEligibility.eligible ? "Outside delivery radius" : menu.restaurant.catalogPreview ? "Ordering disabled for preview" : !menu.restaurant.isAvailable ? "Restaurant closed" : item.isAvailable ? "Available" : "Unavailable"}</small>
                       <div className="commerce-menu-actions">
                         {user?.role === "CUSTOMER" && !menu.restaurant.catalogPreview && !item.isSuggested && (
                           <button

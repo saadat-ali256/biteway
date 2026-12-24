@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import type { AuthenticatedRequest } from "../types/auth";
 import { AuthError } from "../utils/authErrors";
-import { addItemToCustomerCart, clearCustomerCart, confirmCustomerCartPrices, getCustomerCart, removeCustomerCartItem, updateCustomerCartItem } from "../services/customerCartService";
+import { addItemToCustomerCart, clearCustomerCart, confirmCustomerCartPrices, getCustomerCart, reconcileCustomerCartForLocation, removeCustomerCartItem, updateCustomerCartItem } from "../services/customerCartService";
 import { maybeSendAbandonedCartReminder } from "../services/loyaltyService";
 
 function customerId(req: Request): string {
@@ -42,4 +42,17 @@ export async function removeCartItem(req: Request, res: Response, next: NextFunc
 export async function clearCart(req: Request, res: Response, next: NextFunction): Promise<void> {
   try { res.json({ success: true, message: "Cart cleared.", data: await clearCustomerCart(customerId(req)) }); }
   catch (error) { next(error); }
+}
+
+export async function syncCartLocation(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const result = await reconcileCustomerCartForLocation(customerId(req), req.body);
+    res.json({
+      success: true,
+      message: result.cleared ? "Cart cleared for updated delivery location." : "Cart validated for delivery location.",
+      data: result
+    });
+  } catch (error) {
+    next(error);
+  }
 }

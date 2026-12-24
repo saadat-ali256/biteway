@@ -9,7 +9,17 @@ import { MenuItemCard } from "@/components/restaurant/MenuItemCard";
 import { RestaurantMenuItemDialog } from "@/components/restaurant/RestaurantMenuItemDialog";
 import { OrderItemSnapshotBreakdown } from "@/components/orders/OrderItemSnapshotBreakdown";
 import { useAuth } from "@/components/auth/AuthProvider";
-import { addCartItem, clearCart, confirmCartPrices, CUSTOMER_CART_UPDATED_EVENT, getCart, removeCartItem, updateCartItem } from "@/services/cartService";
+import { useCustomerLocation } from "@/context/CustomerLocationContext";
+import {
+  addCartItem,
+  clearCart,
+  confirmCartPrices,
+  CUSTOMER_CART_AUTO_CLEARED_EVENT,
+  CUSTOMER_CART_UPDATED_EVENT,
+  getCart,
+  removeCartItem,
+  updateCartItem
+} from "@/services/cartService";
 import "@/components/restaurant/customization-ui.css";
 import { getRestaurantMenuCatalog } from "@/services/menuCatalogService";
 import { getRestaurantPage, getRestaurantMenu } from "@/services/restaurantService";
@@ -32,7 +42,9 @@ function price(cents: number) {
 export default function CartPage() {
   const router = useRouter();
   const { user, loading: sessionLoading } = useAuth();
+  const { confirmedLocation } = useCustomerLocation();
   const [cart, setCart] = useState<CustomerCart | null>(null);
+  const [autoClearedNotice, setAutoClearedNotice] = useState("");
   const [platformConfig, setPlatformConfig] = useState<PlatformConfig | null>(null);
   const [loading, setLoading] = useState(true);
   const [platformConfigLoading, setPlatformConfigLoading] = useState(true);
@@ -89,11 +101,24 @@ export default function CartPage() {
   useEffect(() => {
     function onCartUpdated(event: Event) {
       const updatedCart = (event as CustomEvent<CustomerCart>).detail;
-      if (updatedCart && Array.isArray(updatedCart.items)) setCart(updatedCart);
+      if (updatedCart && Array.isArray(updatedCart.items)) {
+        setCart(updatedCart);
+        if (updatedCart.items.length > 0) setAutoClearedNotice("");
+      }
+    }
+
+    function onCartAutoCleared(event: Event) {
+      const detail = (event as CustomEvent<{ reason?: string | null; previousRestaurantName?: string | null }>).detail;
+      const name = detail?.previousRestaurantName ? `${detail.previousRestaurantName} does not deliver` : "Selected restaurant does not deliver";
+      setAutoClearedNotice(detail?.reason || `${name} to your new delivery location, so your cart was automatically emptied.`);
     }
 
     window.addEventListener(CUSTOMER_CART_UPDATED_EVENT, onCartUpdated);
-    return () => window.removeEventListener(CUSTOMER_CART_UPDATED_EVENT, onCartUpdated);
+    window.addEventListener(CUSTOMER_CART_AUTO_CLEARED_EVENT, onCartAutoCleared);
+    return () => {
+      window.removeEventListener(CUSTOMER_CART_UPDATED_EVENT, onCartUpdated);
+      window.removeEventListener(CUSTOMER_CART_AUTO_CLEARED_EVENT, onCartAutoCleared);
+    };
   }, []);
 
   const hasCart = cart !== null;
@@ -127,7 +152,12 @@ export default function CartPage() {
       }
 
       const { restaurants } = await getRestaurantPage(
-        { limit: 8, sortBy: "createdAt", sortOrder: "desc" },
+        {
+          limit: 8,
+          sortBy: "createdAt",
+          sortOrder: "desc",
+          ...(confirmedLocation ? { latitude: confirmedLocation.latitude, longitude: confirmedLocation.longitude } : {})
+        },
         controller.signal
       );
       const catalog = await getRestaurantMenuCatalog(restaurants, controller.signal);
@@ -155,7 +185,7 @@ export default function CartPage() {
       });
 
     return () => controller.abort();
-  }, [cartItemIds, cartRestaurantId, hasCart, recommendationsRetry]);
+  }, [cartItemIds, cartRestaurantId, confirmedLocation, hasCart, recommendationsRetry]);
 
   async function changeItem(id: string, operation: () => Promise<CustomerCart>) {
     setBusy(id);
@@ -201,6 +231,7 @@ export default function CartPage() {
       </section>
 
       {error && <p className={styles.error} role="alert">{error}</p>}
+      {autoClearedNotice && <p className={styles.error} role="status">{autoClearedNotice}</p>}
       {!cart
         ? <section className={styles.loadError}>
           <h2>We couldn’t load your cart</h2>

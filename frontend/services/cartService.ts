@@ -2,6 +2,14 @@ import { apiClient } from "@/services/apiClient";
 import type { ApiResponse, CartCustomizationSelectionInput, CustomerCart } from "@/types/api";
 
 export const CUSTOMER_CART_UPDATED_EVENT = "biteway:customer-cart-updated";
+export const CUSTOMER_CART_AUTO_CLEARED_EVENT = "biteway:customer-cart-auto-cleared";
+
+export interface CartLocationSyncResult {
+  cleared: boolean;
+  reason: string | null;
+  previousRestaurantName: string | null;
+  cart: CustomerCart;
+}
 
 function publishCart(cart: CustomerCart): CustomerCart {
   if (typeof window !== "undefined") {
@@ -74,4 +82,23 @@ export async function removeCartItem(itemKey: string): Promise<CustomerCart> {
 export async function clearCart(): Promise<CustomerCart> {
   const response = await apiClient.delete<ApiResponse<CustomerCart>>("/api/customer/cart");
   return publishCart(response.data);
+}
+
+export async function syncCartWithLocation(latitude: number, longitude: number): Promise<CartLocationSyncResult> {
+  const response = await apiClient.post<ApiResponse<CartLocationSyncResult>>("/api/customer/cart/sync-location", {
+    latitude,
+    longitude
+  });
+  publishCart(response.data.cart);
+  if (response.data.cleared && typeof window !== "undefined") {
+    window.dispatchEvent(
+      new CustomEvent(CUSTOMER_CART_AUTO_CLEARED_EVENT, {
+        detail: {
+          reason: response.data.reason,
+          previousRestaurantName: response.data.previousRestaurantName
+        }
+      })
+    );
+  }
+  return response.data;
 }

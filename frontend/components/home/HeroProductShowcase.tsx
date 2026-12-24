@@ -12,6 +12,8 @@ interface HeroProductShowcaseProps {
   intervalMs: number;
   fallbackImageUrl: string;
   fallbackImageAlt: string;
+  deliveryUnavailableMessage?: string;
+  onChangeLocation?: () => void;
   styles: Record<string, string>;
 }
 
@@ -25,6 +27,8 @@ export function HeroProductShowcase({
   intervalMs,
   fallbackImageUrl,
   fallbackImageAlt,
+  deliveryUnavailableMessage = "",
+  onChangeLocation,
   styles
 }: HeroProductShowcaseProps) {
   const [activeIndex, setActiveIndex] = useState(0);
@@ -156,7 +160,7 @@ export function HeroProductShowcase({
 
       {/* Organic wooden-platter spotlight stage for sequential one-by-one dish showcase */}
       <div className={styles.heroSpotlightStage}>
-        {activeSlide ? (
+        {activeSlide && !deliveryUnavailableMessage ? (
           <Link
             key={activeSlide.id}
             href={activeSlide.href}
@@ -202,26 +206,46 @@ export function HeroProductShowcase({
       {/* Bottom dish summary + sequential switcher */}
       {activeSlide && (
         <div key={`card-${activeSlide.id}`} className={styles.heroShowcaseDeck}>
-          <Link
-            className={styles.heroDishCard}
-            href={activeSlide.href}
-            aria-label={`Explore ${activeSlide.title} from ${activeSlide.restaurantName}`}
-          >
-            <span className={styles.heroDishMeta}>
-              <small>From {activeSlide.restaurantName}</small>
-              <strong>{activeSlide.title}</strong>
-              {activeSlide.subtitle && (
-                <span className={styles.heroDishSubtitle}>{activeSlide.subtitle}</span>
-              )}
-            </span>
-            <span className={styles.heroDishPriceWrap}>
-              {activeSlide.discountPercent > 0 && activeSlide.originalPriceCents > activeSlide.priceCents && (
-                <s>{price(activeSlide.originalPriceCents)}</s>
-              )}
-              <b>{price(activeSlide.priceCents)}</b>
-              <span className={styles.heroDishCta}>Order →</span>
-            </span>
-          </Link>
+          {deliveryUnavailableMessage ? (
+            <div className={styles.heroDishCard} role="status">
+              <span className={styles.heroDishMeta}>
+                <small>From {activeSlide.restaurantName}</small>
+                <strong>{activeSlide.title}</strong>
+                <span className={styles.heroDishSubtitle}>{deliveryUnavailableMessage}</span>
+              </span>
+              <span className={styles.heroDishPriceWrap}>
+                <b>{price(activeSlide.priceCents)}</b>
+                {onChangeLocation ? (
+                  <button type="button" className="bw-loc-btn-secondary" onClick={onChangeLocation}>
+                    Change Location
+                  </button>
+                ) : (
+                  <span className={styles.heroDishCta}>Out of radius</span>
+                )}
+              </span>
+            </div>
+          ) : (
+            <Link
+              className={styles.heroDishCard}
+              href={activeSlide.href}
+              aria-label={`Explore ${activeSlide.title} from ${activeSlide.restaurantName}`}
+            >
+              <span className={styles.heroDishMeta}>
+                <small>From {activeSlide.restaurantName}</small>
+                <strong>{activeSlide.title}</strong>
+                {activeSlide.subtitle && (
+                  <span className={styles.heroDishSubtitle}>{activeSlide.subtitle}</span>
+                )}
+              </span>
+              <span className={styles.heroDishPriceWrap}>
+                {activeSlide.discountPercent > 0 && activeSlide.originalPriceCents > activeSlide.priceCents && (
+                  <s>{price(activeSlide.originalPriceCents)}</s>
+                )}
+                <b>{price(activeSlide.priceCents)}</b>
+                <span className={styles.heroDishCta}>Order →</span>
+              </span>
+            </Link>
+          )}
 
           {slides.length > 1 && (
             <div className={styles.heroSlideControls} aria-label="Featured dish carousel controls">
@@ -265,6 +289,24 @@ export function HeroProductShowcase({
               </button>
             </div>
           )}
+        </div>
+      )}
+      {!activeSlide && deliveryUnavailableMessage && (
+        <div className={styles.heroShowcaseDeck}>
+          <div className={styles.heroDishCard} role="status">
+            <span className={styles.heroDishMeta}>
+              <small>DELIVERY UNAVAILABLE</small>
+              <strong>No nearby featured products</strong>
+              <span className={styles.heroDishSubtitle}>{deliveryUnavailableMessage}</span>
+            </span>
+            {onChangeLocation && (
+              <span className={styles.heroDishPriceWrap}>
+                <button type="button" className="bw-loc-btn-secondary" onClick={onChangeLocation}>
+                  Change Location
+                </button>
+              </span>
+            )}
+          </div>
         </div>
       )}
     </div>

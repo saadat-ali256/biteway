@@ -1269,6 +1269,29 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
                   : "Your rider application has been submitted. Your full rider dashboard, delivery requests, and earnings will appear here once an admin approves your account."}</p>
           </div>
         </section>
+        {approved && assignment?.assignmentStatus === "OFFERED" && view !== "requests" && (
+          <div className="bw-loc-badge-row" role="status">
+            <div>
+              <strong>New delivery request · Order #{assignment.orderReference}</strong>
+              <p className="bw-loc-modal-subtitle">
+                {assignment.restaurant?.name || "Restaurant"} · Accepted order ready for pickup dispatch
+              </p>
+            </div>
+            <div className="bw-loc-modal-actions">
+              <button
+                type="button"
+                className="rider-availability-toggle"
+                disabled={assignmentBusy}
+                onClick={() => void acceptAssignment()}
+              >
+                {assignmentBusy ? "Accepting…" : "Accept offer"}
+              </button>
+              <Link className="owner-action-pill" href="/rider/dashboard/requests">
+                View request details
+              </Link>
+            </div>
+          </div>
+        )}
         {!approved ? (
           <section className="rider-availability-card offline rider-offline-overview" id="rider-overview">
             <div className="rider-availability-copy">

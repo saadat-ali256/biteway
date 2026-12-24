@@ -1,6 +1,8 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { useAuth } from "@/components/auth/AuthProvider";
+import { syncCartWithLocation } from "@/services/cartService";
 import type { ConfirmedCustomerLocation } from "@/services/locationService";
 
 const STORAGE_KEY = "biteway_confirmed_customer_location_v1";
@@ -36,10 +38,12 @@ function isValidStoredLocation(value: unknown): value is ConfirmedCustomerLocati
 }
 
 export function CustomerLocationProvider({ children }: { children: ReactNode }) {
+  const { user, loading: authLoading } = useAuth();
   const [confirmedLocation, setConfirmedLocation] = useState<ConfirmedCustomerLocation | null>(null);
   const [locationRevision, setLocationRevision] = useState(0);
   const [hydrated, setHydrated] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
+  const lastCartSyncKeyRef = useRef("");
 
   useEffect(() => {
     try {
@@ -105,6 +109,14 @@ export function CustomerLocationProvider({ children }: { children: ReactNode }) 
 
   const openLocationModal = useCallback(() => setModalOpen(true), []);
   const closeLocationModal = useCallback(() => setModalOpen(false), []);
+
+  useEffect(() => {
+    if (!hydrated || authLoading || user?.role !== "CUSTOMER" || !confirmedLocation) return;
+    const syncKey = `${user.id}:${locationRevision}:${confirmedLocation.latitude.toFixed(6)},${confirmedLocation.longitude.toFixed(6)}`;
+    if (lastCartSyncKeyRef.current === syncKey) return;
+    lastCartSyncKeyRef.current = syncKey;
+    void syncCartWithLocation(confirmedLocation.latitude, confirmedLocation.longitude).catch(() => undefined);
+  }, [authLoading, confirmedLocation, hydrated, locationRevision, user]);
 
   return (
     <CustomerLocationContext.Provider

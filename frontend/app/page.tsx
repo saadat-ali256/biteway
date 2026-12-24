@@ -388,19 +388,31 @@ export default function HomePage() {
     : heroDish
       ? `${heroDish.item.name} from ${heroDish.menu.restaurant.name}`
       : "BiteWay food";
-  const heroShowcaseSlides = useMemo<HeroShowcaseSlide[]>(() => {
-    if (!heroShowcase.enabled) return [];
-    if (heroShowcase.items.length > 0) return heroShowcase.items;
+  const nearbyRestaurantIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const r of restaurants) ids.add(r._id);
+    for (const r of recommendedRestaurants) ids.add(r._id);
+    return ids;
+  }, [recommendedRestaurants, restaurants]);
+  const heroShowcaseResult = useMemo<{
+    slides: HeroShowcaseSlide[];
+    deliveryUnavailableMessage: string;
+  }>(() => {
+    if (!heroShowcase.enabled) return { slides: [], deliveryUnavailableMessage: "" };
+
     const seen = new Set<string>();
     const fallbackDishes = [...trendingDishes, ...availableDishes]
       .filter(({ menu, item }) => {
         if (menu.restaurant.catalogPreview || !menu.restaurant.isAvailable || !item.isAvailable || seen.has(item.id)) return false;
+        if (confirmedLocation && !nearbyRestaurantIds.has(menu.restaurant.id)) return false;
         seen.add(item.id);
         return Boolean(item.imageUrl);
       })
       .slice(0, 6);
-    const source = fallbackDishes.length > 0 ? fallbackDishes : (heroDish ? [heroDish] : []);
-    return source.map(({ menu, item }, idx) => {
+    const localSource = fallbackDishes.length > 0
+      ? fallbackDishes
+      : (heroDish && (!confirmedLocation || nearbyRestaurantIds.has(heroDish.menu.restaurant.id)) ? [heroDish] : []);
+    const buildLocalSlides = () => localSource.map(({ menu, item }, idx) => {
       const dp = item.discountPercent ?? 0;
       const finalPrice = dp > 0 ? Math.max(0, Math.round(item.price * (100 - dp) / 100)) : item.price;
       return {
@@ -432,8 +444,53 @@ export default function HomePage() {
         href: `/restaurants/${encodeURIComponent(menu.restaurant.id)}?item=${encodeURIComponent(item.id)}`
       };
     });
-  }, [availableDishes, heroDish, heroShowcase, trendingDishes]);
+
+    if (!confirmedLocation) {
+      return {
+        slides: heroShowcase.items.length > 0 ? heroShowcase.items : buildLocalSlides(),
+        deliveryUnavailableMessage: ""
+      };
+    }
+
+    const nearbyCurated = heroShowcase.items.filter((slide) => nearbyRestaurantIds.has(slide.restaurantId));
+    if (nearbyCurated.length > 0) {
+      return { slides: nearbyCurated, deliveryUnavailableMessage: "" };
+    }
+
+    const localSlides = buildLocalSlides();
+    if (localSlides.length > 0) {
+      return { slides: localSlides, deliveryUnavailableMessage: "" };
+    }
+
+    if (menuLoading || highlightsLoading) {
+      return { slides: [], deliveryUnavailableMessage: "" };
+    }
+
+    return {
+      slides: heroShowcase.items.slice(0, 1),
+      deliveryUnavailableMessage: "This product cannot be delivered to your selected location."
+    };
+  }, [availableDishes, confirmedLocation, heroDish, heroShowcase, highlightsLoading, menuLoading, nearbyRestaurantIds, trendingDishes]);
   const carouselSlides = useMemo<CarouselSlide[]>(() => {
+    const extractRestaurantId = (linkUrl: string | null | undefined): string | null => {
+      if (!linkUrl) return null;
+      const m = linkUrl.match(/\/restaurants\/([a-fA-F0-9]{24})/i);
+      return m ? m[1] : null;
+    };
+    if (confirmedLocation) {
+      if (!menuLoading && !highlightsLoading && nearbyRestaurantIds.size === 0) {
+        return [];
+      }
+      const matchingPromotions = promotions.filter((promotion) => {
+        const linkedId = extractRestaurantId(promotion.linkUrl);
+        return !linkedId || nearbyRestaurantIds.has(linkedId);
+      });
+      if (matchingPromotions.length > 0) {
+        return matchingPromotions.map((promotion) => ({ ...promotion, isLocal: false }));
+      }
+      return nearbyRestaurantIds.size > 0 ? DEFAULT_CAROUSEL_SLIDES : [];
+    }
+
     if (promotions.length > 0) {
       return promotions.map((promotion) => ({
         ...promotion,
@@ -442,8 +499,18 @@ export default function HomePage() {
     }
 
     return DEFAULT_CAROUSEL_SLIDES;
-  }, [promotions]);
-  const currentHomepageAdVideo = homepageAdVideos[homepageAdVideoIndex] ?? homepageAdVideos[0] ?? null;
+  }, [confirmedLocation, highlightsLoading, menuLoading, nearbyRestaurantIds, promotions]);
+  const currentHomepageAdVideo = useMemo(() => {
+    if (confirmedLocation && !menuLoading && !highlightsLoading && nearbyRestaurantIds.size === 0) {
+      return null;
+    }
+    return homepageAdVideos[homepageAdVideoIndex] ?? homepageAdVideos[0] ?? null;
+  }, [confirmedLocation, highlightsLoading, homepageAdVideoIndex, homepageAdVideos, menuLoading, nearbyRestaurantIds]);
+  const lastOrderDeliverable = !confirmedLocation
+    || menuLoading
+    || highlightsLoading
+    || !lastCompletedOrder?.restaurant?.id
+    || nearbyRestaurantIds.has(lastCompletedOrder.restaurant.id);
 
   function scrollRail(rail: { current: HTMLDivElement | null }, direction: number) {
     rail.current?.scrollBy({ left: direction * rail.current.clientWidth * 0.75, behavior: "smooth" });
@@ -626,11 +693,13 @@ export default function HomePage() {
           </div>
         </div>
         <HeroProductShowcase
-          slides={heroShowcaseSlides}
+          slides={heroShowcaseResult.slides}
           autoPlay={heroShowcase.autoPlay}
           intervalMs={heroShowcase.intervalMs}
           fallbackImageUrl={heroImageUrl}
           fallbackImageAlt={heroImageAlt}
+          deliveryUnavailableMessage={heroShowcaseResult.deliveryUnavailableMessage}
+          onChangeLocation={openLocationModal}
           styles={styles}
         />
       </section>
@@ -699,20 +768,28 @@ export default function HomePage() {
         <p className={styles.sectionDescription}>Food and restaurant highlights currently featured on BiteWay.</p>
         {homepageError && <p className={styles.errorMessage} role="alert">{homepageError}</p>}
         {carouselImageError && <p className={styles.warningMessage} role="status">{carouselImageError}</p>}
-        <div
-          className={`${styles.promotionViewport} ${carouselPaused ? styles.promotionPaused : ""}`}
-          onMouseEnter={() => setCarouselPaused(true)}
-          onMouseLeave={() => setCarouselPaused(false)}
-          onFocusCapture={() => setCarouselPaused(true)}
-          onBlurCapture={() => setCarouselPaused(false)}
-        >
-          <div className={`${styles.promotionTrack} ${carouselSlides.length === 1 ? styles.singlePromotionTrack : ""}`}>
-            <div className={styles.promotionGroup}>{renderCarouselSlides(false)}</div>
-            {carouselSlides.length > 1 && [1, 2, 3].map((copy) => <div className={styles.promotionGroup} aria-hidden="true" key={`carousel-copy-${copy}`}>
-              {renderCarouselSlides(true)}
-            </div>)}
+        {carouselSlides.length === 0 ? (
+          <div className="bw-loc-empty-banner">
+            <strong>No promotions or highlights available for this location yet.</strong>
+            <p className="bw-loc-modal-subtitle">Promotions &amp; highlights follow your selected 5 km delivery zone.</p>
+            <button type="button" className="bw-loc-btn-primary" onClick={openLocationModal}>Change Location</button>
           </div>
-        </div>
+        ) : (
+          <div
+            className={`${styles.promotionViewport} ${carouselPaused ? styles.promotionPaused : ""}`}
+            onMouseEnter={() => setCarouselPaused(true)}
+            onMouseLeave={() => setCarouselPaused(false)}
+            onFocusCapture={() => setCarouselPaused(true)}
+            onBlurCapture={() => setCarouselPaused(false)}
+          >
+            <div className={`${styles.promotionTrack} ${carouselSlides.length === 1 ? styles.singlePromotionTrack : ""}`}>
+              <div className={styles.promotionGroup}>{renderCarouselSlides(false)}</div>
+              {carouselSlides.length > 1 && [1, 2, 3].map((copy) => <div className={styles.promotionGroup} aria-hidden="true" key={`carousel-copy-${copy}`}>
+                {renderCarouselSlides(true)}
+              </div>)}
+            </div>
+          </div>
+        )}
       </section>
 
       {homepage.reorderBannerEnabled && <section className={styles.reorderBanner} aria-labelledby="reorder-banner-title">
@@ -745,9 +822,13 @@ export default function HomePage() {
           {reorderLastOrderError && <p className={styles.lastOrderError} role="alert">{reorderLastOrderError}</p>}
         </div>
         {lastCompletedOrder && user?.role === "CUSTOMER"
-          ? <button className="bw-button bw-button-primary" type="button" onClick={() => void reorderLastCompletedOrder()} disabled={reorderingLastOrder}>
-            {reorderingLastOrder ? "Preparing your order…" : homepage.reorderBannerButtonLabel} <span aria-hidden="true">→</span>
-          </button>
+          ? lastOrderDeliverable
+            ? <button className="bw-button bw-button-primary" type="button" onClick={() => void reorderLastCompletedOrder()} disabled={reorderingLastOrder}>
+              {reorderingLastOrder ? "Preparing your order…" : homepage.reorderBannerButtonLabel} <span aria-hidden="true">→</span>
+            </button>
+            : <button className="bw-button bw-button-secondary" type="button" onClick={openLocationModal}>
+              Outside radius · Change Location
+            </button>
           : <Link className="bw-button bw-button-primary" href={homepage.reorderBannerLinkUrl}>
             {homepage.reorderBannerButtonLabel} <span aria-hidden="true">→</span>
           </Link>}

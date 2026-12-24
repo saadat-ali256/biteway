@@ -66,6 +66,33 @@ export async function reverseGeocodeLocation(
   return response.data;
 }
 
+export interface DeliveryEligibilityResult {
+  eligible: boolean;
+  distanceKm: number | null;
+  effectiveRadiusKm: number;
+  matchedBranchId: string | null;
+  matchedBranchName: string | null;
+  reason: string | null;
+}
+
+export async function checkRestaurantDeliveryEligibility(
+  restaurantId: string,
+  latitude: number,
+  longitude: number,
+  signal?: AbortSignal
+): Promise<DeliveryEligibilityResult> {
+  const qs = new URLSearchParams({
+    restaurantId,
+    latitude: String(latitude),
+    longitude: String(longitude)
+  });
+  const response = await apiClient.get<{
+    success: boolean;
+    data: DeliveryEligibilityResult;
+  }>(`/api/locations/eligibility?${qs.toString()}`, signal);
+  return response.data;
+}
+
 export function formatConfirmedLocationSummary(loc: ConfirmedCustomerLocation): string {
   const prefix = [loc.houseNumber, loc.streetAddress || loc.displayAddress].filter(Boolean).join(", ");
   const middle = [loc.apartment, loc.area, loc.city].filter(Boolean).join(", ");

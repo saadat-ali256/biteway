@@ -762,4 +762,125 @@ test.describe("BiteWay Real Browser GPS, Search, 5KM Filter, Owner/Branch & Live
 
     await context.close();
   });
+
+  test("8. Cart auto-empties when customer selects outside-radius location", async ({
+    browser
+  }) => {
+    const seed = loadSeed();
+    const context = await browser.newContext({
+      viewport: { width: 1366, height: 820 },
+      permissions: ["geolocation"]
+    });
+    const page = await context.newPage();
+
+    await installControlledGeolocation(page, {
+      mode: "ok",
+      latitude: 24.8607,
+      longitude: 67.0011,
+      accuracy: 25
+    });
+
+    await uiLogin(page, seed.users.customer.email);
+
+    // Start inside Near Bistro delivery radius and add item to cart
+    await page.addInitScript(
+      ([k, val]) => {
+        localStorage.setItem(k, JSON.stringify(val));
+      },
+      [
+        LOCATION_STORAGE_KEY,
+        buildStoredLocation({
+          latitude: 31.527,
+          longitude: 74.37,
+          displayAddress: "Near Bistro Doorstep, Lahore",
+          streetAddress: "Street 10 Near Bistro"
+        })
+      ]
+    );
+
+    await page.goto(`/restaurants/${seed.restaurants.near.id}`, { waitUntil: "load" });
+    await page.waitForLoadState("networkidle").catch(() => undefined);
+    await page.getByRole("button", { name: /add near smash burger to cart/i }).click();
+    await page.getByRole("dialog").getByRole("button", { name: /add to cart/i }).click();
+    await expect(page.getByRole("link", { name: /Open cart \(1 items\)/i })).toBeVisible({ timeout: 12000 });
+
+    // Customer navigates back to homepage and opens location selector to pick outside-radius location (Karachi)
+    await page.goto("/", { waitUntil: "load" });
+    await page.waitForLoadState("networkidle").catch(() => undefined);
+    await expect(page.getByRole("link", { name: /Open cart \(1 items\)/i })).toBeVisible({ timeout: 12000 });
+    await page.locator(".bw-header-loc-icon-btn").click();
+    const modal = page.locator('[role="dialog"][aria-labelledby="bw-customer-location-modal-title"]');
+    await expect(modal).toBeVisible();
+    await modal.locator(".bw-map-gps-btn").click();
+    await expect(modal.locator(".bw-map-pin-coords")).toContainText("24.86070, 67.00110");
+
+    await Promise.all([
+      page.waitForResponse((r) => r.url().includes("/api/customer/cart/sync-location") && r.status() === 200),
+      modal.getByRole("button", { name: /confirm location/i }).click()
+    ]);
+    await expect(modal).toBeHidden();
+
+    // Cart badge auto-empties immediately and /cart is empty
+    await expect(page.getByRole("link", { name: /Open cart \(0 items\)/i })).toBeVisible({ timeout: 12000 });
+    await page.goto("/cart", { waitUntil: "load" });
+    await expect(page.getByText("Near Smash Burger")).toHaveCount(0);
+
+    await context.close();
+  });
+
+  test("9. Hero, Promotions & Highlights, and Restaurant Detail strictly obey location & show unavailable notice", async ({
+    browser
+  }) => {
+    const seed = loadSeed();
+    const context = await browser.newContext({ viewport: { width: 1366, height: 820 } });
+    const page = await context.newPage();
+
+    // Confirmed location inside Near Bistro radius -> nearby product shown in hero
+    await page.addInitScript(
+      ([k, val]) => {
+        if (!localStorage.getItem(k)) {
+          localStorage.setItem(k, JSON.stringify(val));
+        }
+      },
+      [
+        LOCATION_STORAGE_KEY,
+        buildStoredLocation({
+          latitude: 31.527,
+          longitude: 74.37,
+          displayAddress: "Near Bistro Area, Lahore"
+        })
+      ]
+    );
+    await page.goto("/", { waitUntil: "load" });
+    await page.waitForLoadState("networkidle").catch(() => undefined);
+    await expect(page.getByText("No promotions or highlights available for this location yet.")).toHaveCount(0);
+
+    // Switch to remote out-of-radius Karachi coordinates -> hero + promotions + restaurant detail show unavailable notice
+    await page.evaluate(
+      ([k, val]) => {
+        localStorage.setItem(k, JSON.stringify(val));
+      },
+      [
+        LOCATION_STORAGE_KEY,
+        buildStoredLocation({
+          latitude: 24.8607,
+          longitude: 67.0011,
+          displayAddress: "Clifton Block 4, Karachi",
+          city: "Karachi"
+        })
+      ]
+    );
+    await page.goto("/", { waitUntil: "load" });
+    await page.waitForLoadState("networkidle").catch(() => undefined);
+    await expect(page.getByText("This product cannot be delivered to your selected location.")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText("No promotions or highlights available for this location yet.")).toBeVisible({ timeout: 15000 });
+
+    // Direct restaurant URL while outside radius -> delivery unavailable banner & Add button disabled
+    await page.goto(`/restaurants/${seed.restaurants.near.id}`, { waitUntil: "load" });
+    await page.waitForLoadState("networkidle").catch(() => undefined);
+    await expect(page.getByText("This product cannot be delivered to your selected location.")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole("button", { name: /add near smash burger to cart/i })).toBeDisabled();
+
+    await context.close();
+  });
 });
