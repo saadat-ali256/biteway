@@ -1796,8 +1796,8 @@
 }
 
 .restaurant-menu-page .restaurant-menu-category .commerce-grid {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
   margin-top: 0;
 }
 
@@ -1829,8 +1829,8 @@
   justify-content: center;
   width: 100%;
   min-width: 0;
-  height: 190px;
-  flex: 0 0 190px;
+  height: 175px;
+  flex: 0 0 175px;
   padding: 10px;
   overflow: hidden;
   background: #f8fbfa;
@@ -1891,8 +1891,8 @@
 }
 
 .restaurant-menu-page .restaurant-menu-category .commerce-menu-details {
-  min-height: 180px;
-  padding: 16px;
+  min-height: 165px;
+  padding: 14px;
 }
 
 .restaurant-menu-page .restaurant-menu-category .commerce-item-heading {
@@ -1923,6 +1923,7 @@
 }
 
 .restaurant-menu-page .restaurant-menu-category .commerce-menu-bottom {
+  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -1944,14 +1945,17 @@
 .restaurant-menu-page .restaurant-menu-category .commerce-menu-actions {
   display: flex;
   flex: none;
+  flex-wrap: wrap;
   gap: 6px;
+  margin-left: auto;
 }
 
 .restaurant-menu-page .restaurant-menu-category .commerce-menu-actions .commerce-action {
-  min-height: 36px;
+  min-height: 34px;
   gap: 5px;
-  padding: 0 11px;
+  padding: 0 10px;
   font-size: 11px;
+  white-space: nowrap;
 }
 
 .restaurant-menu-page .restaurant-menu-category .commerce-menu-actions .commerce-action:disabled {
@@ -1984,6 +1988,10 @@
 .restaurant-menu-no-results p {
   margin: 0 0 14px;
   font-size: 12px;
+}
+
+@media (max-width: 1023px) {
+  .restaurant-menu-page .restaurant-menu-category .commerce-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 @media (max-width: 900px) {
@@ -2352,6 +2360,10 @@
 .tracking-grid article strong {
   font-size: 14px;
   color: var(--bw-ink);
+}
+
+@media (max-width: 1023px) {
+  .restaurant-menu-page .restaurant-menu-category .commerce-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 @media (max-width: 900px) {
