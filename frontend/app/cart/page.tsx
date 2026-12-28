@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Header } from "@/components/layout/Header";
 import { CustomerPageLoading } from "@/components/loading/CustomerPageLoading";
 import { MenuItemCard } from "@/components/restaurant/MenuItemCard";
@@ -16,7 +16,9 @@ import {
   confirmCartPrices,
   CUSTOMER_CART_AUTO_CLEARED_EVENT,
   CUSTOMER_CART_UPDATED_EVENT,
+  getCachedCartSnapshot,
   getCart,
+  publishCart,
   removeCartItem,
   updateCartItem
 } from "@/services/cartService";
@@ -43,14 +45,15 @@ export default function CartPage() {
   const router = useRouter();
   const { user, loading: sessionLoading } = useAuth();
   const { confirmedLocation } = useCustomerLocation();
-  const [cart, setCart] = useState<CustomerCart | null>(null);
+  const [cart, setCart] = useState<CustomerCart | null>(() => getCachedCartSnapshot());
   const [autoClearedNotice, setAutoClearedNotice] = useState("");
   const [platformConfig, setPlatformConfig] = useState<PlatformConfig | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !getCachedCartSnapshot());
   const [platformConfigLoading, setPlatformConfigLoading] = useState(true);
   const [platformConfigError, setPlatformConfigError] = useState("");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const cartMutationSeqRef = useRef(0);
   const [editingCartLine, setEditingCartLine] = useState<CustomerCart["items"][number] | null>(null);
   const [undoItem, setUndoItem] = useState<{
     name: string;
@@ -72,13 +75,20 @@ export default function CartPage() {
     }
 
     const controller = new AbortController();
-    setLoading(true);
+    const cachedCart = getCachedCartSnapshot();
+    if (cachedCart) {
+      setCart(cachedCart);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     setPlatformConfigLoading(true);
-    setPlatformConfig(null);
     setPlatformConfigError("");
     setError("");
     getCart(controller.signal)
-      .then(setCart)
+      .then((freshCart) => {
+        if (!controller.signal.aborted) setCart(freshCart);
+      })
       .catch((requestError: unknown) => {
         if (!(requestError instanceof Error && requestError.name === "AbortError")) {
           setError(requestError instanceof Error ? requestError.message : "Unable to load your cart.");
@@ -95,6 +105,7 @@ export default function CartPage() {
         }
       })
       .finally(() => setPlatformConfigLoading(false));
+    router.prefetch("/checkout");
     return () => controller.abort();
   }, [router, sessionLoading, user]);
 
@@ -187,16 +198,81 @@ export default function CartPage() {
     return () => controller.abort();
   }, [cartItemIds, cartRestaurantId, confirmedLocation, hasCart, recommendationsRetry]);
 
-  async function changeItem(id: string, operation: () => Promise<CustomerCart>) {
-    setBusy(id);
+  async function changeItem(id: string, operation: () => Promise<CustomerCart>, optimisticCart?: CustomerCart | null) {
+    const seq = ++cartMutationSeqRef.current;
+    const rollbackCart = cart;
     setError("");
+    if (optimisticCart) {
+      setCart(optimisticCart);
+      publishCart(optimisticCart);
+    } else {
+      setBusy(id);
+    }
     try {
-      setCart(await operation());
+      const serverCart = await operation();
+      if (seq === cartMutationSeqRef.current) {
+        setCart(serverCart);
+      }
     } catch (requestError) {
+      if (seq === cartMutationSeqRef.current && rollbackCart) {
+        setCart(rollbackCart);
+        publishCart(rollbackCart);
+      }
       setError(requestError instanceof Error ? requestError.message : "Unable to update your cart.");
     } finally {
-      setBusy("");
+      if (!optimisticCart) setBusy("");
     }
+  }
+
+  function buildOptimisticCartWithQty(current: CustomerCart, lineId: string, nextQty: number): CustomerCart {
+    const nextItems = current.items.map((entry) => {
+      if (entry.lineId !== lineId) return entry;
+      const unit = entry.discountedUnitPrice ?? entry.unitPrice;
+      const prevQty = Math.max(1, entry.quantity);
+      const nextLineTotal = typeof unit === "number" ? unit * nextQty : entry.lineTotal;
+      const nextItemDiscount = Math.round(((entry.itemDiscountCents ?? 0) / prevQty) * nextQty);
+      return {
+        ...entry,
+        quantity: nextQty,
+        lineTotal: nextLineTotal,
+        itemDiscountCents: nextItemDiscount
+      };
+    });
+    const nextSubtotal = nextItems.reduce((sum, entry) => sum + (entry.lineTotal ?? 0), 0);
+    return {
+      ...current,
+      items: nextItems,
+      subtotal: nextSubtotal,
+      total: Math.max(0, nextSubtotal - (current.discountCents ?? 0))
+    };
+  }
+
+  function buildOptimisticCartRemoved(current: CustomerCart, lineId: string): CustomerCart {
+    const nextItems = current.items.filter((entry) => entry.lineId !== lineId);
+    const nextSubtotal = nextItems.reduce((sum, entry) => sum + (entry.lineTotal ?? 0), 0);
+    return {
+      ...current,
+      ...(nextItems.length === 0 ? { restaurant: null } : {}),
+      items: nextItems,
+      subtotal: nextSubtotal,
+      total: nextItems.length === 0 ? 0 : Math.max(0, nextSubtotal - (current.discountCents ?? 0)),
+      isValid: nextItems.length > 0 && nextItems.every((entry) => entry.isAvailable)
+    };
+  }
+
+  function buildOptimisticEmptyCart(current: CustomerCart): CustomerCart {
+    return {
+      ...current,
+      restaurant: null,
+      items: [],
+      subtotal: 0,
+      discountCents: 0,
+      priceChanges: [],
+      hasPriceChanges: false,
+      appliedOffer: null,
+      total: 0,
+      isValid: false
+    };
   }
 
   if (sessionLoading || loading) {
@@ -363,14 +439,22 @@ export default function CartPage() {
                             type="button"
                             aria-label={`Decrease ${item.name} quantity`}
                             disabled={!!busy || !item.isAvailable || item.quantity <= 1}
-                            onClick={() => void changeItem(item.lineId, () => updateCartItem(item.lineId, item.quantity - 1))}
+                            onClick={() => void changeItem(
+                              item.lineId,
+                              () => updateCartItem(item.lineId, item.quantity - 1),
+                              buildOptimisticCartWithQty(cart, item.lineId, item.quantity - 1)
+                            )}
                           >−</button>
                           <output aria-live="polite">{item.quantity}</output>
                           <button
                             type="button"
                             aria-label={`Increase ${item.name} quantity`}
                             disabled={!!busy || !item.isAvailable || item.quantity >= 100}
-                            onClick={() => void changeItem(item.lineId, () => updateCartItem(item.lineId, item.quantity + 1))}
+                            onClick={() => void changeItem(
+                              item.lineId,
+                              () => updateCartItem(item.lineId, item.quantity + 1),
+                              buildOptimisticCartWithQty(cart, item.lineId, item.quantity + 1)
+                            )}
                           >+</button>
                         </div>
                         <strong className={styles.lineTotal}>{item.lineTotal === null ? "—" : price(item.lineTotal)}</strong>
@@ -386,19 +470,23 @@ export default function CartPage() {
                           type="button"
                           className={styles.removeButton}
                           disabled={!!busy}
-                          onClick={() => void changeItem(item.lineId, async () => {
-                            const updated = await removeCartItem(item.lineId);
-                            if (item.isAvailable) {
-                              setUndoItem({
-                                name: item.name,
-                                menuItemId: item.menuItemId,
-                                quantity: item.quantity,
-                                selections: (item.selections ?? []).map((s) => ({ groupId: s.groupId, optionId: s.optionId })),
-                                specialInstructions: item.specialInstructions ?? ""
-                              });
-                            }
-                            return updated;
-                          })}
+                          onClick={() => void changeItem(
+                            item.lineId,
+                            async () => {
+                              const updated = await removeCartItem(item.lineId);
+                              if (item.isAvailable) {
+                                setUndoItem({
+                                  name: item.name,
+                                  menuItemId: item.menuItemId,
+                                  quantity: item.quantity,
+                                  selections: (item.selections ?? []).map((s) => ({ groupId: s.groupId, optionId: s.optionId })),
+                                  specialInstructions: item.specialInstructions ?? ""
+                                });
+                              }
+                              return updated;
+                            },
+                            buildOptimisticCartRemoved(cart, item.lineId)
+                          )}
                         >Remove</button>
                       </div>
                     </article>)}
@@ -407,7 +495,7 @@ export default function CartPage() {
                     type="button"
                     className={styles.clearButton}
                     disabled={!!busy}
-                    onClick={() => void changeItem("clear", clearCart)}
+                    onClick={() => void changeItem("clear", clearCart, buildOptimisticEmptyCart(cart))}
                   >Clear cart</button>
                 </section>
 

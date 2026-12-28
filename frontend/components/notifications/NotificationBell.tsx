@@ -32,14 +32,26 @@ function safeLink(value: string) {
   return value.startsWith("/") && !value.startsWith("//") ? value : "/notifications";
 }
 
+const BELL_CACHE_TTL_MS = 15_000;
+let cachedBellSnapshot: {
+  userId: string;
+  notifications: AppNotification[];
+  unreadCount: number;
+  cachedAt: number;
+} | null = null;
+
 export function NotificationBell() {
   const router = useRouter();
   const { user } = useAuth();
   const panelRef = useRef<HTMLDivElement>(null);
   const popoverRef = useRef<HTMLElement>(null);
   const recentNotificationIds = useRef(new Set<string>());
-  const [notifications, setNotifications] = useState<AppNotification[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const [notifications, setNotifications] = useState<AppNotification[]>(() =>
+    user && cachedBellSnapshot?.userId === user.id ? cachedBellSnapshot.notifications : []
+  );
+  const [unreadCount, setUnreadCount] = useState(() =>
+    user && cachedBellSnapshot?.userId === user.id ? cachedBellSnapshot.unreadCount : 0
+  );
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -70,27 +82,56 @@ export function NotificationBell() {
     });
     setNotifications(result.notifications);
     setUnreadCount(result.unreadCount);
-  }, []);
+    if (user?.id) {
+      cachedBellSnapshot = {
+        userId: user.id,
+        notifications: result.notifications,
+        unreadCount: result.unreadCount,
+        cachedAt: Date.now()
+      };
+    }
+  }, [user?.id]);
 
   useEffect(() => {
     if (!user) {
       setNotifications([]);
       setUnreadCount(0);
       recentNotificationIds.current.clear();
+      cachedBellSnapshot = null;
       return;
     }
     recentNotificationIds.current.clear();
     const controller = new AbortController();
-    void refresh(controller.signal).catch((requestError) => {
-      if (!(requestError instanceof Error && requestError.name === "AbortError")) {
-        setError(requestError instanceof Error ? requestError.message : "Unable to load notifications.");
-      }
-    });
+    const hasFreshCache =
+      cachedBellSnapshot &&
+      cachedBellSnapshot.userId === user.id &&
+      Date.now() - cachedBellSnapshot.cachedAt < BELL_CACHE_TTL_MS;
+    if (hasFreshCache) {
+      setNotifications(cachedBellSnapshot!.notifications);
+      setUnreadCount(cachedBellSnapshot!.unreadCount);
+    } else {
+      void refresh(controller.signal).catch((requestError) => {
+        if (!(requestError instanceof Error && requestError.name === "AbortError")) {
+          setError(requestError instanceof Error ? requestError.message : "Unable to load notifications.");
+        }
+      });
+    }
     const socket = acquireSharedSocket();
     const onNewNotification = (notification: AppNotification) => {
       if (!notification || typeof notification.id !== "string" || typeof notification.title !== "string" ||
         !rememberNotificationEvent(recentNotificationIds.current, notification.id)) return;
-      setNotifications((current) => [notification, ...current.filter((item) => item.id !== notification.id)].slice(0, 6));
+      setNotifications((current) => {
+        const next = [notification, ...current.filter((item) => item.id !== notification.id)].slice(0, 6);
+        if (user?.id) {
+          cachedBellSnapshot = {
+            userId: user.id,
+            notifications: next,
+            unreadCount: (cachedBellSnapshot?.userId === user.id ? cachedBellSnapshot.unreadCount : unreadCount) + (notification.isRead ? 0 : 1),
+            cachedAt: Date.now()
+          };
+        }
+        return next;
+      });
       setUnreadCount((current) => current + (notification.isRead ? 0 : 1));
       window.dispatchEvent(new CustomEvent(NOTIFICATION_RECEIVED_EVENT, { detail: notification }));
       if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
@@ -177,16 +218,20 @@ export function NotificationBell() {
   async function visit(notification: AppNotification) {
     setError("");
     if (!notification.isRead) {
-      setBusy(true);
-      try {
-        const result = await markNotificationRead(notification.id);
-        setUnreadCount(result.unreadCount);
-        setNotifications((current) => current.map((item) => item.id === notification.id ? result.data : item));
-      } catch (requestError) {
-        setError(requestError instanceof Error ? requestError.message : "Unable to mark this notification as read.");
-      } finally {
-        setBusy(false);
-      }
+      setUnreadCount((current) => Math.max(0, current - 1));
+      setNotifications((current) => {
+        const next = current.map((item) => item.id === notification.id ? { ...item, isRead: true } : item);
+        if (user?.id && cachedBellSnapshot?.userId === user.id) {
+          cachedBellSnapshot = {
+            ...cachedBellSnapshot,
+            notifications: next,
+            unreadCount: Math.max(0, cachedBellSnapshot.unreadCount - 1),
+            cachedAt: Date.now()
+          };
+        }
+        return next;
+      });
+      void markNotificationRead(notification.id).catch(() => undefined);
     }
     setOpen(false);
     router.push(safeLink(notification.link));
@@ -198,7 +243,18 @@ export function NotificationBell() {
     try {
       const result = await markAllNotificationsRead();
       setUnreadCount(result.unreadCount);
-      setNotifications((current) => current.map((item) => ({ ...item, isRead: true, readAt: item.readAt ?? result.readAt })));
+      setNotifications((current) => {
+        const next = current.map((item) => ({ ...item, isRead: true, readAt: item.readAt ?? result.readAt }));
+        if (user?.id) {
+          cachedBellSnapshot = {
+            userId: user.id,
+            notifications: next,
+            unreadCount: result.unreadCount,
+            cachedAt: Date.now()
+          };
+        }
+        return next;
+      });
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Unable to mark notifications as read.");
     } finally {
@@ -210,7 +266,7 @@ export function NotificationBell() {
     const nextOpen = !open;
     setOpen(nextOpen);
     if (!nextOpen) return;
-    setLoading(true);
+    if (notifications.length === 0) setLoading(true);
     setError("");
     try { await refresh(); }
     catch (requestError) { setError(requestError instanceof Error ? requestError.message : "Unable to load notifications."); }

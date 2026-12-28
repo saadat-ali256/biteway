@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ShoppingBag } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
-import { CUSTOMER_CART_UPDATED_EVENT, getCart } from "@/services/cartService";
+import { CUSTOMER_CART_UPDATED_EVENT, getCachedCartSnapshot, getCart } from "@/services/cartService";
 import type { CustomerCart } from "@/types/api";
 import "@/components/restaurant/customization-ui.css";
 
@@ -30,6 +30,11 @@ export function StickyCartBar() {
     if (loading || !user || user.role !== "CUSTOMER") {
       setCart(null);
       return;
+    }
+    const cached = getCachedCartSnapshot();
+    if (cached) {
+      prevCountRef.current = cached.items.reduce((sum, entry) => sum + entry.quantity, 0);
+      setCart(cached);
     }
     const controller = new AbortController();
     getCart(controller.signal).then(setCart).catch(() => undefined);

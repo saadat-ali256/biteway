@@ -129,9 +129,12 @@ export async function resetPasswordWithCode(req: Request, res: Response, next: N
 export async function getMe(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const userId = (req as AuthenticatedRequest).authenticatedUserId;
-    const user = userId ? await getAuthenticatedUser(String(userId)) : null;
+    if (!userId) throw new AuthError(401, "AUTHENTICATION_REQUIRED", "Authentication is required.");
+    const [user, profile] = await Promise.all([
+      getAuthenticatedUser(String(userId)),
+      CommunityProfile.findOne({ userId: String(userId) }).select("avatarUrl").lean()
+    ]);
     if (!user) throw new AuthError(401, "AUTHENTICATION_REQUIRED", "Authentication is required.");
-    const profile = await CommunityProfile.findOne({ userId: String(user._id) }).select("avatarUrl").lean();
     res.json({
       success: true,
       message: "Account retrieved successfully.",

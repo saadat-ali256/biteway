@@ -229,7 +229,7 @@ export async function createStripeCheckout(orderId: string): Promise<{ orderId: 
   return response.data;
 }
 
-export async function createStripePaymentIntent(orderId: string): Promise<{
+export type StripePaymentIntentResult = {
   orderId: string;
   status: string;
   clientSecret: string | null;
@@ -237,20 +237,71 @@ export async function createStripePaymentIntent(orderId: string): Promise<{
   amount: number;
   currency: string;
   publishableKey: string | null;
-}> {
-  const response = await apiClient.post<{
-    success: boolean;
-    data: {
-      orderId: string;
-      status: string;
-      clientSecret: string | null;
-      customerSessionClientSecret: string | null;
-      amount: number;
-      currency: string;
-      publishableKey: string | null;
-    };
-  }>(`/api/orders/${encodeURIComponent(orderId)}/payment-intent`, {});
-  return response.data;
+};
+
+const pendingPaymentOrders = new Map<string, CustomerOrder>();
+const inFlightPaymentIntents = new Map<string, { promise: Promise<StripePaymentIntentResult>; createdAt: number }>();
+const INTENT_PREFETCH_TTL_MS = 45_000;
+
+export function cachePendingPaymentOrder(order: CustomerOrder): void {
+  pendingPaymentOrders.set(order.id, order);
+  if (typeof window !== "undefined") {
+    try {
+      window.sessionStorage.setItem(`biteway:pending-order:${order.id}`, JSON.stringify(order));
+    } catch {
+      // Ignore storage quota errors.
+    }
+  }
+}
+
+export function getCachedPendingPaymentOrder(orderId: string): CustomerOrder | null {
+  const inMem = pendingPaymentOrders.get(orderId);
+  if (inMem) return inMem;
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(`biteway:pending-order:${orderId}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as CustomerOrder;
+    if (parsed?.id === orderId) {
+      pendingPaymentOrders.set(orderId, parsed);
+      return parsed;
+    }
+  } catch {
+    // Ignore malformed storage.
+  }
+  return null;
+}
+
+export function clearCachedPendingPaymentOrder(orderId: string): void {
+  pendingPaymentOrders.delete(orderId);
+  inFlightPaymentIntents.delete(orderId);
+  if (typeof window !== "undefined") {
+    try {
+      window.sessionStorage.removeItem(`biteway:pending-order:${orderId}`);
+    } catch {
+      // Ignore storage errors.
+    }
+  }
+}
+
+export function createStripePaymentIntent(orderId: string, forceFresh = false): Promise<StripePaymentIntentResult> {
+  const now = Date.now();
+  const cached = !forceFresh ? inFlightPaymentIntents.get(orderId) : undefined;
+  if (cached && now - cached.createdAt < INTENT_PREFETCH_TTL_MS) {
+    return cached.promise;
+  }
+  const promise = apiClient
+    .post<{ success: boolean; data: StripePaymentIntentResult }>(
+      `/api/orders/${encodeURIComponent(orderId)}/payment-intent`,
+      {}
+    )
+    .then((response) => response.data)
+    .catch((err) => {
+      inFlightPaymentIntents.delete(orderId);
+      throw err;
+    });
+  inFlightPaymentIntents.set(orderId, { promise, createdAt: now });
+  return promise;
 }
 
 export async function confirmStripeOrderPayment(orderId: string): Promise<{
@@ -271,6 +322,7 @@ export async function confirmStripeOrderPayment(orderId: string): Promise<{
     };
   }>(`/api/orders/${encodeURIComponent(orderId)}/payment-confirm`, {});
   if (response.data.confirmed || response.data.paymentStatus === "PAID") {
+    clearCachedPendingPaymentOrder(orderId);
     void refreshCart().catch(() => undefined);
   }
   return response.data;

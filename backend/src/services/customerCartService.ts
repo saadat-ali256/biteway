@@ -57,14 +57,28 @@ function findCartLineIndex(items: any[], key: string): number {
   return -1;
 }
 
-export async function getCustomerCart(customerId: string) {
-  const cart = await CustomerCart.findOne({ customerId }).lean();
+export async function getCustomerCart(customerId: string, preloadedCart?: any) {
+  const cart = preloadedCart !== undefined ? preloadedCart : await CustomerCart.findOne({ customerId }).lean();
+  if (!cart || !Array.isArray(cart.items) || cart.items.length === 0) {
+    return {
+      restaurant: null,
+      items: [],
+      subtotal: 0,
+      discountCents: 0,
+      priceChanges: [],
+      hasPriceChanges: false,
+      appliedOffer: null,
+      deliveryFee: 0,
+      total: 0,
+      isValid: false
+    };
+  }
   const restaurant = cart?.restaurantId ? await Restaurant.findOne({
     _id: cart.restaurantId,
     status: { $in: ["APPROVED", "ACTIVE"] }
   }).select("_id name cuisineCategory address status isAvailable").lean() : null;
 
-  const ids = Array.from(new Set((cart?.items ?? []).map((entry) => entry.menuItemId.toString())));
+  const ids = Array.from(new Set<string>((cart?.items ?? []).map((entry: any) => entry.menuItemId.toString())));
   const [menuItems, paidPromoDiscountPercent] = await Promise.all([
     ids.length ? MenuItem.find({ _id: { $in: ids } }).lean() : Promise.resolve([]),
     restaurant ? getActiveRestaurantPromoDiscountPercent(restaurant._id.toString()) : Promise.resolve(0)
@@ -274,16 +288,21 @@ export async function addItemToCustomerCart(customerId: string, input: unknown) 
   }
   assertObjectId(body.menuItemId, "menuItemId");
   const quantity = parseQuantity(body.quantity);
-  const { item } = await availableMenuItem(body.menuItemId);
+  const [{ item }, existingCartDoc] = await Promise.all([
+    availableMenuItem(body.menuItemId),
+    CustomerCart.findOne({ customerId })
+  ]);
 
-  const paidPromoDiscountPercent = await getActiveRestaurantPromoDiscountPercent(item.restaurantId.toString());
+  const [paidPromoDiscountPercent, resolved] = await Promise.all([
+    getActiveRestaurantPromoDiscountPercent(item.restaurantId.toString()),
+    resolveAndValidateSelectionsForItem({
+      menuItem: item,
+      rawSelections: body.selections,
+      specialInstructions: body.specialInstructions,
+      allowDefaultResolution: body.selections === undefined
+    })
+  ]);
   const effectiveDiscountPercent = Math.max(item.discountPercent ?? 0, paidPromoDiscountPercent);
-  const resolved = await resolveAndValidateSelectionsForItem({
-    menuItem: item,
-    rawSelections: body.selections,
-    specialInstructions: body.specialInstructions,
-    allowDefaultResolution: body.selections === undefined
-  });
   const unitPriceBeforeDiscount = item.price + resolved.customizationTotalCents;
   const quotedUnitPriceCents = calculateDiscountedUnitPriceCents(unitPriceBeforeDiscount, effectiveDiscountPercent).discountedUnitPriceCents;
 
@@ -297,14 +316,14 @@ export async function addItemToCustomerCart(customerId: string, input: unknown) 
     selections: resolved.normalizedSelections
   };
 
-  let cart = await CustomerCart.findOne({ customerId });
+  let cart = existingCartDoc;
   if (!cart) {
     if (item.stockQuantity !== null && item.stockQuantity !== undefined && item.stockQuantity < quantity) {
       throw new RiderError(409, "INVALID_STATUS_TRANSITION", `Only ${item.stockQuantity} left in stock for ${item.name}.`);
     }
     try {
-      await CustomerCart.create({ customerId, restaurantId: item.restaurantId, items: [newEntry] });
-      return getCustomerCart(customerId);
+      const created = await CustomerCart.create({ customerId, restaurantId: item.restaurantId, items: [newEntry] });
+      return getCustomerCart(customerId, created.toObject());
     } catch (error) {
       if (!(typeof error === "object" && error !== null && "code" in error && error.code === 11000)) throw error;
       cart = await CustomerCart.findOne({ customerId });
@@ -341,7 +360,7 @@ export async function addItemToCustomerCart(customerId: string, input: unknown) 
     cart.items.push(newEntry as any);
   }
   await cart.save();
-  return getCustomerCart(customerId);
+  return getCustomerCart(customerId, cart.toObject());
 }
 
 export async function updateCustomerCartItem(customerId: string, itemKey: string, input: unknown) {
@@ -425,7 +444,7 @@ export async function updateCustomerCartItem(customerId: string, itemKey: string
   }
 
   await cart.save();
-  return getCustomerCart(customerId);
+  return getCustomerCart(customerId, cart.toObject());
 }
 
 export async function confirmCustomerCartPrices(customerId: string) {
@@ -456,12 +475,12 @@ export async function removeCustomerCartItem(customerId: string, itemKey: string
   cart.items.splice(targetIndex, 1);
   if (cart.items.length === 0) cart.restaurantId = null;
   await cart.save();
-  return getCustomerCart(customerId);
+  return getCustomerCart(customerId, cart.toObject());
 }
 
 export async function clearCustomerCart(customerId: string) {
   await CustomerCart.deleteOne({ customerId });
-  return getCustomerCart(customerId);
+  return getCustomerCart(customerId, null);
 }
 
 /**

@@ -15,7 +15,14 @@ import { createClientUuid } from "@/utils/uuid";
 import { confirmCartPrices, getCart } from "@/services/cartService";
 import "@/components/restaurant/customization-ui.css";
 import type { CustomerCart } from "@/types/api";
-import { createCustomerOrder, getCustomerOrder, type CustomerOrder } from "@/services/orderService";
+import {
+  cachePendingPaymentOrder,
+  createCustomerOrder,
+  createStripePaymentIntent,
+  getCustomerOrder,
+  type CustomerOrder
+} from "@/services/orderService";
+import { loadStripe } from "@stripe/stripe-js";
 import { getPlatformConfig, validateCoupon, type CouponValidationResult, type PlatformConfig } from "@/services/marketplaceService";
 import { formatConfiguredDiscountPercent, formatPercentOff } from "@/utils/discount";
 
@@ -215,6 +222,10 @@ export default function CheckoutPage() {
         setPlatformConfig(cfg);
         if (cfg.stripeEnabled === false) {
           setPaymentMethod("COD");
+        } else {
+          router.prefetch("/checkout/payment");
+          const pk = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
+          if (pk) void loadStripe(pk);
         }
       })
       .catch((requestError) => {
@@ -303,6 +314,8 @@ export default function CheckoutPage() {
         idempotencyKey: idempotencyKey.current
       });
       if (paymentMethod === "STRIPE") {
+        cachePendingPaymentOrder(order);
+        void createStripePaymentIntent(order.id).catch(() => undefined);
         const orderId = encodeURIComponent(order.id);
         window.history.replaceState(window.history.state, "", `/checkout?order_id=${orderId}`);
         router.push(`/checkout/payment?order_id=${orderId}`);

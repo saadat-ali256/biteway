@@ -153,17 +153,47 @@ function readCsrfCookie(): string | null {
   return null;
 }
 
+const CSRF_CACHE_TTL_MS = 45 * 60 * 1000;
+let cachedCsrfToken: { value: string; expiresAt: number } | null = null;
+let inFlightCsrfPromise: Promise<string> | null = null;
+
+function clearCsrfCache() {
+  cachedCsrfToken = null;
+}
+
 async function resolveCsrfToken(forceRefresh = false): Promise<string> {
   if (!forceRefresh) {
     const fromCookie = readCsrfCookie();
-    if (fromCookie) return fromCookie;
+    if (fromCookie) {
+      cachedCsrfToken = { value: fromCookie, expiresAt: Date.now() + CSRF_CACHE_TTL_MS };
+      return fromCookie;
+    }
+    if (cachedCsrfToken && cachedCsrfToken.expiresAt > Date.now()) {
+      return cachedCsrfToken.value;
+    }
+  } else {
+    clearCsrfCache();
   }
-  const csrf = await request<{ success: boolean; data?: { csrfToken?: unknown } }>("/api/auth/csrf", "GET");
-  const csrfToken = csrf.data?.csrfToken;
-  if (typeof csrfToken !== "string" || csrfToken.length === 0) {
-    throw new ApiError("The API did not provide a request security token.");
+  if (!inFlightCsrfPromise) {
+    inFlightCsrfPromise = request<{ success: boolean; data?: { csrfToken?: unknown } }>("/api/auth/csrf", "GET")
+      .then((csrf) => {
+        const csrfToken = csrf.data?.csrfToken;
+        if (typeof csrfToken !== "string" || csrfToken.length === 0) {
+          throw new ApiError("The API did not provide a request security token.");
+        }
+        cachedCsrfToken = { value: csrfToken, expiresAt: Date.now() + CSRF_CACHE_TTL_MS };
+        return csrfToken;
+      })
+      .finally(() => {
+        inFlightCsrfPromise = null;
+      });
   }
-  return csrfToken;
+  return inFlightCsrfPromise;
+}
+
+export function warmCsrfToken(): void {
+  if (typeof window === "undefined") return;
+  void resolveCsrfToken(false).catch(() => undefined);
 }
 
 async function write<T>(path: string, method: "POST" | "PATCH" | "DELETE", body?: unknown, retried = false): Promise<T> {
@@ -214,6 +244,48 @@ const inFlightGets = new Map<string, Promise<unknown>>();
 
 function clearGetCache() {
   getResponseCache.clear();
+}
+
+function invalidateGetCacheForWrite(path: string) {
+  if (path.startsWith("/api/auth/login") || path.startsWith("/api/auth/logout") || path.startsWith("/api/auth/register") || path.startsWith("/api/auth/verify")) {
+    clearCsrfCache();
+    clearGetCache();
+    return;
+  }
+  if (path.startsWith("/api/customer/dashboard/recently-viewed") || /\/api\/deals\/[^/]+\/track/.test(path)) {
+    return;
+  }
+  if (path.startsWith("/api/customer/cart")) {
+    for (const key of getResponseCache.keys()) {
+      if (key.startsWith("/api/customer/cart")) getResponseCache.delete(key);
+    }
+    return;
+  }
+  if (path.startsWith("/api/notifications")) {
+    for (const key of getResponseCache.keys()) {
+      if (key.startsWith("/api/notifications")) getResponseCache.delete(key);
+    }
+    return;
+  }
+  if (path.startsWith("/api/customer/dashboard")) {
+    for (const key of getResponseCache.keys()) {
+      if (key.startsWith("/api/customer/dashboard")) getResponseCache.delete(key);
+    }
+    return;
+  }
+  if (path.startsWith("/api/orders")) {
+    for (const key of getResponseCache.keys()) {
+      if (key.startsWith("/api/orders") || key.startsWith("/api/customer/cart")) getResponseCache.delete(key);
+    }
+    return;
+  }
+  if (path.startsWith("/api/rider")) {
+    for (const key of getResponseCache.keys()) {
+      if (key.startsWith("/api/rider")) getResponseCache.delete(key);
+    }
+    return;
+  }
+  clearGetCache();
 }
 
 const NO_CACHE_GET_PREFIXES = [
@@ -272,12 +344,11 @@ function withCallerSignal<T>(promise: Promise<T>, signal?: AbortSignal): Promise
 
 async function cachedGet<T>(path: string, signal?: AbortSignal): Promise<T> {
   const ttl = typeof window === "undefined" ? 0 : ttlForGet(path);
-  // Session state must always reflect server state; other live reads may still share an in-flight request.
-  if (typeof window === "undefined" || path.startsWith("/api/auth/me")) {
+  if (typeof window === "undefined") {
     return request<T>(path, "GET", undefined, signal);
   }
   const now = Date.now();
-  if (ttl > 0) {
+  if (ttl > 0 && !path.startsWith("/api/auth/me")) {
     const cached = getResponseCache.get(path);
     if (cached && cached.expiresAt > now) {
       return cached.payload as T;
@@ -287,7 +358,7 @@ async function cachedGet<T>(path: string, signal?: AbortSignal): Promise<T> {
   if (!pending) {
     pending = request<T>(path, "GET", undefined)
       .then((data) => {
-        if (ttl > 0) {
+        if (ttl > 0 && !path.startsWith("/api/auth/me")) {
           getResponseCache.set(path, { expiresAt: Date.now() + ttl, payload: data });
         }
         return data;
@@ -318,15 +389,15 @@ export const apiClient = {
     return response.blob();
   },
   post: <T>(path: string, body?: unknown) => {
-    clearGetCache();
+    invalidateGetCacheForWrite(path);
     return write<T>(path, "POST", body);
   },
   patch: <T>(path: string, body?: unknown) => {
-    clearGetCache();
+    invalidateGetCacheForWrite(path);
     return write<T>(path, "PATCH", body);
   },
   delete: <T>(path: string): Promise<T> => {
-    clearGetCache();
+    invalidateGetCacheForWrite(path);
     return write<T>(path, "DELETE");
   }
 };

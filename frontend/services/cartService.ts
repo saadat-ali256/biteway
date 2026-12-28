@@ -12,20 +12,73 @@ export interface CartLocationSyncResult {
   cart: CustomerCart;
 }
 
-function publishCart(cart: CustomerCart): CustomerCart {
+const CART_CACHE_TTL_MS = 10_000;
+let cachedCartSnapshot: { cart: CustomerCart; cachedAt: number } | null = null;
+let inFlightCartGet: Promise<CustomerCart> | null = null;
+
+export function getCachedCartSnapshot(): CustomerCart | null {
+  if (!cachedCartSnapshot) return null;
+  if (Date.now() - cachedCartSnapshot.cachedAt > CART_CACHE_TTL_MS) return null;
+  return cachedCartSnapshot.cart;
+}
+
+export function clearCachedCartSnapshot(): void {
+  cachedCartSnapshot = null;
+  inFlightCartGet = null;
+}
+
+export function publishCart(cart: CustomerCart): CustomerCart {
+  cachedCartSnapshot = { cart, cachedAt: Date.now() };
   if (typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent<CustomerCart>(CUSTOMER_CART_UPDATED_EVENT, { detail: cart }));
   }
   return cart;
 }
 
-export async function getCart(signal?: AbortSignal): Promise<CustomerCart> {
-  const response = await apiClient.get<ApiResponse<CustomerCart>>("/api/customer/cart", signal);
-  return response.data;
+export async function getCart(signal?: AbortSignal, options?: { force?: boolean }): Promise<CustomerCart> {
+  if (!options?.force) {
+    const cached = getCachedCartSnapshot();
+    if (cached) return cached;
+  }
+  if (!inFlightCartGet || options?.force) {
+    inFlightCartGet = apiClient
+      .get<ApiResponse<CustomerCart>>("/api/customer/cart")
+      .then((response) => {
+        cachedCartSnapshot = { cart: response.data, cachedAt: Date.now() };
+        return response.data;
+      })
+      .finally(() => {
+        inFlightCartGet = null;
+      });
+  }
+  if (!signal) return inFlightCartGet;
+  if (signal.aborted) {
+    const err = new Error("Aborted");
+    err.name = "AbortError";
+    return Promise.reject(err);
+  }
+  return new Promise<CustomerCart>((resolve, reject) => {
+    const onAbort = () => {
+      const err = new Error("Aborted");
+      err.name = "AbortError";
+      reject(err);
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+    inFlightCartGet!.then(
+      (cart) => {
+        signal.removeEventListener("abort", onAbort);
+        resolve(cart);
+      },
+      (err) => {
+        signal.removeEventListener("abort", onAbort);
+        reject(err);
+      }
+    );
+  });
 }
 
 export async function refreshCart(signal?: AbortSignal): Promise<CustomerCart> {
-  return publishCart(await getCart(signal));
+  return publishCart(await getCart(signal, { force: true }));
 }
 
 export async function addCartItem(
@@ -50,7 +103,7 @@ export async function addCartItemFromRestaurant(
   confirmSwitch: (currentRestaurantName: string, nextRestaurantName: string) => Promise<boolean>,
   options?: { selections?: CartCustomizationSelectionInput[]; specialInstructions?: string }
 ): Promise<CustomerCart | null> {
-  const cart = await getCart();
+  const cart = getCachedCartSnapshot() ?? await getCart();
   if (cart.items.length > 0 && cart.restaurant?.id !== restaurantId) {
     const currentRestaurantName = cart.restaurant?.name || "another restaurant";
     if (!await confirmSwitch(currentRestaurantName, restaurantName)) {

@@ -30,6 +30,59 @@ export function getStripeClient(): Stripe {
   return stripeClient;
 }
 
+function isMissingStripeCustomerError(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) return false;
+  const err = error as { code?: unknown; param?: unknown; message?: unknown };
+  return (
+    err.code === "resource_missing" &&
+    (err.param === "customer" || (typeof err.message === "string" && err.message.includes("No such customer")))
+  );
+}
+
+async function ensureStripeCustomerId(stripe: Stripe, customerId: string): Promise<string> {
+  const user = await User.findById(customerId).select("name email +stripeCustomerId").lean();
+  if (!user) throw new RiderError(404, "NOT_FOUND", "Customer account was not found.");
+  if (user.stripeCustomerId) {
+    return user.stripeCustomerId;
+  }
+
+  const customer = await stripe.customers.create({
+    email: user.email,
+    name: user.name,
+    metadata: { bitewayUserId: user._id.toString() }
+  }, {
+    idempotencyKey: `biteway-customer-${user._id}`
+  });
+  const updated = await User.findOneAndUpdate(
+    { _id: user._id, stripeCustomerId: null },
+    { $set: { stripeCustomerId: customer.id } },
+    { new: true }
+  ).select("stripeCustomerId").lean();
+  const storedCustomerId = updated?.stripeCustomerId ??
+    (await User.findById(user._id).select("+stripeCustomerId").lean())?.stripeCustomerId;
+  return storedCustomerId || customer.id;
+}
+
+async function replaceMissingStripeCustomer(stripe: Stripe, customerId: string, staleStripeCustomerId: string): Promise<string> {
+  const user = await User.findById(customerId).select("name email +stripeCustomerId").lean();
+  if (!user) throw new RiderError(404, "NOT_FOUND", "Customer account was not found.");
+  if (user.stripeCustomerId && user.stripeCustomerId !== staleStripeCustomerId) {
+    return user.stripeCustomerId;
+  }
+  const customer = await stripe.customers.create({
+    email: user.email,
+    name: user.name,
+    metadata: { bitewayUserId: user._id.toString() }
+  }, {
+    idempotencyKey: `biteway-customer-${user._id}-replacement-${randomUUID()}`
+  });
+  await User.updateOne(
+    { _id: user._id, stripeCustomerId: staleStripeCustomerId },
+    { $set: { stripeCustomerId: customer.id } }
+  );
+  return customer.id;
+}
+
 async function ensureStripeCustomer(stripe: Stripe, customerId: string): Promise<Stripe.Customer> {
   const user = await User.findById(customerId).select("name email +stripeCustomerId").lean();
   if (!user) throw new RiderError(404, "NOT_FOUND", "Customer account was not found.");
@@ -259,16 +312,28 @@ async function recordStripeEvent(input: {
 
 async function ensureCheckoutStarted(order: any, sessionId: string): Promise<void> {
   const idempotencyKey = `stripe-payment-started-${sessionId}`;
-  if (await PaymentHistory.exists({ idempotencyKey })) return;
   const previousEvent = await PaymentHistory.findOne({ orderId: order._id }).sort({ occurredAt: -1 }).lean();
-  await recordStripeEvent({
-    order,
-    eventType: previousEvent ? PAYMENT_EVENT_TYPE.PAYMENT_PENDING : PAYMENT_EVENT_TYPE.PAYMENT_INITIATED,
-    previousStatus: previousEvent?.newStatus ?? null,
-    newStatus: PAYMENT_STATUS.PENDING,
-    idempotencyKey,
-    providerReference: sessionId
-  });
+  if (previousEvent?.idempotencyKey === idempotencyKey) return;
+  try {
+    await PaymentHistory.create({
+      orderId: order._id,
+      restaurantId: order.restaurantId,
+      orderReference: orderReference(order._id),
+      amount: payableAmount(order),
+      currency: "USD",
+      paymentMethod: PAYMENT_METHOD.STRIPE,
+      eventType: previousEvent ? PAYMENT_EVENT_TYPE.PAYMENT_PENDING : PAYMENT_EVENT_TYPE.PAYMENT_INITIATED,
+      previousStatus: previousEvent?.newStatus ?? null,
+      newStatus: PAYMENT_STATUS.PENDING,
+      occurredAt: new Date(),
+      actorId: order.customerId,
+      actorRole: "SYSTEM",
+      idempotencyKey,
+      providerReference: sessionId
+    });
+  } catch (error) {
+    if (!isDuplicateKey(error)) throw error;
+  }
 }
 
 async function ensureDelivery(order: any): Promise<void> {
@@ -529,37 +594,41 @@ async function finalizePaidOrder(order: any, referenceId: string, eventKey: stri
   if (updated.matchedCount !== 1) {
     throw new Error("BiteWay order changed before Stripe payment could be confirmed.");
   }
-  await recordStripeEvent({
-    order,
-    eventType: PAYMENT_EVENT_TYPE.PAYMENT_CONFIRMED,
-    previousStatus,
-    newStatus: PAYMENT_STATUS.PAID,
-    idempotencyKey: `stripe-payment-captured-${eventKey}`,
-    providerReference: referenceId
-  });
-  await ensureDelivery(order);
-  const paidTerminalOrder = await Order.findById(order._id).lean();
-  if (paidTerminalOrder) {
-    await accrueCommissionForOrder({
-      order: { ...paidTerminalOrder, paymentStatus: PAYMENT_STATUS.PAID },
-      actorId: order.customerId,
-      actorRole: "CUSTOMER",
+  await Promise.all([
+    recordStripeEvent({
+      order,
+      eventType: PAYMENT_EVENT_TYPE.PAYMENT_CONFIRMED,
+      previousStatus,
+      newStatus: PAYMENT_STATUS.PAID,
+      idempotencyKey: `stripe-payment-captured-${eventKey}`,
       providerReference: referenceId
-    });
-  }
-  await notifySafely(`stripe-payment-confirmed:${order._id}:${eventKey}`, () =>
-    notifyStripePaymentStatus(order._id, PAYMENT_STATUS.PAID, eventKey)
-  );
-  await notifySafely(`stripe-order-paid:${order._id}`, () => notifyOrderPlaced(order._id));
+    }),
+    ensureDelivery(order)
+  ]);
+  const paidTerminalOrder = await Order.findById(order._id).lean();
+  await Promise.all([
+    paidTerminalOrder
+      ? accrueCommissionForOrder({
+          order: { ...paidTerminalOrder, paymentStatus: PAYMENT_STATUS.PAID },
+          actorId: order.customerId,
+          actorRole: "CUSTOMER",
+          providerReference: referenceId
+        })
+      : Promise.resolve(),
+    notifySafely(`stripe-payment-confirmed:${order._id}:${eventKey}`, () =>
+      notifyStripePaymentStatus(order._id, PAYMENT_STATUS.PAID, eventKey)
+    ),
+    notifySafely(`stripe-order-paid:${order._id}`, () => notifyOrderPlaced(order._id))
+  ]);
 }
 
-async function finishPaidPaymentIntent(intent: Stripe.PaymentIntent): Promise<void> {
+async function finishPaidPaymentIntent(intent: Stripe.PaymentIntent, prefetchedOrder?: any): Promise<void> {
   const orderId = intent.metadata?.orderId;
   const customerId = intent.metadata?.customerId;
   if (!orderId || !customerId || !mongoose.Types.ObjectId.isValid(orderId)) {
     throw new Error("Stripe PaymentIntent is missing valid BiteWay order metadata.");
   }
-  const order = await Order.findOne({ _id: orderId, customerId, paymentMethod: PAYMENT_METHOD.STRIPE }).lean();
+  const order = prefetchedOrder ?? await Order.findOne({ _id: orderId, customerId, paymentMethod: PAYMENT_METHOD.STRIPE }).lean();
   if (!order) throw new Error("Stripe PaymentIntent does not match an existing BiteWay order.");
   if (intent.currency !== "usd" || intent.amount_received < payableAmount(order)) {
     throw new Error("Stripe PaymentIntent amount does not match the stored order total.");
@@ -649,12 +718,19 @@ export async function createStripePaymentIntent(customerId: string, orderId: str
   }
 
   const stripe = getStripeClient();
-  const stripeCustomer = await ensureStripeCustomer(stripe, customerId);
+  let stripeCustomerId = await ensureStripeCustomerId(stripe, customerId);
   if (order.stripePaymentIntentId) {
-    const existing = await stripe.paymentIntents.retrieve(order.stripePaymentIntentId);
-    if (existing.status === "succeeded") {
-      await finishPaidPaymentIntent(existing);
-      await CustomerCart.deleteOne({ customerId });
+    const [existing, sessionSecretResult] = await Promise.allSettled([
+      stripe.paymentIntents.retrieve(order.stripePaymentIntentId),
+      createCustomerSession(stripe, stripeCustomerId)
+    ]);
+    if (existing.status === "rejected") throw existing.reason;
+    const retrievedIntent = existing.value;
+    if (retrievedIntent.status === "succeeded") {
+      await Promise.all([
+        finishPaidPaymentIntent(retrievedIntent, order),
+        CustomerCart.deleteOne({ customerId })
+      ]);
       return {
         orderId: order._id.toString(),
         status: PAYMENT_STATUS.PAID,
@@ -665,54 +741,75 @@ export async function createStripePaymentIntent(customerId: string, orderId: str
         publishableKey
       };
     }
-    const existingCustomerId = typeof existing.customer === "string" ? existing.customer : existing.customer?.id;
-    if (existing.status !== "canceled" && existingCustomerId === stripeCustomer.id && existing.client_secret) {
-      await ensureCheckoutStarted(order, existing.id);
-      await CustomerCart.deleteOne({ customerId });
-      const customerSessionClientSecret = await createCustomerSession(stripe, stripeCustomer.id);
+    const existingCustomerId = typeof retrievedIntent.customer === "string"
+      ? retrievedIntent.customer
+      : retrievedIntent.customer?.id;
+    if (retrievedIntent.status !== "canceled" && existingCustomerId === stripeCustomerId && retrievedIntent.client_secret) {
+      const customerSessionClientSecret = sessionSecretResult.status === "fulfilled"
+        ? sessionSecretResult.value
+        : await createCustomerSession(stripe, stripeCustomerId);
+      await Promise.all([
+        ensureCheckoutStarted(order, retrievedIntent.id),
+        CustomerCart.deleteOne({ customerId })
+      ]);
       return {
         orderId: order._id.toString(),
         status: order.paymentStatus,
-        clientSecret: existing.client_secret,
+        clientSecret: retrievedIntent.client_secret,
         customerSessionClientSecret,
         amount: total,
         currency: "USD",
         publishableKey
       };
     }
-    if (existing.status !== "canceled") await stripe.paymentIntents.cancel(existing.id);
+    if (retrievedIntent.status !== "canceled") await stripe.paymentIntents.cancel(retrievedIntent.id);
   }
 
-  const intent = await stripe.paymentIntents.create({
-    amount: total,
-    currency: "usd",
-    customer: stripeCustomer.id,
-    automatic_payment_methods: { enabled: true },
-    description: `BiteWay order #${orderReference(order._id)}`,
-    metadata: {
-      orderId: order._id.toString(),
-      customerId: order.customerId.toString()
-    }
-  }, {
-    idempotencyKey: `biteway-pi-${order._id}-${order.stripePaymentIntentId ?? "initial"}`
-  });
+  const createIntentAndSession = async (targetStripeCustomerId: string) =>
+    Promise.all([
+      stripe.paymentIntents.create({
+        amount: total,
+        currency: "usd",
+        customer: targetStripeCustomerId,
+        automatic_payment_methods: { enabled: true },
+        description: `BiteWay order #${orderReference(order._id)}`,
+        metadata: {
+          orderId: order._id.toString(),
+          customerId: order.customerId.toString()
+        }
+      }, {
+        idempotencyKey: `biteway-pi-${order._id}-${order.stripePaymentIntentId ?? "initial"}`
+      }),
+      createCustomerSession(stripe, targetStripeCustomerId)
+    ]);
+
+  let intent: Stripe.PaymentIntent;
+  let customerSessionClientSecret: string;
+  try {
+    [intent, customerSessionClientSecret] = await createIntentAndSession(stripeCustomerId);
+  } catch (stripeError) {
+    if (!isMissingStripeCustomerError(stripeError)) throw stripeError;
+    stripeCustomerId = await replaceMissingStripeCustomer(stripe, customerId, stripeCustomerId);
+    [intent, customerSessionClientSecret] = await createIntentAndSession(stripeCustomerId);
+  }
   if (!intent.client_secret) throw new Error("Stripe did not return a PaymentIntent client secret.");
 
-  const updated = await Order.findOneAndUpdate(
-    {
-      _id: order._id,
-      customerId,
-      paymentMethod: PAYMENT_METHOD.STRIPE,
-      status: { $ne: "CANCELLED" },
-      paymentStatus: { $in: [PAYMENT_STATUS.PENDING, PAYMENT_STATUS.FAILED] }
-    },
-    { $set: { stripePaymentIntentId: intent.id, paymentStatus: PAYMENT_STATUS.PENDING } },
-    { new: true }
-  ).lean();
+  const [updated] = await Promise.all([
+    Order.findOneAndUpdate(
+      {
+        _id: order._id,
+        customerId,
+        paymentMethod: PAYMENT_METHOD.STRIPE,
+        status: { $ne: "CANCELLED" },
+        paymentStatus: { $in: [PAYMENT_STATUS.PENDING, PAYMENT_STATUS.FAILED] }
+      },
+      { $set: { stripePaymentIntentId: intent.id, paymentStatus: PAYMENT_STATUS.PENDING } },
+      { new: true }
+    ).lean(),
+    CustomerCart.deleteOne({ customerId })
+  ]);
   if (!updated) throw new RiderError(409, "INVALID_STATUS_TRANSITION", "Order changed before the secure payment could be started.");
   await ensureCheckoutStarted(updated, intent.id);
-  await CustomerCart.deleteOne({ customerId });
-  const customerSessionClientSecret = await createCustomerSession(stripe, stripeCustomer.id);
   return {
     orderId: updated._id.toString(),
     status: PAYMENT_STATUS.PENDING,
@@ -747,8 +844,10 @@ export async function confirmStripePayment(customerId: string, orderId: string) 
   if (order.stripePaymentIntentId) {
     const intent = await stripe.paymentIntents.retrieve(order.stripePaymentIntentId);
     if (intent.status === "succeeded") {
-      await finishPaidPaymentIntent(intent);
-      await CustomerCart.deleteOne({ customerId });
+      await Promise.all([
+        finishPaidPaymentIntent(intent, order),
+        CustomerCart.deleteOne({ customerId })
+      ]);
       return {
         orderId: order._id.toString(),
         orderReference: orderReference(order._id),

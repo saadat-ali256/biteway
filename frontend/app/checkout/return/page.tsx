@@ -34,9 +34,7 @@ export default function CheckoutReturnPage() {
           if (confirmed?.confirmed || confirmed?.paymentStatus === "PAID") {
             setMessage("Payment done! Your order is confirmed.");
             setOrder((prev) => (prev ? { ...prev, paymentStatus: "PAID" } : prev));
-            timer = setTimeout(() => {
-              if (active) window.location.replace(`/orders/${encodeURIComponent(id)}`);
-            }, 1000);
+            if (active) window.location.replace(`/orders/${encodeURIComponent(id)}`);
             return;
           }
         }
@@ -45,9 +43,7 @@ export default function CheckoutReturnPage() {
         setOrder(result);
         if (result.paymentStatus === "PAID") {
           setMessage("Payment done! Your order is confirmed.");
-          timer = setTimeout(() => {
-            if (active) window.location.replace(`/orders/${encodeURIComponent(id)}`);
-          }, 1000);
+          if (active) window.location.replace(`/orders/${encodeURIComponent(id)}`);
           return;
         }
         if (result.paymentStatus === "FAILED") {

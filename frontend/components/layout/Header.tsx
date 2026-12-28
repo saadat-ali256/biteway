@@ -10,7 +10,7 @@ import { useCustomerLocation } from "@/context/CustomerLocationContext";
 import { formatConfirmedLocationSummary } from "@/services/locationService";
 import { BrandLogo } from "@/components/layout/BrandLogo";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
-import { CUSTOMER_CART_UPDATED_EVENT, getCart } from "@/services/cartService";
+import { CUSTOMER_CART_UPDATED_EVENT, getCachedCartSnapshot, getCart } from "@/services/cartService";
 import { getPublicAnnouncement, type PlatformAnnouncement } from "@/services/marketplaceService";
 import { useMobileDrawerEffect } from "@/utils/useMobileDrawerEffect";
 import type { CustomerCart } from "@/types/api";
@@ -109,12 +109,17 @@ export function Header({ showSearch = true }: { showSearch?: boolean }) {
     const controller = new AbortController();
     let active = true;
     let updatedSinceLoad = false;
-    setCartCount(null);
-    setCartCountError(false);
     const updateCount = (cart: CustomerCart) => {
       setCartCount(cart.items.reduce((count, item) => count + item.quantity, 0));
       setCartCountError(false);
     };
+    const cachedCart = getCachedCartSnapshot();
+    if (cachedCart) {
+      updateCount(cachedCart);
+    } else {
+      setCartCount(null);
+      setCartCountError(false);
+    }
     const onCartUpdated = (event: Event) => {
       const cart = (event as CustomEvent<CustomerCart>).detail;
       if (cart && Array.isArray(cart.items)) {

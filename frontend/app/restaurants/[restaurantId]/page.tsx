@@ -171,24 +171,27 @@ export default function RestaurantMenuPage() {
       return () => controller.abort();
     }
 
-    void listCustomerOrders({ limit: 100 }, controller.signal)
+    void listCustomerOrders({ limit: 20 }, controller.signal)
       .then(async (history) => {
         if (controller.signal.aborted) return;
-        const eligibleOrders = history.orders.filter((order) =>
-          order.restaurantId === restaurantId &&
-          ["DELIVERED", "COMPLETED"].includes(order.status)
-        );
+        const eligibleOrders = history.orders
+          .filter((order) =>
+            order.restaurantId === restaurantId &&
+            ["DELIVERED", "COMPLETED"].includes(order.status)
+          )
+          .slice(0, 5);
         if (eligibleOrders.length === 0) {
           setReviewEligibilityReason("You can review this restaurant only after a delivered or completed order.");
           return;
         }
-        for (const eligibleOrder of eligibleOrders) {
-          const existing = await getOrderReview(eligibleOrder.id, controller.signal);
-          if (controller.signal.aborted) return;
-          if (!existing) {
-            setEligibleReviewOrderId(eligibleOrder.id);
-            return;
-          }
+        const existingReviews = await Promise.all(
+          eligibleOrders.map((eligibleOrder) => getOrderReview(eligibleOrder.id, controller.signal))
+        );
+        if (controller.signal.aborted) return;
+        const unreviewedIdx = existingReviews.findIndex((existing) => !existing);
+        if (unreviewedIdx >= 0) {
+          setEligibleReviewOrderId(eligibleOrders[unreviewedIdx].id);
+          return;
         }
         setReviewEligibilityReason("You have already reviewed this restaurant for your completed orders.");
       })

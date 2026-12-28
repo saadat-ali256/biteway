@@ -4,7 +4,7 @@ import Link from "next/link";
 import { FormEvent, Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Elements, PaymentElement, useElements, useStripe } from "@stripe/react-stripe-js";
-import { loadStripe, type StripeElementsOptions } from "@stripe/stripe-js";
+import { loadStripe, type Stripe, type StripeElementsOptions } from "@stripe/stripe-js";
 import { Lock, ShieldCheck, CreditCard, RefreshCw, ArrowLeft, CheckCircle2 } from "lucide-react";
 import { Header } from "@/components/layout/Header";
 import { CustomerPageLoading } from "@/components/loading/CustomerPageLoading";
@@ -14,9 +14,20 @@ import { BiteWayLoading } from "@/components/loading/BiteWayLoading";
 import {
   confirmStripeOrderPayment,
   createStripePaymentIntent,
+  getCachedPendingPaymentOrder,
   getCustomerOrder,
   type CustomerOrder
 } from "@/services/orderService";
+
+const stripePromiseCache = new Map<string, Promise<Stripe | null>>();
+function getCachedStripePromise(key: string): Promise<Stripe | null> {
+  let cached = stripePromiseCache.get(key);
+  if (!cached) {
+    cached = loadStripe(key);
+    stripePromiseCache.set(key, cached);
+  }
+  return cached;
+}
 import { formatConfiguredDiscountPercent, formatPercentOff } from "@/utils/discount";
 
 function price(cents: number) {
@@ -93,29 +104,40 @@ function CheckoutPaymentContent() {
     : "/checkout";
   const { user, loading: sessionLoading } = useAuth();
 
-  const [order, setOrder] = useState<CustomerOrder | null>(null);
+  const [order, setOrder] = useState<CustomerOrder | null>(() =>
+    orderId ? getCachedPendingPaymentOrder(orderId) : null
+  );
   const [clientSecret, setClientSecret] = useState<string | null>(null);
   const [customerSessionClientSecret, setCustomerSessionClientSecret] = useState<string | null>(null);
   const [publishableKey, setPublishableKey] = useState<string | null>(
     process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? null
   );
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !(orderId && getCachedPendingPaymentOrder(orderId)));
+  const [intentLoading, setIntentLoading] = useState(true);
   const [error, setError] = useState("");
   const [statusNote, setStatusNote] = useState("");
   const [paymentPhase, setPaymentPhase] = useState<"idle" | "confirming" | "done">("idle");
 
-  async function initPayment() {
+  async function initPayment(forceFreshIntent = false) {
     if (!orderId) {
       setError("Missing order reference for payment.");
       setLoading(false);
+      setIntentLoading(false);
       return;
     }
-    setLoading(true);
+    const cachedOrder = getCachedPendingPaymentOrder(orderId);
+    if (cachedOrder) {
+      setOrder(cachedOrder);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
+    setIntentLoading(true);
     setError("");
     try {
       const [ord, intent] = await Promise.all([
-        getCustomerOrder(orderId),
-        createStripePaymentIntent(orderId)
+        cachedOrder ? Promise.resolve(cachedOrder) : getCustomerOrder(orderId),
+        createStripePaymentIntent(orderId, forceFreshIntent)
       ]);
       setOrder(ord);
       if (intent.status === "PAID") {
@@ -129,6 +151,7 @@ function CheckoutPaymentContent() {
       setError(err instanceof Error ? err.message : "Unable to initialize secure card payment.");
     } finally {
       setLoading(false);
+      setIntentLoading(false);
     }
   }
 
@@ -139,12 +162,15 @@ function CheckoutPaymentContent() {
       router.replace(`/login?next=${encodeURIComponent(next)}`);
       return;
     }
-    void initPayment();
+    if (orderId) {
+      router.prefetch(`/orders/${encodeURIComponent(orderId)}`);
+    }
+    void initPayment(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionLoading, user, orderId]);
 
   const stripePromise = useMemo(
-    () => (publishableKey ? loadStripe(publishableKey) : null),
+    () => (publishableKey ? getCachedStripePromise(publishableKey) : null),
     [publishableKey]
   );
 
@@ -167,7 +193,7 @@ function CheckoutPaymentContent() {
     };
   }, [clientSecret, customerSessionClientSecret]);
 
-  if (sessionLoading || loading) {
+  if ((sessionLoading && !order) || (loading && !order)) {
     return (
       <CustomerPageLoading
         title="Preparing your secure payment"
@@ -245,7 +271,7 @@ function CheckoutPaymentContent() {
                 {error && (
                   <div className="tracking-error checkout-payment-error" role="alert">
                     <p className="checkout-payment-error-message">{error}</p>
-                    <button type="button" className="checkout-back-link" onClick={() => void initPayment()}>
+                    <button type="button" className="checkout-back-link" onClick={() => void initPayment(true)}>
                       <RefreshCw className="checkout-icon-spaced-small" size={14} aria-hidden="true" />
                       Try again
                     </button>
@@ -264,9 +290,7 @@ function CheckoutPaymentContent() {
                           .then((res) => {
                             if (res.confirmed || res.paymentStatus === "PAID") {
                               setPaymentPhase("done");
-                              window.setTimeout(() => {
-                                router.replace(`/orders/${encodeURIComponent(order.id)}`);
-                              }, 1000);
+                              router.replace(`/orders/${encodeURIComponent(order.id)}`);
                             } else {
                               router.replace(`/checkout/return?order_id=${encodeURIComponent(order.id)}`);
                             }
@@ -277,6 +301,14 @@ function CheckoutPaymentContent() {
                       }}
                     />
                   </Elements>
+                ) : paymentPhase === "idle" && intentLoading && !error ? (
+                  <div className="checkout-payment-status checkout-payment-status--processing" role="status">
+                    <BiteWayLoading variant="button" message="Loading card form" />
+                    <div>
+                      <strong className="checkout-payment-status-title">Preparing secure card form…</strong>
+                      <span className="checkout-payment-status-detail">Connecting to Stripe Elements…</span>
+                    </div>
+                  </div>
                 ) : (
                   paymentPhase === "idle" && !error && (
                     <div className="bw-payment-unavailable">
