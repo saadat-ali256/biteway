@@ -8,6 +8,13 @@ import {
   searchAddressSuggestions,
   type GeocodedAddressResult
 } from "@/services/locationService";
+import {
+  formatGpsAccuracyWarning,
+  getRecommendedZoomForAccuracy,
+  normalizeGpsAccuracy,
+  shouldAcceptGpsReading,
+  type GpsReadingSample
+} from "@/components/location/gpsPositionRefiner";
 
 export interface SelectedMapPoint {
   latitude: number;
@@ -43,9 +50,13 @@ export function InteractiveLocationMap({
   const mapRef = useRef<any>(null);
   const markerRef = useRef<any>(null);
   const circleRef = useRef<any>(null);
+  const gpsAccuracyCircleRef = useRef<any>(null);
   const leafletRef = useRef<any>(null);
   const reverseAbortRef = useRef<AbortController | null>(null);
   const searchAbortRef = useRef<AbortController | null>(null);
+  const gpsWatchIdRef = useRef<number | null>(null);
+  const gpsStopTimerRef = useRef<number | null>(null);
+  const gpsBestReadingRef = useRef<GpsReadingSample | null>(null);
   const userTypedQueryRef = useRef(false);
   const biasRef = useRef<{ latitude: number; longitude: number }>(value ?? defaultCenter);
   biasRef.current = value ?? defaultCenter;
@@ -56,6 +67,7 @@ export function InteractiveLocationMap({
   const [searching, setSearching] = useState(false);
   const [suggestions, setSuggestions] = useState<GeocodedAddressResult[]>([]);
   const [detectingGps, setDetectingGps] = useState(false);
+  const [refiningGps, setRefiningGps] = useState(false);
   const [reversing, setReversing] = useState(false);
   const [lastLabel, setLastLabel] = useState("");
   const [gpsAccuracyMeters, setGpsAccuracyMeters] = useState<number | null>(null);
@@ -94,6 +106,54 @@ export function InteractiveLocationMap({
     };
   }, [searchQuery]);
 
+  const stopGpsWatch = useCallback(() => {
+    if (gpsStopTimerRef.current !== null) {
+      window.clearTimeout(gpsStopTimerRef.current);
+      gpsStopTimerRef.current = null;
+    }
+    if (gpsWatchIdRef.current !== null && typeof navigator !== "undefined" && "geolocation" in navigator) {
+      navigator.geolocation.clearWatch(gpsWatchIdRef.current);
+      gpsWatchIdRef.current = null;
+    }
+    setDetectingGps(false);
+    setRefiningGps(false);
+  }, []);
+
+  const clearGpsAccuracyCircle = useCallback(() => {
+    if (gpsAccuracyCircleRef.current) {
+      gpsAccuracyCircleRef.current.remove();
+      gpsAccuracyCircleRef.current = null;
+    }
+  }, []);
+
+  const syncGpsAccuracyHalo = useCallback(
+    (latitude: number, longitude: number, accuracyMeters: number | null) => {
+      const map = mapRef.current;
+      const L = leafletRef.current;
+      if (!map || !L) return;
+      if (accuracyMeters === null || accuracyMeters <= 60) {
+        clearGpsAccuracyCircle();
+        return;
+      }
+      const visualRadius = Math.min(accuracyMeters, 8000);
+      if (!gpsAccuracyCircleRef.current) {
+        gpsAccuracyCircleRef.current = L.circle([latitude, longitude], {
+          radius: visualRadius,
+          color: "#d97706",
+          fillColor: "#f59e0b",
+          fillOpacity: 0.08,
+          weight: 1.5,
+          dashArray: "4 4",
+          interactive: false
+        }).addTo(map);
+      } else {
+        gpsAccuracyCircleRef.current.setLatLng([latitude, longitude]);
+        gpsAccuracyCircleRef.current.setRadius(visualRadius);
+      }
+    },
+    [clearGpsAccuracyCircle]
+  );
+
   const applyCoordinates = useCallback(
     async (
       latitude: number,
@@ -104,6 +164,7 @@ export function InteractiveLocationMap({
       setError("");
       setWarning("");
       if (source !== "gps") {
+        clearGpsAccuracyCircle();
         setGpsWarning("");
         setGpsAccuracyMeters(null);
       }
@@ -136,11 +197,11 @@ export function InteractiveLocationMap({
         }
       }
     },
-    []
+    [clearGpsAccuracyCircle]
   );
 
   const syncPinVisual = useCallback(
-    (latitude: number, longitude: number, recenter = false) => {
+    (latitude: number, longitude: number, recenter = false, targetZoom?: number) => {
       const map = mapRef.current;
       const L = leafletRef.current;
       if (!map || !L) return;
@@ -158,6 +219,8 @@ export function InteractiveLocationMap({
           icon
         }).addTo(map);
         marker.on("dragstart", () => {
+          stopGpsWatch();
+          clearGpsAccuracyCircle();
           userTypedQueryRef.current = false;
           searchAbortRef.current?.abort();
           setSuggestions([]);
@@ -191,10 +254,11 @@ export function InteractiveLocationMap({
       }
 
       if (recenter) {
-        map.setView([latitude, longitude], Math.max(map.getZoom() || 15, 15), { animate: false });
+        const nextZoom = typeof targetZoom === "number" ? targetZoom : Math.max(map.getZoom() || 15, 15);
+        map.setView([latitude, longitude], nextZoom, { animate: false });
       }
     },
-    [applyCoordinates, radiusKm]
+    [applyCoordinates, clearGpsAccuracyCircle, radiusKm, stopGpsWatch]
   );
 
   useEffect(() => {
@@ -222,6 +286,8 @@ export function InteractiveLocationMap({
       }).addTo(map);
 
       map.on("click", (event: any) => {
+        stopGpsWatch();
+        clearGpsAccuracyCircle();
         userTypedQueryRef.current = false;
         searchAbortRef.current?.abort();
         setSuggestions([]);
@@ -239,6 +305,7 @@ export function InteractiveLocationMap({
 
     return () => {
       active = false;
+      stopGpsWatch();
       reverseAbortRef.current?.abort();
       searchAbortRef.current?.abort();
       if (mapRef.current) {
@@ -246,6 +313,7 @@ export function InteractiveLocationMap({
         mapRef.current = null;
         markerRef.current = null;
         circleRef.current = null;
+        gpsAccuracyCircleRef.current = null;
       }
     };
   }, []);
@@ -288,15 +356,19 @@ export function InteractiveLocationMap({
   }
 
   function handleSelectSuggestion(item: GeocodedAddressResult) {
+    stopGpsWatch();
+    clearGpsAccuracyCircle();
     userTypedQueryRef.current = false;
     searchAbortRef.current?.abort();
     setSuggestions([]);
     setSearchQuery(item.displayName);
-    syncPinVisual(item.latitude, item.longitude, true);
+    syncPinVisual(item.latitude, item.longitude, true, 16);
     void applyCoordinates(item.latitude, item.longitude, "search", item);
   }
 
   function handleDetectGps() {
+    stopGpsWatch();
+    clearGpsAccuracyCircle();
     userTypedQueryRef.current = false;
     searchAbortRef.current?.abort();
     setSuggestions([]);
@@ -308,30 +380,46 @@ export function InteractiveLocationMap({
       setError("Location services are unavailable in this browser. Move the map pin or search an address instead.");
       return;
     }
+    gpsBestReadingRef.current = null;
     setDetectingGps(true);
+    setRefiningGps(true);
     setError("");
     setWarning("");
+    setGpsWarning("");
     setGpsAccuracyMeters(null);
-    navigator.geolocation.getCurrentPosition(
+
+    const watchId = navigator.geolocation.watchPosition(
       (pos) => {
-        setDetectingGps(false);
         const { latitude, longitude, accuracy } = pos.coords;
         if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
-          setError("Received invalid GPS coordinates from your device. Please drag the pin manually.");
+          if (!gpsBestReadingRef.current) {
+            stopGpsWatch();
+            setError("Received invalid GPS coordinates from your device. Please drag the pin manually.");
+          }
           return;
         }
-        const roundedAcc = typeof accuracy === "number" && Number.isFinite(accuracy) ? Math.round(accuracy) : null;
-        setGpsAccuracyMeters(roundedAcc);
-        if (roundedAcc !== null && roundedAcc > 500) {
-          setGpsWarning(`Low GPS accuracy (±${roundedAcc} m). Please drag the map pin onto your exact building.`);
-        } else {
-          setGpsWarning("");
+        const roundedAcc = normalizeGpsAccuracy(accuracy);
+        const candidate: GpsReadingSample = { latitude, longitude, accuracy: roundedAcc };
+        if (!shouldAcceptGpsReading(gpsBestReadingRef.current, candidate)) {
+          return;
         }
-        syncPinVisual(latitude, longitude, true);
+        gpsBestReadingRef.current = candidate;
+        setDetectingGps(false);
+        setGpsAccuracyMeters(roundedAcc);
+        setGpsWarning(formatGpsAccuracyWarning(roundedAcc));
+        syncPinVisual(latitude, longitude, true, getRecommendedZoomForAccuracy(roundedAcc));
+        syncGpsAccuracyHalo(latitude, longitude, roundedAcc);
         void applyCoordinates(latitude, longitude, "gps");
+        if (roundedAcc !== null && roundedAcc <= 50) {
+          stopGpsWatch();
+        }
       },
       (geoErr) => {
-        setDetectingGps(false);
+        if (gpsBestReadingRef.current && geoErr.code !== geoErr.PERMISSION_DENIED) {
+          stopGpsWatch();
+          return;
+        }
+        stopGpsWatch();
         setGpsWarning("");
         if (geoErr.code === geoErr.PERMISSION_DENIED) {
           setError("Location permission was denied. Drag the pin or search for your address manually.");
@@ -343,8 +431,12 @@ export function InteractiveLocationMap({
           setError("Unable to detect current GPS position. Please place the pin manually on the map.");
         }
       },
-      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
     );
+    gpsWatchIdRef.current = watchId;
+    gpsStopTimerRef.current = window.setTimeout(() => {
+      stopGpsWatch();
+    }, 8500);
   }
 
   return (
@@ -404,7 +496,7 @@ export function InteractiveLocationMap({
           disabled={detectingGps}
         >
           <LocateFixed size={16} aria-hidden="true" />
-          <span>{detectingGps ? "Detecting..." : gpsButtonLabel}</span>
+          <span>{detectingGps ? "Detecting..." : refiningGps ? "Refining GPS..." : gpsButtonLabel}</span>
         </button>
       </div>
 
@@ -440,7 +532,15 @@ export function InteractiveLocationMap({
         )}
       </div>
 
-      {gpsWarning && <div className="bw-map-alert bw-map-gps-warning">{gpsWarning}</div>}
+      {gpsWarning && (
+        <div className="bw-map-alert bw-map-gps-warning">
+          {gpsWarning}
+          {refiningGps && !detectingGps ? " Still checking for a more accurate GPS lock…" : ""}
+        </div>
+      )}
+      {!gpsWarning && refiningGps && !detectingGps && (
+        <div className="bw-map-alert">Refining GPS lock for higher accuracy…</div>
+      )}
       {warning && <div className="bw-map-alert">{warning}</div>}
       {error && (
         <div className="bw-map-alert error" role="alert">
