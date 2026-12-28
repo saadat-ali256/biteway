@@ -16,7 +16,7 @@ import {
   emitOwnerDeliveryLocationCleared
 } from "./notificationSocket";
 
-type RiderCoordinates = {
+export type RiderCoordinates = {
   latitude: number;
   longitude: number;
   accuracy?: number;
@@ -32,7 +32,7 @@ const terminalDeliveryStatuses = [
   DELIVERY_STATUS.CANCELLED
 ] as const;
 
-function parseCoordinates(input: unknown): RiderCoordinates {
+export function parseCoordinates(input: unknown): RiderCoordinates {
   if (typeof input !== "object" || input === null || Array.isArray(input)) {
     throw new RiderError(400, "VALIDATION_ERROR", "Location must be a JSON object.");
   }
@@ -243,6 +243,54 @@ export async function setRiderDeliveryLocationConsent(userId: string, deliveryId
   return { riderLocationSharingEnabled: updated.riderLocationSharingEnabled === true };
 }
 
+export async function broadcastDeliveryLocation(params: {
+  orderId: string;
+  deliveryId: string;
+  customerId: string;
+  restaurantId: string;
+  latitude: number;
+  longitude: number;
+  accuracy?: number;
+  recordedAt?: Date | null;
+  updatedAt: Date;
+  ownerId?: string | null;
+}): Promise<void> {
+  const updatedAtIso = params.updatedAt.toISOString();
+  const recordedAtIso = params.recordedAt ? params.recordedAt.toISOString() : updatedAtIso;
+  const locationPayload = {
+    orderId: params.orderId,
+    deliveryId: params.deliveryId,
+    latitude: params.latitude,
+    longitude: params.longitude,
+    ...(params.accuracy !== undefined ? { accuracy: params.accuracy } : {}),
+    recordedAt: recordedAtIso,
+    updatedAt: updatedAtIso
+  };
+  emitCustomerDeliveryLocation(params.customerId, locationPayload);
+  emitOrderDeliveryLocation(params.orderId, locationPayload);
+  emitAdminDeliveryLocation({
+    orderId: params.orderId,
+    deliveryId: params.deliveryId,
+    latitude: params.latitude,
+    longitude: params.longitude,
+    updatedAt: updatedAtIso
+  });
+  let ownerId = params.ownerId;
+  if (ownerId === undefined) {
+    const restaurant = await Restaurant.findById(params.restaurantId).select("ownerId").lean();
+    ownerId = restaurant?.ownerId?.toString() ?? null;
+  }
+  if (ownerId) {
+    emitOwnerDeliveryLocation(ownerId, {
+      orderId: params.orderId,
+      deliveryId: params.deliveryId,
+      latitude: params.latitude,
+      longitude: params.longitude,
+      updatedAt: updatedAtIso
+    });
+  }
+}
+
 export async function updateRiderDeliveryLocation(userId: string, deliveryId: string, input: unknown) {
   const { latitude, longitude, accuracy, heading, speed, recordedAt } = parseCoordinates(input);
   if (!mongoose.Types.ObjectId.isValid(deliveryId)) throw new RiderError(400, "VALIDATION_ERROR", "Delivery ID is invalid.", ["deliveryId"]);
@@ -299,36 +347,17 @@ export async function updateRiderDeliveryLocation(userId: string, deliveryId: st
     throw new RiderError(409, "INVALID_STATUS_TRANSITION", "Delivery status or rider consent changed before the location could be saved.");
   }
 
-  const updatedAtIso = updated.riderLocation.updatedAt.toISOString();
-  const recordedAtIso = updated.riderLocation.recordedAt ? updated.riderLocation.recordedAt.toISOString() : updatedAtIso;
-  const locationPayload = {
+  await broadcastDeliveryLocation({
     orderId: updated.orderId.toString(),
     deliveryId: updated._id.toString(),
+    customerId: updated.customerId.toString(),
+    restaurantId: updated.restaurantId.toString(),
     latitude,
     longitude,
-    ...(accuracy !== undefined ? { accuracy } : {}),
-    recordedAt: recordedAtIso,
-    updatedAt: updatedAtIso
-  };
-  emitCustomerDeliveryLocation(updated.customerId.toString(), locationPayload);
-  emitOrderDeliveryLocation(updated.orderId.toString(), locationPayload);
-  emitAdminDeliveryLocation({
-    orderId: updated.orderId.toString(),
-    deliveryId: updated._id.toString(),
-    latitude,
-    longitude,
-    updatedAt: updatedAtIso
+    accuracy,
+    recordedAt: updated.riderLocation.recordedAt,
+    updatedAt: updated.riderLocation.updatedAt
   });
-  const restaurant = await Restaurant.findById(updated.restaurantId).select("ownerId").lean();
-  if (restaurant?.ownerId) {
-    emitOwnerDeliveryLocation(restaurant.ownerId.toString(), {
-      orderId: updated.orderId.toString(),
-      deliveryId: updated._id.toString(),
-      latitude,
-      longitude,
-      updatedAt: updatedAtIso
-    });
-  }
   return { updatedAt: updated.riderLocation.updatedAt };
 }
 

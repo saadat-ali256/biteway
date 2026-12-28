@@ -45,6 +45,66 @@ import { haversineDistanceMeters } from "@/services/liveMapHelpers";
 import { openLiveChatBox } from "@/services/floatingDockEvents";
 
 let lastDeliveryGpsPush: { deliveryId: string; atMs: number; coords: { latitude: number; longitude: number } } | null = null;
+let lastKnownBrowserLocation: {
+  coords: {
+    latitude: number;
+    longitude: number;
+    accuracy?: number;
+    heading?: number;
+    speed?: number;
+    recordedAt?: string;
+  };
+  capturedAtMs: number;
+} | null = null;
+
+function toRiderGpsPayload(coords: GeolocationCoordinates) {
+  return {
+    latitude: coords.latitude,
+    longitude: coords.longitude,
+    ...(typeof coords.accuracy === "number" && Number.isFinite(coords.accuracy) && coords.accuracy >= 0 && coords.accuracy <= 5000
+      ? { accuracy: Math.round(coords.accuracy) }
+      : {}),
+    ...(typeof coords.heading === "number" && Number.isFinite(coords.heading) && coords.heading >= 0 && coords.heading <= 360
+      ? { heading: coords.heading }
+      : {}),
+    ...(typeof coords.speed === "number" && Number.isFinite(coords.speed) && coords.speed >= 0 && coords.speed <= 150
+      ? { speed: coords.speed }
+      : {}),
+    recordedAt: new Date().toISOString()
+  };
+}
+
+function getCachedBrowserLocation(maxAgeMs = 120_000) {
+  if (!lastKnownBrowserLocation) return null;
+  if (Date.now() - lastKnownBrowserLocation.capturedAtMs > maxAgeMs) return null;
+  return {
+    ...lastKnownBrowserLocation.coords,
+    recordedAt: new Date(lastKnownBrowserLocation.capturedAtMs).toISOString()
+  };
+}
+
+async function captureQuickBrowserLocation(timeoutMs = 1200) {
+  const cached = getCachedBrowserLocation();
+  if (cached) return cached;
+  if (typeof window === "undefined" || !window.isSecureContext || !navigator.geolocation) return null;
+  if (typeof navigator.permissions?.query !== "function") return null;
+  try {
+    const permission = await navigator.permissions.query({ name: "geolocation" });
+    if (permission.state !== "granted") return null;
+    const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+      navigator.geolocation.getCurrentPosition(resolve, reject, {
+        enableHighAccuracy: false,
+        maximumAge: 60_000,
+        timeout: timeoutMs
+      });
+    });
+    const payload = toRiderGpsPayload(position.coords);
+    lastKnownBrowserLocation = { coords: payload, capturedAtMs: Date.now() };
+    return payload;
+  } catch {
+    return null;
+  }
+}
 import {
   acceptRiderAssignment,
   claimRiderDeliveryRequest,
@@ -155,8 +215,12 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
   const [riderMapLocation, setRiderMapLocation] = useState<{ latitude: number; longitude: number } | null>(null);
   const [riderLocationUpdatedAt, setRiderLocationUpdatedAt] = useState<string | null>(null);
   const [gpsState, setGpsState] = useState<"live" | "permission-denied" | "insecure" | "unavailable" | "stale" | "off">("off");
-  const [orderDetailsExpanded, setOrderDetailsExpanded] = useState(false);
+  const orderDetailsExpandedState = useState(false);
+  const orderDetailsExpanded = orderDetailsExpandedState[0];
+  const setOrderDetailsExpanded = orderDetailsExpandedState[1];
   const currentDeliveryRefreshVersion = useRef(0);
+  const autoStartedDeliveryGpsRef = useRef<Set<string>>(new Set());
+  const deliveryConsentEnabledRef = useRef<Set<string>>(new Set());
   const [deliveryBusy, setDeliveryBusy] = useState(false);
   const [failureReason, setFailureReason] = useState("");
   const [deliveryError, setDeliveryError] = useState("");
@@ -452,11 +516,16 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
   const shareAvailabilityLocation = availability?.availabilityLocationSharingEnabled === true &&
     availability.availabilityStatus === "ONLINE";
   const shareDeliveryId =
-    currentDelivery?.riderLocationSharingEnabled === true &&
-    currentDelivery.assignmentStatus === "ACCEPTED" &&
+    currentDelivery?.assignmentStatus === "ACCEPTED" &&
     ["ACCEPTED", "PICKED_UP", "OUT_FOR_DELIVERY"].includes(currentDelivery.deliveryStatus)
       ? currentDelivery.deliveryId
       : "";
+
+  useEffect(() => {
+    if (currentDelivery?.riderLocationSharingEnabled && currentDelivery.deliveryId) {
+      deliveryConsentEnabledRef.current.add(currentDelivery.deliveryId);
+    }
+  }, [currentDelivery?.deliveryId, currentDelivery?.riderLocationSharingEnabled]);
 
   useEffect(() => {
     if (!shareAvailabilityLocation && !shareDeliveryId) {
@@ -489,7 +558,20 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
       speed?: number;
       recordedAt?: string;
     } | null = null;
-    setGpsState((prev) => (prev === "live" ? "live" : "unavailable"));
+
+    if (shareDeliveryId && lastDeliveryGpsPush?.deliveryId === shareDeliveryId) {
+      lastSuccessfulAt = lastDeliveryGpsPush.atMs;
+      setRiderMapLocation({ ...lastDeliveryGpsPush.coords });
+      setRiderLocationUpdatedAt(new Date(lastDeliveryGpsPush.atMs).toISOString());
+      setGpsState("live");
+      setLocationSharingError("");
+    } else {
+      const cached = getCachedBrowserLocation();
+      if (cached) {
+        setRiderMapLocation({ latitude: cached.latitude, longitude: cached.longitude });
+      }
+      setGpsState((prev) => (prev === "live" ? "live" : "unavailable"));
+    }
 
     const pushLocation = (
       location: {
@@ -524,7 +606,17 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
         tasks.push({ kind: "availability", promise: updateRiderAvailabilityLocation(location) });
       }
       if (shareDeliveryId) {
-        tasks.push({ kind: "delivery", promise: updateRiderDeliveryLocation(shareDeliveryId, location) });
+        const sendDeliveryUpdate = async () => {
+          if (!deliveryConsentEnabledRef.current.has(shareDeliveryId)) {
+            const consent = await setRiderDeliveryLocationConsent(shareDeliveryId, true);
+            deliveryConsentEnabledRef.current.add(shareDeliveryId);
+            setCurrentDelivery((current) =>
+              current && current.deliveryId === shareDeliveryId ? { ...current, ...consent } : current
+            );
+          }
+          await updateRiderDeliveryLocation(shareDeliveryId, location);
+        };
+        tasks.push({ kind: "delivery", promise: sendDeliveryUpdate() });
       }
       if (!tasks.length) return;
       void Promise.allSettled(tasks.map((t) => t.promise)).then((results) => {
@@ -548,29 +640,39 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
       });
     };
 
+    const handleCoords = (coords: GeolocationCoordinates) => {
+      if (!active) return;
+      const location = toRiderGpsPayload(coords);
+      lastKnownBrowserLocation = { coords: location, capturedAtMs: Date.now() };
+      latestLocation = location;
+      setRiderMapLocation({ latitude: coords.latitude, longitude: coords.longitude });
+      pushLocation(location);
+    };
+
+    const cached = getCachedBrowserLocation();
+    if (cached && (!shareDeliveryId || lastDeliveryGpsPush?.deliveryId !== shareDeliveryId)) {
+      latestLocation = cached;
+      pushLocation(cached);
+    }
+
+    let coarseFallbackAttempted = false;
     const watchId = navigator.geolocation.watchPosition(
-      ({ coords }) => {
-        if (!active) return;
-        const location = {
-          latitude: coords.latitude,
-          longitude: coords.longitude,
-          ...(typeof coords.accuracy === "number" && Number.isFinite(coords.accuracy) && coords.accuracy >= 0 && coords.accuracy <= 5000
-            ? { accuracy: Math.round(coords.accuracy) }
-            : {}),
-          ...(typeof coords.heading === "number" && Number.isFinite(coords.heading) && coords.heading >= 0 && coords.heading <= 360
-            ? { heading: coords.heading }
-            : {}),
-          ...(typeof coords.speed === "number" && Number.isFinite(coords.speed) && coords.speed >= 0 && coords.speed <= 150
-            ? { speed: coords.speed }
-            : {}),
-          recordedAt: new Date().toISOString()
-        };
-        latestLocation = location;
-        setRiderMapLocation({ latitude: coords.latitude, longitude: coords.longitude });
-        pushLocation(location);
-      },
+      ({ coords }) => handleCoords(coords),
       (locationError) => {
         if (!active) return;
+        if (locationError.code !== 1 && !latestLocation && !coarseFallbackAttempted) {
+          coarseFallbackAttempted = true;
+          navigator.geolocation.getCurrentPosition(
+            ({ coords }) => handleCoords(coords),
+            (fallbackError) => {
+              if (!active) return;
+              setGpsState(fallbackError.code === 1 ? "permission-denied" : "unavailable");
+              setLocationSharingError(getLocationErrorMessage(fallbackError, "Location access is unavailable."));
+            },
+            { enableHighAccuracy: false, maximumAge: 60000, timeout: 15000 }
+          );
+          return;
+        }
         setGpsState(locationError.code === 1 ? "permission-denied" : "unavailable");
         setLocationSharingError(getLocationErrorMessage(locationError, "Location access is unavailable."));
       },
@@ -650,6 +752,8 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
     setSignOutError("");
     try {
       await logout();
+      lastDeliveryGpsPush = null;
+      lastKnownBrowserLocation = null;
       clearUser();
       router.replace("/login");
     } catch (requestError) {
@@ -707,28 +811,6 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
     }
   }
 
-  async function toggleDeliveryLocationSharing() {
-    if (!currentDelivery || deliveryBusy) return;
-    if (currentDelivery.riderLocationSharingEnabled) return;
-    setLocationSharingError("");
-    try {
-      if (!window.isSecureContext || !navigator.geolocation) throw new Error("Live GPS sharing requires HTTPS or localhost and browser location permission.");
-      const position = await new Promise<GeolocationPosition>((resolve, reject) => {
-        navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 30000, maximumAge: 5000 });
-      });
-      const coords = { latitude: position.coords.latitude, longitude: position.coords.longitude };
-      const consent = await setRiderDeliveryLocationConsent(currentDelivery.deliveryId, true);
-      setCurrentDelivery((current) => current ? { ...current, ...consent } : current);
-      await updateRiderDeliveryLocation(currentDelivery.deliveryId, coords);
-      setRiderMapLocation(coords);
-      setRiderLocationUpdatedAt(new Date().toISOString());
-      setGpsState("live");
-    } catch (requestError) {
-      setGpsState(getGpsFailureState(requestError));
-      setLocationSharingError(getLocationErrorMessage(requestError, "Unable to update order location sharing."));
-    }
-  }
-
   async function viewDocument(documentId: string, name: string) {
     try {
       const blob = await getRiderDocument(documentId);
@@ -747,27 +829,47 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
       if (!window.isSecureContext || !navigator.geolocation) {
         throw new Error("Live GPS requires HTTPS or localhost and browser location permission.");
       }
-      let coords = riderMapLocation ? { ...riderMapLocation } : null;
-      if (!coords) {
-        const position = await new Promise<GeolocationPosition>((resolve, reject) => {
-          navigator.geolocation.getCurrentPosition(resolve, reject, {
-            enableHighAccuracy: false,
-            timeout: 6000,
-            maximumAge: 15000
-          });
-        });
-        coords = { latitude: position.coords.latitude, longitude: position.coords.longitude };
+      if (typeof navigator.permissions?.query === "function") {
+        try {
+          const perm = await navigator.permissions.query({ name: "geolocation" });
+          if (perm.state === "denied") {
+            setGpsState("permission-denied");
+            setLocationSharingError("Location permission was denied. Allow location access in your browser settings, then try again.");
+            return;
+          }
+        } catch {
+          // Permissions API unavailable; proceed to geolocation.
+        }
       }
-      if (!delivery.riderLocationSharingEnabled) {
+      if (!delivery.riderLocationSharingEnabled && !deliveryConsentEnabledRef.current.has(delivery.deliveryId)) {
         const consent = await setRiderDeliveryLocationConsent(delivery.deliveryId, true);
+        deliveryConsentEnabledRef.current.add(delivery.deliveryId);
         setCurrentDelivery((current) =>
           current && current.deliveryId === delivery.deliveryId ? { ...current, ...consent } : current
         );
       }
+      let coords = riderMapLocation
+        ? { latitude: riderMapLocation.latitude, longitude: riderMapLocation.longitude, recordedAt: new Date().toISOString() }
+        : getCachedBrowserLocation();
+      if (!coords) {
+        const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+          navigator.geolocation.getCurrentPosition(resolve, reject, {
+            enableHighAccuracy: false,
+            timeout: 15000,
+            maximumAge: 60000
+          });
+        });
+        coords = toRiderGpsPayload(position.coords);
+        lastKnownBrowserLocation = { coords, capturedAtMs: Date.now() };
+      }
       await updateRiderDeliveryLocation(delivery.deliveryId, coords);
       const sentAt = Date.now();
-      lastDeliveryGpsPush = { deliveryId: delivery.deliveryId, atMs: sentAt, coords };
-      setRiderMapLocation(coords);
+      lastDeliveryGpsPush = {
+        deliveryId: delivery.deliveryId,
+        atMs: sentAt,
+        coords: { latitude: coords.latitude, longitude: coords.longitude }
+      };
+      setRiderMapLocation({ latitude: coords.latitude, longitude: coords.longitude });
       setRiderLocationUpdatedAt(new Date(sentAt).toISOString());
       setGpsState("live");
       setLocationSharingError("");
@@ -776,11 +878,28 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
       setLocationSharingError(
         getLocationErrorMessage(
           locationError,
-          "Live GPS sharing could not start automatically. Grant location permission and tap Enable live GPS sharing."
+          "Live GPS sharing could not start automatically. Allow location permission in your browser settings."
         )
       );
     }
   }
+
+  useEffect(() => {
+    if (dashboard?.profile.status !== "APPROVED" || !currentDelivery) return;
+    if (currentDelivery.assignmentStatus !== "ACCEPTED") return;
+    if (!["ACCEPTED", "PICKED_UP", "OUT_FOR_DELIVERY"].includes(currentDelivery.deliveryStatus)) return;
+    if (currentDelivery.riderLocationSharingEnabled) return;
+    if (autoStartedDeliveryGpsRef.current.has(currentDelivery.deliveryId)) return;
+    autoStartedDeliveryGpsRef.current.add(currentDelivery.deliveryId);
+    void startAcceptedDeliveryGps(currentDelivery);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    dashboard?.profile.status,
+    currentDelivery?.deliveryId,
+    currentDelivery?.assignmentStatus,
+    currentDelivery?.deliveryStatus,
+    currentDelivery?.riderLocationSharingEnabled
+  ]);
 
   async function acceptAssignment() {
     if (!assignment?.assignmentId || assignmentBusy) return;
@@ -788,18 +907,34 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
     setAssignmentError("");
     setAssignmentNotice("");
     try {
-      setAssignment(await acceptRiderAssignment(assignment.assignmentId));
+      const initialLocation = riderMapLocation
+        ? { latitude: riderMapLocation.latitude, longitude: riderMapLocation.longitude, recordedAt: new Date().toISOString() }
+        : await captureQuickBrowserLocation(1200);
+      const accepted = await acceptRiderAssignment(assignment.assignmentId, initialLocation ?? undefined);
+      setAssignment(accepted);
       setLastCompletedDelivery(null);
+      if (initialLocation) {
+        const sentAt = Date.now();
+        lastKnownBrowserLocation = { coords: initialLocation, capturedAtMs: sentAt };
+        lastDeliveryGpsPush = {
+          deliveryId: accepted.deliveryId,
+          atMs: sentAt,
+          coords: { latitude: initialLocation.latitude, longitude: initialLocation.longitude }
+        };
+        setRiderMapLocation({ latitude: initialLocation.latitude, longitude: initialLocation.longitude });
+        setRiderLocationUpdatedAt(new Date(sentAt).toISOString());
+        setGpsState("live");
+      }
       if (view !== "active-order") {
         router.push("/rider/dashboard/active-order");
-      }
-      void Promise.all([getCurrentDelivery(), getRiderAvailability()])
-        .then(([nextDelivery, nextAvailability]) => {
-          setCurrentDelivery(nextDelivery);
-          setAvailability(nextAvailability);
+      } else {
+        const [nextDelivery, nextAvailability] = await Promise.all([getCurrentDelivery(), getRiderAvailability()]);
+        setCurrentDelivery(nextDelivery);
+        setAvailability(nextAvailability);
+        if (nextDelivery && (!nextDelivery.riderLocationSharingEnabled || !initialLocation)) {
           void startAcceptedDeliveryGps(nextDelivery);
-        })
-        .catch(() => undefined);
+        }
+      }
     } catch (requestError) {
       if (!handleSessionError(requestError)) {
         setAssignmentError(requestError instanceof Error ? requestError.message : "Unable to accept the assignment.");
@@ -816,19 +951,34 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
     setAssignmentError("");
     setAssignmentNotice("");
     try {
-      const accepted = await claimRiderDeliveryRequest(request.deliveryId);
+      const initialLocation = riderMapLocation
+        ? { latitude: riderMapLocation.latitude, longitude: riderMapLocation.longitude, recordedAt: new Date().toISOString() }
+        : await captureQuickBrowserLocation(1200);
+      const accepted = await claimRiderDeliveryRequest(request.deliveryId, initialLocation ?? undefined);
       setAssignment(accepted);
       setOpenDeliveryRequests((current) => current.filter((entry) => entry.deliveryId !== request.deliveryId));
-      router.push("/rider/dashboard/active-order");
-      void Promise.all([getCurrentDelivery(), getRiderAvailability()])
-        .then(([nextDelivery, nextAvailability]) => {
-          setCurrentDelivery(nextDelivery);
-          setAvailability(nextAvailability);
+      if (initialLocation) {
+        const sentAt = Date.now();
+        lastKnownBrowserLocation = { coords: initialLocation, capturedAtMs: sentAt };
+        lastDeliveryGpsPush = {
+          deliveryId: accepted.deliveryId,
+          atMs: sentAt,
+          coords: { latitude: initialLocation.latitude, longitude: initialLocation.longitude }
+        };
+        setRiderMapLocation({ latitude: initialLocation.latitude, longitude: initialLocation.longitude });
+        setRiderLocationUpdatedAt(new Date(sentAt).toISOString());
+        setGpsState("live");
+      }
+      if (view !== "active-order") {
+        router.push("/rider/dashboard/active-order");
+      } else {
+        const [nextDelivery, nextAvailability] = await Promise.all([getCurrentDelivery(), getRiderAvailability()]);
+        setCurrentDelivery(nextDelivery);
+        setAvailability(nextAvailability);
+        if (nextDelivery && (!nextDelivery.riderLocationSharingEnabled || !initialLocation)) {
           void startAcceptedDeliveryGps(nextDelivery);
-        })
-        .catch((requestError) => {
-          setDeliveryError(`Delivery accepted, but the active order could not refresh: ${requestError instanceof Error ? requestError.message : "Unknown error."}`);
-        });
+        }
+      }
     } catch (requestError) {
       if (!handleSessionError(requestError)) {
         setAssignmentError(requestError instanceof Error ? requestError.message : "Unable to accept this delivery request.");
@@ -1524,39 +1674,24 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
             <button type="button" onClick={() => openLiveChatBox({ channelType: "CUSTOMER_RIDER", deliveryId: currentDelivery.deliveryId })}><MessageCircle size={15} />Contact customer</button>
             <button type="button" onClick={() => openLiveChatBox({ channelType: "RIDER_SUPPORT" })}><LifeBuoy size={15} />Contact support</button>
           </div>
-          <div className="rider-delivery-location-control">
-            <p className="rider-availability-feedback">{currentDelivery.riderLocationSharingEnabled
-              ? "Live delivery GPS is active for this order until delivery completes."
-              : "Enable live GPS sharing to broadcast your delivery route."}</p>
-            {!currentDelivery.riderLocationSharingEnabled && (
-              <button
-                type="button"
-                className="rider-availability-toggle"
-                onClick={() => void toggleDeliveryLocationSharing()}
-                disabled={deliveryBusy}
-              >
-                Enable live GPS sharing
-              </button>
-            )}
-          </div>
           <section className="rider-delivery-timeline rider-active-progress"><h3>Delivery progress</h3><ol className="rider-next-step-list">{["Accepted", "Pickup", "Picked Up", "On the Way", "Delivered"].map((label, index) => {
             const currentStep = currentDelivery.deliveryStatus === "ACCEPTED" ? 1 : currentDelivery.deliveryStatus === "PICKED_UP" ? 2 : currentDelivery.deliveryStatus === "OUT_FOR_DELIVERY" ? 3 : currentDelivery.deliveryStatus === "DELIVERED" ? 4 : 0;
             return <li key={label} className={index < currentStep ? "done" : index === currentStep ? "current" : ""} aria-current={index === currentStep ? "step" : undefined}>{label}</li>;
           })}</ol></section>
-          {(currentDelivery.restaurant?.location || (currentDelivery.deliveryStatus !== "ACCEPTED" && currentDelivery.destinationLocation) || (currentDelivery.riderLocationSharingEnabled && riderMapLocation)) && <section className="rider-delivery-timeline rider-combined-map-section" id="rider-live-map">
-            <header className="rider-live-map-heading"><div><h3>Live delivery map</h3><p>{currentDelivery.deliveryStatus === "ACCEPTED" ? "Restaurant pickup is shown. Customer location remains private until delivery pickup is confirmed." : currentDelivery.riderLocationSharingEnabled ? "Your current GPS position and authorized delivery destination are shown." : "Delivery stops are shown. Enable location sharing to display your live position."}</p></div><span className={`rider-live-map-badge${gpsState === "live" && currentDelivery.riderLocationSharingEnabled ? " live" : ""}`}><i />{gpsState === "live" && currentDelivery.riderLocationSharingEnabled ? "Live tracking" : "Location status"}</span></header>
+          <section className="rider-delivery-timeline rider-combined-map-section" id="rider-live-map">
+            <header className="rider-live-map-heading"><div><h3>Live delivery map</h3><p>{currentDelivery.deliveryStatus === "ACCEPTED" ? "Your live GPS position and restaurant pickup route are shown. Customer location remains private until pickup is confirmed." : "Your live GPS position and delivery destination are shown."}</p></div><span className={`rider-live-map-badge${gpsState === "live" ? " live" : ""}`}><i />{gpsState === "live" ? "Live tracking" : "Location status"}</span></header>
             {locationSharingError && <p className="rider-availability-feedback error" role="status">{locationSharingError}</p>}
             <div className="rider-live-map-frame"><RiderDeliveryMap
               key={currentDelivery.deliveryId}
               restaurant={currentDelivery.restaurant?.location}
               customer={currentDelivery.deliveryStatus === "ACCEPTED" ? null : currentDelivery.destinationLocation}
-              rider={currentDelivery.riderLocationSharingEnabled ? riderMapLocation : null}
-              routeOrigin={(currentDelivery.riderLocationSharingEnabled ? riderMapLocation : null) ?? (currentDelivery.deliveryStatus === "ACCEPTED" ? null : currentDelivery.restaurant?.location)}
+              rider={riderMapLocation}
+              routeOrigin={riderMapLocation ?? (currentDelivery.deliveryStatus === "ACCEPTED" ? null : currentDelivery.restaurant?.location)}
               routeDestination={currentDelivery.deliveryStatus === "ACCEPTED" ? currentDelivery.restaurant?.location : currentDelivery.destinationLocation}
-              lastLocationAt={currentDelivery.riderLocationSharingEnabled ? riderLocationUpdatedAt : null}
-              gpsState={currentDelivery.riderLocationSharingEnabled ? gpsState : "off"}
+              lastLocationAt={riderLocationUpdatedAt}
+              gpsState={gpsState}
             /></div>
-            <div className="rider-map-legend"><span><i className="restaurant" />Restaurant</span>{currentDelivery.deliveryStatus !== "ACCEPTED" && currentDelivery.destinationLocation && <span><i className="customer" />Customer</span>}{currentDelivery.riderLocationSharingEnabled && riderMapLocation && <span><i className="rider" />You</span>}</div>
+            <div className="rider-map-legend"><span><i className="restaurant" />Restaurant</span>{currentDelivery.deliveryStatus !== "ACCEPTED" && currentDelivery.destinationLocation && <span><i className="customer" />Customer</span>}{riderMapLocation && <span><i className="rider" />You</span>}</div>
             <div className="rider-live-map-actions">
               <button
                 type="button"
@@ -1576,7 +1711,7 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
               {currentDelivery.restaurant?.location && currentDelivery.deliveryStatus === "ACCEPTED" && <a href={`https://www.google.com/maps/dir/?api=1&destination=${currentDelivery.restaurant.location.latitude},${currentDelivery.restaurant.location.longitude}`} target="_blank" rel="noreferrer">Navigate to pickup</a>}
               {currentDelivery.destinationLocation && currentDelivery.deliveryStatus !== "ACCEPTED" && <a href={`https://www.google.com/maps/dir/?api=1&destination=${currentDelivery.destinationLocation.latitude},${currentDelivery.destinationLocation.longitude}${riderMapLocation ? `&origin=${riderMapLocation.latitude},${riderMapLocation.longitude}` : ""}`} target="_blank" rel="noreferrer">Navigate to customer</a>}
             </div>
-          </section>}
+          </section>
           {currentDelivery.payment && <section className="rider-cod-card" aria-label="Order payment">
             <div><span>PAYMENT</span><strong>{currentDelivery.payment.paymentMethod === "COD" ? "Cash on delivery" : "Online payment"}</strong></div>
             <div><span>PAYABLE</span><strong>{new Intl.NumberFormat("en-US", { style: "currency", currency: currentDelivery.payment.currency }).format(currentDelivery.payment.payableAmount / 100)}</strong></div>
@@ -1674,11 +1809,11 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
                   key={`dm-${currentDelivery.deliveryId}`}
                   restaurant={currentDelivery.restaurant?.location}
                   customer={currentDelivery.deliveryStatus === "ACCEPTED" ? null : currentDelivery.destinationLocation}
-                  rider={currentDelivery.riderLocationSharingEnabled ? riderMapLocation : null}
-                  routeOrigin={(currentDelivery.riderLocationSharingEnabled ? riderMapLocation : null) ?? (currentDelivery.deliveryStatus === "ACCEPTED" ? null : currentDelivery.restaurant?.location)}
+                  rider={riderMapLocation}
+                  routeOrigin={riderMapLocation ?? (currentDelivery.deliveryStatus === "ACCEPTED" ? null : currentDelivery.restaurant?.location)}
                   routeDestination={currentDelivery.deliveryStatus === "ACCEPTED" ? currentDelivery.restaurant?.location : currentDelivery.destinationLocation}
-                  lastLocationAt={currentDelivery.riderLocationSharingEnabled ? riderLocationUpdatedAt : null}
-                  gpsState={currentDelivery.riderLocationSharingEnabled ? gpsState : "off"}
+                  lastLocationAt={riderLocationUpdatedAt}
+                  gpsState={gpsState}
                   fitTrigger={deliveryModeFitTick}
                 />
               </div>

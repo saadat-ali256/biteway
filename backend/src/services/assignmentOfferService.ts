@@ -21,6 +21,7 @@ import {
   notifySafely
 } from "./notificationEvents";
 import { emitCustomerDeliveryLocationCleared, emitRiderRequestPoolUpdate } from "./notificationSocket";
+import { broadcastDeliveryLocation, parseCoordinates } from "./riderLocationService";
 
 const ASSIGNABLE_ORDER_STATUSES = new Set(["ACCEPTED", "PREPARING", "READY"]);
 
@@ -432,10 +433,11 @@ export async function rejectOpenDeliveryRequest(userId: string, deliveryId: stri
   return { deliveryId: rejected._id.toString(), rejected: true as const };
 }
 
-export async function acceptOpenDeliveryRequest(userId: string, deliveryId: string) {
+export async function acceptOpenDeliveryRequest(userId: string, deliveryId: string, initialLocationInput?: unknown) {
   if (!mongoose.Types.ObjectId.isValid(deliveryId)) {
     throw new RiderError(400, "VALIDATION_ERROR", "Delivery ID is invalid.", ["deliveryId"]);
   }
+  const initialCoords = initialLocationInput !== undefined ? parseCoordinates(initialLocationInput) : null;
   const profile = await requireActiveApprovedRiderProfile(userId);
   const eligibility = await getRiderEligibility(profile._id.toString());
   if (!eligibility.eligible) {
@@ -481,10 +483,21 @@ export async function acceptOpenDeliveryRequest(userId: string, deliveryId: stri
         deliveryStatus: DELIVERY_STATUS.ACCEPTED,
         assignmentExpiresAt: null,
         acceptedAt,
-        riderLocationSharingEnabled: false,
-        riderLocationConsentAt: null
+        riderLocationSharingEnabled: Boolean(initialCoords),
+        riderLocationConsentAt: initialCoords ? acceptedAt : null,
+        ...(initialCoords ? {
+          riderLocation: {
+            type: "Point",
+            coordinates: [initialCoords.longitude, initialCoords.latitude],
+            ...(initialCoords.accuracy !== undefined ? { accuracy: initialCoords.accuracy } : {}),
+            ...(initialCoords.heading !== undefined ? { heading: initialCoords.heading } : {}),
+            ...(initialCoords.speed !== undefined ? { speed: initialCoords.speed } : {}),
+            recordedAt: initialCoords.recordedAt ?? acceptedAt,
+            updatedAt: acceptedAt
+          }
+        } : {})
       },
-      $unset: { riderLocation: "", failureReason: "" },
+      ...(initialCoords ? { $unset: { failureReason: "" } } : { $unset: { riderLocation: "", failureReason: "" } }),
       $inc: { version: 1 }
     },
     { new: true }
@@ -551,6 +564,20 @@ export async function acceptOpenDeliveryRequest(userId: string, deliveryId: stri
     Restaurant.findById(claimed.restaurantId).lean(),
     notifySafely(`assignment-accepted:${history._id}`, () => notifyAssignmentAccepted(history._id))
   ]);
+  if (initialCoords) {
+    await broadcastDeliveryLocation({
+      orderId: claimed.orderId.toString(),
+      deliveryId: claimed._id.toString(),
+      customerId: claimed.customerId.toString(),
+      restaurantId: claimed.restaurantId.toString(),
+      latitude: initialCoords.latitude,
+      longitude: initialCoords.longitude,
+      accuracy: initialCoords.accuracy,
+      recordedAt: initialCoords.recordedAt ?? acceptedAt,
+      updatedAt: acceptedAt,
+      ownerId: restaurant?.ownerId?.toString() ?? null
+    });
+  }
   emitRiderRequestPoolUpdate({
     deliveryId: claimed._id.toString(),
     event: "CLAIMED",
@@ -659,8 +686,9 @@ export async function releaseAcceptedAssignment(userId: string, assignmentId: st
   return { assignmentId: history._id.toString(), assignmentStatus: ASSIGNMENT_STATUS.RELEASED };
 }
 
-export async function acceptAssignment(userId: string, assignmentId: string) {
+export async function acceptAssignment(userId: string, assignmentId: string, initialLocationInput?: unknown) {
   if (!mongoose.Types.ObjectId.isValid(assignmentId)) throw new RiderError(400, "VALIDATION_ERROR", "Assignment ID is invalid.", ["assignmentId"]);
+  const initialCoords = initialLocationInput !== undefined ? parseCoordinates(initialLocationInput) : null;
   const profile = await requireActiveApprovedRiderProfile(userId);
   const history = await AssignmentHistory.findById(assignmentId);
   if (!history) throw new RiderError(404, "NOT_FOUND", "Assignment was not found.");
@@ -687,7 +715,27 @@ export async function acceptAssignment(userId: string, assignmentId: string) {
       assignmentStatus: ASSIGNMENT_STATUS.OFFERED,
       assignmentExpiresAt: { $gt: acceptedAt }
     },
-    { $set: { assignmentStatus: ASSIGNMENT_STATUS.ACCEPTED, deliveryStatus: DELIVERY_STATUS.ACCEPTED, acceptedAt }, $inc: { version: 1 } },
+    {
+      $set: {
+        assignmentStatus: ASSIGNMENT_STATUS.ACCEPTED,
+        deliveryStatus: DELIVERY_STATUS.ACCEPTED,
+        acceptedAt,
+        ...(initialCoords ? {
+          riderLocationSharingEnabled: true,
+          riderLocationConsentAt: acceptedAt,
+          riderLocation: {
+            type: "Point",
+            coordinates: [initialCoords.longitude, initialCoords.latitude],
+            ...(initialCoords.accuracy !== undefined ? { accuracy: initialCoords.accuracy } : {}),
+            ...(initialCoords.heading !== undefined ? { heading: initialCoords.heading } : {}),
+            ...(initialCoords.speed !== undefined ? { speed: initialCoords.speed } : {}),
+            recordedAt: initialCoords.recordedAt ?? acceptedAt,
+            updatedAt: acceptedAt
+          }
+        } : {})
+      },
+      $inc: { version: 1 }
+    },
     { new: true }
   );
   if (!delivery) {
@@ -714,6 +762,20 @@ export async function acceptAssignment(userId: string, assignmentId: string) {
     throw new RiderError(409, "INVALID_STATUS_TRANSITION", "This order was cancelled while the assignment was being accepted.");
   }
   await notifySafely(`assignment-accepted:${history._id}`, () => notifyAssignmentAccepted(history._id));
+  if (initialCoords) {
+    await broadcastDeliveryLocation({
+      orderId: delivery.orderId.toString(),
+      deliveryId: delivery._id.toString(),
+      customerId: delivery.customerId.toString(),
+      restaurantId: delivery.restaurantId.toString(),
+      latitude: initialCoords.latitude,
+      longitude: initialCoords.longitude,
+      accuracy: initialCoords.accuracy,
+      recordedAt: initialCoords.recordedAt ?? acceptedAt,
+      updatedAt: acceptedAt,
+      ownerId: restaurant?.ownerId?.toString() ?? null
+    });
+  }
   return publicDelivery(delivery.toObject(), order, restaurant, acceptedHistory);
 }
 

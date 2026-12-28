@@ -320,10 +320,10 @@ export async function getOpenDeliveryRequests(signal?: AbortSignal): Promise<Rid
   return response.data;
 }
 
-export async function claimRiderDeliveryRequest(deliveryId: string): Promise<RiderAssignment> {
+export async function claimRiderDeliveryRequest(deliveryId: string, location?: RiderGpsPayload): Promise<RiderAssignment> {
   const response = await apiClient.post<{ success: boolean; data: RiderAssignment }>(
     `/api/rider/deliveries/${encodeURIComponent(deliveryId)}/claim`,
-    {}
+    location ? { location } : {}
   );
   if (!response.success) throw new Error("Unable to accept this delivery request.");
   return response.data;
@@ -405,8 +405,11 @@ export async function failDelivery(deliveryId: string, reason: string): Promise<
   return response.data;
 }
 
-export async function acceptRiderAssignment(assignmentId: string): Promise<RiderAssignment> {
-  const response = await apiClient.post<{ success: boolean; data: RiderAssignment }>(`/api/rider/assignments/${encodeURIComponent(assignmentId)}/accept`, {});
+export async function acceptRiderAssignment(assignmentId: string, location?: RiderGpsPayload): Promise<RiderAssignment> {
+  const response = await apiClient.post<{ success: boolean; data: RiderAssignment }>(
+    `/api/rider/assignments/${encodeURIComponent(assignmentId)}/accept`,
+    location ? { location } : {}
+  );
   if (!response.success) throw new Error("Unable to accept this assignment.");
   return response.data;
 }

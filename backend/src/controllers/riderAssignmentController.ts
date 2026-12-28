@@ -33,9 +33,23 @@ export async function getOpenDeliveryRequests(req: Request, res: Response, next:
   } catch (error) { next(error); }
 }
 
+function optionalLocationFromBody(body: unknown): unknown {
+  if (body === undefined || body === null) return undefined;
+  if (typeof body !== "object" || Array.isArray(body)) {
+    throw new RiderError(400, "VALIDATION_ERROR", "Request body must be a JSON object.");
+  }
+  const record = body as Record<string, unknown>;
+  const unsupported = Object.keys(record).filter((key) => key !== "location");
+  if (unsupported.length) {
+    throw new RiderError(400, "VALIDATION_ERROR", "Request contains unsupported fields.", unsupported);
+  }
+  return record.location ?? undefined;
+}
+
 export async function acceptOpenRiderDeliveryRequest(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const data = await acceptOpenDeliveryRequest(riderUserId(req), req.params.deliveryId);
+    const location = optionalLocationFromBody(req.body);
+    const data = await acceptOpenDeliveryRequest(riderUserId(req), req.params.deliveryId, location);
     res.json({ success: true, message: "Delivery request accepted successfully.", data });
   } catch (error) { next(error); }
 }
@@ -49,7 +63,8 @@ export async function rejectOpenRiderDeliveryRequest(req: Request, res: Response
 
 export async function acceptRiderAssignment(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const data = await acceptAssignment(riderUserId(req), req.params.assignmentId);
+    const location = optionalLocationFromBody(req.body);
+    const data = await acceptAssignment(riderUserId(req), req.params.assignmentId, location);
     res.json({ success: true, message: "Assignment accepted successfully.", data });
   } catch (error) { next(error); }
 }

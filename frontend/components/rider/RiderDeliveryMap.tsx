@@ -50,6 +50,7 @@ export function RiderDeliveryMap({
   const routeCasingRef = useRef<L.Polyline | null>(null);
   const routeLineRef = useRef<L.Polyline | null>(null);
   const hasFittedRef = useRef(false);
+  const hasFittedRiderRef = useRef(false);
   const lastRoutedKeyRef = useRef<string>("");
   const lastRoutedOriginRef = useRef<LatLngCoord | null>(null);
   const bikeAnimRef = useRef<{
@@ -189,10 +190,14 @@ export function RiderDeliveryMap({
       } else {
         animateBikeMarker(bikeMarkerRef.current, target, bikeAnimRef.current, 1000);
       }
-      if (followBike && hasFittedRef.current) {
+      if (!hasFittedRiderRef.current && hasFittedRef.current) {
+        hasFittedRiderRef.current = true;
+        fitAllPoints(true);
+      } else if (followBike && hasFittedRef.current) {
         map.panTo([target.latitude, target.longitude], { animate: true, duration: 0.7 });
       }
     } else if (bikeMarkerRef.current) {
+      hasFittedRiderRef.current = false;
       bikeMarkerRef.current.remove();
       bikeMarkerRef.current = null;
     }
@@ -200,6 +205,7 @@ export function RiderDeliveryMap({
     if (!hasFittedRef.current && (restaurant || customer || rider)) {
       fitAllPoints(false);
       hasFittedRef.current = true;
+      if (rider) hasFittedRiderRef.current = true;
     }
   }, [mapReady, restaurant, customer, rider, gpsState, followBike, fitAllPoints]);
 

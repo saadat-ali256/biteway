@@ -123,6 +123,7 @@ export function LiveTrackingMap({
   const pendingRouteCoordsRef = useRef<Array<[number, number]>>([]);
   const trailCoordsRef = useRef<Array<[number, number]>>([]);
   const hasFittedInitialRef = useRef(false);
+  const hasFittedRiderRef = useRef(false);
   const lastRoutedKeyRef = useRef<string>("");
   const lastRoutedOriginRef = useRef<LatLngCoord | null>(null);
   const bikeAnimRef = useRef<{
@@ -138,6 +139,8 @@ export function LiveTrackingMap({
   const [mapReady, setMapReady] = useState(false);
   const [mapError, setMapError] = useState("");
   const [followRider, setFollowRider] = useState(true);
+  const followRiderRef = useRef(followRider);
+  followRiderRef.current = followRider;
   const [routeSummary, setRouteSummary] = useState<RouteSummary | null>(null);
   const [routeState, setRouteState] = useState<"idle" | "loading" | "ready" | "unavailable">("idle");
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -165,7 +168,7 @@ export function LiveTrackingMap({
     if (riderLocation && restaurantLocation) {
       return [riderLocation, restaurantLocation];
     }
-    if (restaurantLocation && deliveryLocation && deliveryStatus !== "ACCEPTED") {
+    if (restaurantLocation && deliveryLocation && deliveryStatus !== "ACCEPTED" && deliveryStatus !== "ASSIGNED") {
       return [restaurantLocation, deliveryLocation];
     }
     return [];
@@ -203,6 +206,9 @@ export function LiveTrackingMap({
       duration: animate ? 650 : 0
     });
   }, [deliveryLocation, isTerminal, restaurantLocation, riderLocation]);
+
+  const fitAllMarkersRef = useRef(fitAllMarkers);
+  fitAllMarkersRef.current = fitAllMarkers;
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
@@ -431,10 +437,14 @@ export function LiveTrackingMap({
         }
       }
 
-      if (followRider && hasFittedInitialRef.current) {
+      if (!hasFittedRiderRef.current && hasFittedInitialRef.current) {
+        hasFittedRiderRef.current = true;
+        fitAllMarkers(true);
+      } else if (followRider && hasFittedInitialRef.current) {
         map.easeTo({ center: [target.longitude, target.latitude], duration: 700 });
       }
     } else {
+      hasFittedRiderRef.current = false;
       if (bikeAnimRef.current.frameId !== null) {
         window.cancelAnimationFrame(bikeAnimRef.current.frameId);
         bikeAnimRef.current.frameId = null;
@@ -451,6 +461,9 @@ export function LiveTrackingMap({
     if (!hasFittedInitialRef.current && (restaurantLocation || (!isTerminal && riderLocation) || deliveryLocation)) {
       fitAllMarkers(false);
       hasFittedInitialRef.current = true;
+      if (riderLocation && !isTerminal) {
+        hasFittedRiderRef.current = true;
+      }
     }
   }, [
     deliveryLocation,
@@ -500,13 +513,17 @@ export function LiveTrackingMap({
         setRouteState("unavailable");
         return;
       }
+      const routeCoords: Array<[number, number]> = summary.points.map((p) => [p.longitude, p.latitude]);
+      const isNewStageRoute = lastRoutedKeyRef.current !== stageKey;
       lastRoutedKeyRef.current = stageKey;
       lastRoutedOriginRef.current = { ...origin };
-      const routeCoords: Array<[number, number]> = summary.points.map((p) => [p.longitude, p.latitude]);
       pendingRouteCoordsRef.current = routeCoords;
       setGeoJsonLine(ROUTE_SOURCE_ID, routeCoords);
       setRouteSummary(summary);
       setRouteState("ready");
+      if (isNewStageRoute && followRiderRef.current) {
+        fitAllMarkersRef.current(true);
+      }
     });
 
     return () => controller.abort();
@@ -644,7 +661,7 @@ export function LiveTrackingMap({
       ) : (
         <div className="bw-map-hud-bottom">
           <div className="bw-hud-metric">
-            <span>{deliveryStatus === "ACCEPTED" ? "Est. pickup ETA" : "Est. delivery"}</span>
+            <span>{deliveryStatus === "ACCEPTED" || deliveryStatus === "ASSIGNED" ? "Est. pickup ETA" : "Est. delivery"}</span>
             <strong>{etaDisplay}</strong>
           </div>
           <div className="bw-hud-metric">
@@ -660,8 +677,8 @@ export function LiveTrackingMap({
                   : "Inactive"
                 : riderLocation
                   ? gpsFreshness.label
-                  : deliveryStatus === "ACCEPTED" || deliveryStatus === "PICKED_UP" || deliveryStatus === "OUT_FOR_DELIVERY"
-                    ? "GPS unavailable"
+                  : deliveryStatus === "ACCEPTED" || deliveryStatus === "ASSIGNED" || deliveryStatus === "PICKED_UP" || deliveryStatus === "OUT_FOR_DELIVERY"
+                    ? "Waiting for rider GPS"
                     : "Awaiting dispatch"}
             </strong>
           </div>
@@ -672,7 +689,11 @@ export function LiveTrackingMap({
                 ? `Road route${straightLineDistanceMeters !== null ? ` (${formatDistanceLabel(straightLineDistanceMeters)} straight-line)` : ""}`
                 : routeState === "unavailable"
                   ? "Routing unavailable · straight-line shown"
-                  : "Calculating route"}
+                  : routeState === "loading"
+                    ? "Calculating route"
+                    : !riderLocation && ["ACCEPTED", "ASSIGNED", "PICKED_UP", "OUT_FOR_DELIVERY"].includes(deliveryStatus ?? "")
+                      ? "Waiting for rider location"
+                      : "Route standby"}
             </span>
           </div>
         </div>
