@@ -7,7 +7,6 @@ import { CustomerFooter } from "@/components/layout/CustomerFooter";
 import { FloatingActionDock } from "@/components/layout/FloatingActionDock";
 import { FloatingLiveChatWidget } from "@/components/chat/FloatingLiveChatWidget";
 import { FoodAssistantWidget } from "@/components/assistant/FoodAssistantWidget";
-import { StickyCartBar } from "@/components/cart/StickyCartBar";
 import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
 import "./globals.css";
 import "./design-system.css";
@@ -45,5 +44,5 @@ export const metadata: Metadata = {
 };
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   await connection();
-  return <html lang="en" suppressHydrationWarning><body suppressHydrationWarning><AuthProvider><CustomerLocationProvider>{children}<CustomerLocationModal /><StickyCartBar /><FloatingLiveChatWidget /><FoodAssistantWidget hideFab /><FloatingActionDock /><MobileBottomNav /><CustomerFooter /></CustomerLocationProvider></AuthProvider></body></html>;
+  return <html lang="en" suppressHydrationWarning><body suppressHydrationWarning><AuthProvider><CustomerLocationProvider>{children}<CustomerLocationModal /><FloatingLiveChatWidget /><FoodAssistantWidget hideFab /><FloatingActionDock /><MobileBottomNav /><CustomerFooter /></CustomerLocationProvider></AuthProvider></body></html>;
 }

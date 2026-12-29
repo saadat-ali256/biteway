@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { Header } from "@/components/layout/Header";
 import { useAuth } from "@/components/auth/AuthProvider";
-import { apiAssetUrl } from "@/services/apiClient";
+import { AssetImage } from "@/components/common/AssetImage";
 import {
   COMMUNITY_NOTIFICATION_COUNT_CHANGED_EVENT,
   COMMUNITY_NOTIFICATION_RECEIVED_EVENT,
@@ -286,11 +286,16 @@ export function CommunityShell({
           {user && myProfile ? (
             <Link href="/community/profile" className="community-card csp-inline-16e9c00d49ea" >
               {myProfile.avatarUrl ? (
-                <img src={apiAssetUrl(myProfile.avatarUrl)} alt={myProfile.displayName} className="community-avatar" />
+                <AssetImage
+                  path={myProfile.avatarUrl}
+                  alt={myProfile.displayName}
+                  className="community-avatar"
+                  fallback={<span className="community-avatar-fallback">{myProfile.displayName.slice(0, 1).toUpperCase()}</span>}
+                />
               ) : (
                 <span className="community-avatar-fallback">{myProfile.displayName.slice(0, 1).toUpperCase()}</span>
               )}
-              <div className="csp-inline-9bf27b2fcfde">
+              <div className="community-creator-meta">
                 <div className="csp-inline-b17a5d73b953">
                   {myProfile.displayName}
                 </div>
@@ -352,21 +357,30 @@ export function CommunityShell({
               {suggestedProfiles.length === 0 ? (
                 <p className="csp-inline-b7185fde9d4d">No suggestions available right now.</p>
               ) : (
-                <div className="csp-inline-1ad9a16272bd">
+                <div className="community-creators-list">
                   {suggestedProfiles.map((profile) => (
-                    <div key={profile.id} className="csp-inline-96621b726895">
+                    <div key={profile.id} className="community-creator-row">
                       <Link
                         href={`/community/profile/${encodeURIComponent(profile.username)}`}
-                        className="csp-inline-b62418e7a9f2"
+                        className="community-creator-link"
                       >
                         {profile.avatarUrl ? (
-                          <img src={apiAssetUrl(profile.avatarUrl)} alt={profile.displayName} className="community-avatar csp-inline-b4aa71dbc46f"  />
+                          <AssetImage
+                            path={profile.avatarUrl}
+                            alt={profile.displayName}
+                            className="community-avatar csp-inline-b4aa71dbc46f"
+                            fallback={
+                              <span className="community-avatar-fallback csp-inline-9f6d71ab1d48">
+                                {profile.displayName.slice(0, 1).toUpperCase()}
+                              </span>
+                            }
+                          />
                         ) : (
                           <span className="community-avatar-fallback csp-inline-9f6d71ab1d48" >
                             {profile.displayName.slice(0, 1).toUpperCase()}
                           </span>
                         )}
-                        <div className="csp-inline-9bf27b2fcfde">
+                        <div className="community-creator-meta">
                           <div className="csp-inline-82984ae88df5">
                             {profile.displayName}
                           </div>
@@ -377,7 +391,7 @@ export function CommunityShell({
                       </Link>
                       <button
                         type="button"
-                        className={[(profile.isFollowing ? "community-btn-secondary" : "community-btn-primary"), "csp-inline-b8993619e532"].filter(Boolean).join(" ")}
+                        className={[(profile.isFollowing ? "community-btn-secondary" : "community-btn-primary"), "csp-inline-b8993619e532 community-creator-follow"].filter(Boolean).join(" ")}
 
                         disabled={followBusyId === profile.userId}
                         onClick={() => void toggleSuggestedFollow(profile)}
@@ -395,34 +409,40 @@ export function CommunityShell({
                 <strong className="csp-inline-dac6bef3d9ad">
                   <Store size={16} color="#b45309" /> Featured Kitchen Posts
                 </strong>
-                <div className="csp-inline-bb1badad51b4">
-                  {featuredPosts.map((post) => (
-                    <Link
-                      key={post.id}
-                      href={`/community/posts/${encodeURIComponent(post.id)}`}
-                      className="csp-inline-948e0ed17a8b"
-                    >
-                      {post.images[0] ? (
-                        <img
-                          src={apiAssetUrl(post.images[0].thumbnailUrl || post.images[0].url)}
-                          alt=""
-                          className="csp-inline-3ae8b87e43b9"
-                        />
-                      ) : (
-                        <span className="csp-inline-58405fb3405a">
-                          <Store size={18} color="#087f78" />
-                        </span>
-                      )}
-                      <div className="csp-inline-9bf27b2fcfde">
-                        <div className="csp-inline-24a6ed18b8dc">
-                          {post.author.displayName}
+                <div className="community-featured-list">
+                  {featuredPosts.map((post) => {
+                    const fallbackThumb = (
+                      <span className="csp-inline-58405fb3405a">
+                        <Store size={18} color="#087f78" />
+                      </span>
+                    );
+                    return (
+                      <Link
+                        key={post.id}
+                        href={`/community/posts/${encodeURIComponent(post.id)}`}
+                        className="community-featured-item"
+                      >
+                        {post.images[0] ? (
+                          <AssetImage
+                            path={post.images[0].thumbnailUrl || post.images[0].url}
+                            alt=""
+                            className="csp-inline-3ae8b87e43b9"
+                            fallback={fallbackThumb}
+                          />
+                        ) : (
+                          fallbackThumb
+                        )}
+                        <div className="community-featured-meta">
+                          <div className="csp-inline-24a6ed18b8dc">
+                            {post.author.displayName}
+                          </div>
+                          <div className="csp-inline-77dde2f4de24">
+                            {post.caption || "View food post"}
+                          </div>
                         </div>
-                        <div className="csp-inline-77dde2f4de24">
-                          {post.caption || "View food post"}
-                        </div>
-                      </div>
-                    </Link>
-                  ))}
+                      </Link>
+                    );
+                  })}
                 </div>
               </section>
             )}
