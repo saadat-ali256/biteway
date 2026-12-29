@@ -263,6 +263,8 @@ export function RestaurantMenuItemDialog({
 
   const productImageUrl = item.imageUrl ? apiAssetUrl(item.imageUrl) : null;
   const restaurantLogoUrl = menu.restaurant.logoUrl ? apiAssetUrl(menu.restaurant.logoUrl) : null;
+  const basePriceBreakdown = calculateMenuPriceBreakdown(item.price, item.discountPercent, item.activeDeal);
+  const hasHeaderDiscount = basePriceBreakdown.finalPriceCents < item.price;
   const canOrder = mode === "preview" || (!menu.restaurant.catalogPreview && !item.isSuggested && menu.restaurant.isAvailable && item.isAvailable);
 
   return (
@@ -285,18 +287,22 @@ export function RestaurantMenuItemDialog({
         </button>
 
         <div className="bw-custom-split">
-          <div className="bw-custom-hero">
+          <div className={`bw-custom-hero${productImageUrl && !failedImage ? " has-image" : ""}`}>
             {item.isBestseller && (
               <span className="bw-chip bw-chip--bestseller bw-custom-hero-badge">
                 <Star size={12} fill="currentColor" aria-hidden="true" /> Bestseller
               </span>
             )}
             {productImageUrl && !failedImage ? (
-              <img
-                src={productImageUrl}
-                alt={item.isSuggested ? item.imageAltText || item.name : item.name}
-                onError={() => setFailedImage(true)}
-              />
+              <>
+                <img className="bw-custom-hero-backdrop" src={productImageUrl} alt="" aria-hidden="true" />
+                <img
+                  className="bw-custom-hero-img"
+                  src={productImageUrl}
+                  alt={item.isSuggested ? item.imageAltText || item.name : item.name}
+                  onError={() => setFailedImage(true)}
+                />
+              </>
             ) : (
               <div className="bw-custom-hero-fallback">
                 <span aria-hidden="true">🍽️</span>
@@ -329,8 +335,17 @@ export function RestaurantMenuItemDialog({
                     )}
                   </div>
                   <div className="bw-custom-header-price">
-                    <strong>{price(item.price, menu.restaurant.catalogPreview)}</strong>
-                    <small>Base price</small>
+                    <strong>{price(hasHeaderDiscount ? basePriceBreakdown.finalPriceCents : item.price, menu.restaurant.catalogPreview)}</strong>
+                    {hasHeaderDiscount ? (
+                      <small className="bw-custom-header-discount-meta">
+                        <s>{price(item.price, menu.restaurant.catalogPreview)}</s>
+                        {(item.discountPercent ?? 0) > 0 && (
+                          <span className="bw-custom-discount-tag">{formatConfiguredDiscountPercent(item.discountPercent)}</span>
+                        )}
+                      </small>
+                    ) : (
+                      <small>Base price</small>
+                    )}
                   </div>
                 </div>
 
