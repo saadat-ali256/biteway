@@ -27,15 +27,17 @@ export default function AdminReviewsAndSupportPage() {
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
     if (sessionLoading) return;
-    if (!user) { router.replace("/login"); return; }
+    if (!user) { router.replace("/login?next=%2Fadmin%2Freviews"); return; }
     if (user.role !== "SUPER_ADMIN" && user.role !== "ADMIN") return;
+    setError("");
     Promise.all([listAdminReviews(), listAdminSupportTickets()])
       .then(([r, t]) => { setReviews(r); setTickets(t); })
       .catch((err) => setError(err instanceof Error ? err.message : "Unable to load reviews & support."));
-  }, [router, sessionLoading, user]);
+  }, [retryCount, router, sessionLoading, user]);
 
   if (sessionLoading || !user) return <AdminSessionLoading />;
   if (user.role !== "SUPER_ADMIN" && user.role !== "ADMIN") return <main className="admin-gate"><section><span className="admin-gate-icon">403</span><h1>Administrator access required</h1><Link className="admin-primary-button" href="/">Return to BiteWay</Link></section></main>;
@@ -48,7 +50,7 @@ export default function AdminReviewsAndSupportPage() {
   return <div className="admin-shell">
     <AdminSidebar user={user} open={sidebarOpen} onClose={() => setSidebarOpen(false)} onLogout={() => void signOut()} loggingOut={loggingOut} currentSection="reviews" />
     <div className="admin-main">
-      <AdminHeader user={user} menuOpen={sidebarOpen} onMenuClick={() => setSidebarOpen((o) => !o)} />
+      <AdminHeader user={user} section="Reviews & Support" menuOpen={sidebarOpen} onMenuClick={() => setSidebarOpen((o) => !o)} />
       <main className="admin-content bw-dash-view">
         <section className="admin-page-heading">
           <div><span className="admin-eyebrow">MODERATION &amp; HELP DESK</span><h1>Reviews &amp; Support</h1><p>Moderate customer reviews and resolve escalated support tickets.</p></div>
@@ -57,7 +59,12 @@ export default function AdminReviewsAndSupportPage() {
           <article className="bw-kpi-card"><span>Total Tickets</span><strong>{tickets.length}</strong><small>{tickets.filter((t) => t.status !== "RESOLVED").length} awaiting reply</small></article>
           <article className="bw-kpi-card"><span>Customer Reviews</span><strong>{reviews.length}</strong><small>{reviews.filter((r) => r.status === "VISIBLE").length} visible</small></article>
         </section>
-        {error && <div className="admin-error" role="alert"><span>{error}</span></div>}
+        {error && (
+          <div className="admin-error" role="alert">
+            <div><strong>Action failed</strong><span>{error}</span></div>
+            <button type="button" onClick={() => setRetryCount((c) => c + 1)}>Try again</button>
+          </div>
+        )}
 
         <section className="admin-activity">
           <div className="admin-section-heading"><div><span className="admin-eyebrow">SUPPORT QUEUE</span><h2>Support tickets ({tickets.length})</h2></div></div>
@@ -81,6 +88,8 @@ export default function AdminReviewsAndSupportPage() {
                       const updated = await replyAdminSupportTicket(ticket.id, text, true);
                       setTickets((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
                       setReplyDrafts((prev) => ({ ...prev, [ticket.id]: "" }));
+                    } catch (err) {
+                      setError(err instanceof Error ? err.message : "Unable to reply to ticket.");
                     } finally { setBusy(false); }
                   }}>
                     <input

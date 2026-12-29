@@ -44,7 +44,7 @@ export function getOwnedMarketingSlot(slotId: string): Promise<RestaurantMarketi
 
 export function payOwnedMarketingSlot(
   slotId: string,
-  payload: { cardholderName: string; last4: string }
+  payload: { paymentIntentId: string; cardholderName?: string; last4?: string }
 ): Promise<RestaurantMarketingSlotDto> {
   return unwrap(
     apiClient.post<{ success: boolean; data: RestaurantMarketingSlotDto }>(

@@ -17,18 +17,19 @@ export const NOTIFICATION_TYPES = [
   "LOYALTY_REWARD",
   "REFERRAL_REWARD",
   "MARKETING_PREFERENCE",
-  "ABANDONED_CART"
+  "ABANDONED_CART",
+  "SUPPORT_TICKET"
 ] as const;
 
 export type NotificationType = typeof NOTIFICATION_TYPES[number];
 
 const notificationSchema = new Schema({
   recipientId: { type: Schema.Types.ObjectId, ref: "User", required: true, immutable: true },
-  recipientRole: { type: String, enum: ["CUSTOMER", "RESTAURANT", "RESTAURANT_OWNER", "RIDER", "SUPER_ADMIN"], required: true, immutable: true },
+  recipientRole: { type: String, enum: ["CUSTOMER", "RESTAURANT", "RESTAURANT_OWNER", "RIDER", "ADMIN", "SUPER_ADMIN"], required: true, immutable: true },
   type: { type: String, enum: NOTIFICATION_TYPES, required: true, immutable: true },
   title: { type: String, required: true, trim: true, maxlength: 120, immutable: true },
   message: { type: String, required: true, trim: true, maxlength: 500, immutable: true },
-  relatedEntityType: { type: String, enum: ["ORDER", "DELIVERY", "RESTAURANT", "RIDER", "PAYMENT", "SYSTEM"], required: true, immutable: true },
+  relatedEntityType: { type: String, enum: ["ORDER", "DELIVERY", "RESTAURANT", "RIDER", "PAYMENT", "SUPPORT_TICKET", "SYSTEM"], required: true, immutable: true },
   relatedEntityId: { type: Schema.Types.ObjectId, default: null, immutable: true },
   relatedOrderId: { type: Schema.Types.ObjectId, ref: "Order", default: null, immutable: true },
   link: { type: String, required: true, trim: true, maxlength: 300, immutable: true },
@@ -47,7 +48,7 @@ notificationSchema.index({ relatedOrderId: 1, createdAt: -1 }, { name: "notifica
 
 notificationSchema.pre("validate", function validateRole() {
   if (!this.recipientRole) return;
-  const allowedRoles: readonly UserRole[] = ["CUSTOMER", "RESTAURANT", "RESTAURANT_OWNER", "RIDER", "SUPER_ADMIN"];
+  const allowedRoles: readonly UserRole[] = ["CUSTOMER", "RESTAURANT", "RESTAURANT_OWNER", "RIDER", "ADMIN", "SUPER_ADMIN"];
   if (!allowedRoles.includes(this.recipientRole as UserRole)) this.invalidate("recipientRole", "Notification recipient role is invalid.");
   if (this.link && (!this.link.startsWith("/") || this.link.startsWith("//"))) {
     this.invalidate("link", "Notification links must be relative application paths.");

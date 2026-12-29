@@ -2,12 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Header } from "@/components/layout/Header";
 import { CustomerStateBanner, SkeletonOrderList } from "@/components/loading/CustomerSkeletons";
 import { CancellationDialog } from "@/components/orders/CancellationDialog";
 import { useAuth } from "@/components/auth/AuthProvider";
-import { apiAssetUrl } from "@/services/apiClient";
 import { AssetImage } from "@/components/common/AssetImage";
 import { openLiveChatBox } from "@/services/floatingDockEvents";
 import { cancelCustomerOrder, canShowOrderTracking, listCustomerOrders, needsStripePayment, reorderCustomerOrder } from "@/services/orderService";
@@ -117,10 +116,13 @@ export default function CustomerOrdersPage() {
   const [retry, setRetry] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [actionError, setActionError] = useState("");
+  const [cancellationError, setCancellationError] = useState("");
   const [cancellationMessage, setCancellationMessage] = useState("");
   const [reorderMessage, setReorderMessage] = useState("");
   const [reorderingId, setReorderingId] = useState("");
   const [cancellingId, setCancellingId] = useState("");
+  const actionLockRef = useRef(false);
   const [cancellationTarget, setCancellationTarget] = useState<CustomerOrder | null>(null);
 
   useEffect(() => {
@@ -129,26 +131,32 @@ export default function CustomerOrdersPage() {
       setLoading(false);
       return;
     }
-    if (!user) { router.replace("/login"); return; }
+    if (!user) { router.replace("/login?next=%2Forders"); return; }
     const controller = new AbortController();
     setLoading(true);
     setError("");
     listCustomerOrders({ page, limit: 10, ...(status ? { status } : {}) }, controller.signal)
-      .then(setResult)
+      .then((loaded) => {
+        if (!controller.signal.aborted) setResult(loaded);
+      })
       .catch((requestError) => {
-        if (!(requestError instanceof Error && requestError.name === "AbortError")) {
+        if (!controller.signal.aborted && !(requestError instanceof Error && requestError.name === "AbortError")) {
           setError(requestError instanceof Error ? requestError.message : "Unable to load your order history.");
         }
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
     return () => controller.abort();
   }, [page, retry, router, sessionError, sessionLoading, status, user]);
 
   async function cancelOrder(reason: string) {
     const order = cancellationTarget;
-    if (!order?.canCancel) return;
+    if (!order?.canCancel || actionLockRef.current) return;
+    actionLockRef.current = true;
     setCancellingId(order.id);
-    setError("");
+    setActionError("");
+    setCancellationError("");
     setCancellationMessage("");
     try {
       const cancellation = await cancelCustomerOrder(order.id, reason);
@@ -169,20 +177,25 @@ export default function CustomerOrdersPage() {
       setCancellationMessage(`Order #${order.orderReference} was cancelled.`);
       setCancellationTarget(null);
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "Unable to cancel this order.");
+      const message = requestError instanceof Error ? requestError.message : "Unable to cancel this order.";
+      setCancellationError(message);
+      setActionError(message);
     } finally {
+      actionLockRef.current = false;
       setCancellingId("");
     }
   }
 
   async function reorderOrder(order: CustomerOrder) {
+    if (actionLockRef.current || reorderingId) return;
+    actionLockRef.current = true;
     setReorderingId(order.id);
-    setError("");
+    setActionError("");
     setReorderMessage("");
     try {
       const res = await reorderCustomerOrder(order.id);
       if (res.addedItems.length === 0) {
-        setError("None of the items from this order are currently available to reorder.");
+        setActionError("None of the items from this order are currently available to reorder.");
         return;
       }
       const unavailable = res.unavailableItems.map((i) => i.itemName);
@@ -192,8 +205,9 @@ export default function CustomerOrdersPage() {
           : `Added items from #${order.orderReference} to your cart at today's prices.`
       );
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "Unable to reorder this order.");
+      setActionError(requestError instanceof Error ? requestError.message : "Unable to reorder this order.");
     } finally {
+      actionLockRef.current = false;
       setReorderingId("");
     }
   }
@@ -212,6 +226,7 @@ export default function CustomerOrdersPage() {
           <Link className="commerce-action" href="/cart">Go to cart →</Link>
         </div>
       )}
+      {actionError && <p className="commerce-error" role="alert">{actionError}</p>}
       {sessionError && <p className="commerce-error" role="alert">{sessionError}</p>}
       <nav className="menu-catalog-categories customer-orders-filter-pills" aria-label="Filter orders by status">
         {ORDER_STATUS_FILTERS.map((opt) => (
@@ -249,7 +264,7 @@ export default function CustomerOrdersPage() {
           <OrderCard
             key={order.id}
             order={order}
-            onCancel={(item) => { setError(""); setCancellationTarget(item); }}
+            onCancel={(item) => { setActionError(""); setCancellationError(""); setCancellationTarget(item); }}
             onReorder={(item) => void reorderOrder(item)}
             cancelling={cancellingId === order.id}
             reordering={reorderingId === order.id}
@@ -268,8 +283,8 @@ export default function CustomerOrdersPage() {
       description="Customers may cancel only while an order is still PLACED, before the restaurant accepts it. This action will be recorded in the order history."
       confirmLabel="Cancel order"
       loading={Boolean(cancellationTarget && cancellingId === cancellationTarget.id)}
-      error={error}
-      onClose={() => setCancellationTarget(null)}
+      error={cancellationError}
+      onClose={() => { setCancellationError(""); setCancellationTarget(null); }}
       onConfirm={(reason) => void cancelOrder(reason)}
     />
   </main>;

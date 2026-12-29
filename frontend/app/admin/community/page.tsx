@@ -161,13 +161,13 @@ export default function AdminCommunityPage() {
           )}
 
           {activeTab === "overview" && (
-            loading || !overview ? (
+            loading ? (
               <div className="admin-stats-grid">
                 {[1, 2, 3, 4].map((i) => <div key={i} className="admin-stat-skeleton" />)}
               </div>
-            ) : (
+            ) : overview ? (
               <AdminCommunityOverviewPanel overview={overview} onNavigateTab={(t) => setActiveTab(t as CommunityAdminSection)} />
-            )
+            ) : null
           )}
           {activeTab === "users" && <AdminCommunityUsersPanel />}
           {activeTab === "posts" && <AdminCommunityPostsPanel />}

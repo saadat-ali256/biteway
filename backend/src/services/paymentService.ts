@@ -59,6 +59,7 @@ export async function ensureCodPaymentInitiated(order: any): Promise<void> {
   try {
     await PaymentHistory.create({
       orderId: order._id,
+      restaurantId: order.restaurantId,
       orderReference: orderReference(order._id),
       amount,
       currency: "USD",
@@ -215,6 +216,7 @@ export async function confirmCodCollection(riderUserId: string, deliveryId: stri
   try {
     event = await PaymentHistory.create({
       orderId: order._id,
+      restaurantId: order.restaurantId,
       orderReference: orderReference(order._id),
       amount,
       currency: "USD",

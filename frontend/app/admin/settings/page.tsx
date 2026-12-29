@@ -20,6 +20,8 @@ export default function AdminSettingsPage() {
   const [orderingEnabled, setOrderingEnabled] = useState(true);
   const [maintenanceMessage, setMaintenanceMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [configLoaded, setConfigLoaded] = useState(false);
+  const [settingsReload, setSettingsReload] = useState(0);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [infra, setInfra] = useState<AdminInfrastructureOverview | null>(null);
@@ -31,17 +33,20 @@ export default function AdminSettingsPage() {
 
   useEffect(() => {
     if (sessionLoading) return;
-    if (!user) { router.replace("/login"); return; }
+    if (!user) { router.replace("/login?next=%2Fadmin%2Fsettings"); return; }
     if (user.role !== "SUPER_ADMIN" && user.role !== "ADMIN") return;
+    setError("");
     getPlatformConfig()
       .then((cfg) => {
         setDeliveryFeeDollars((cfg.deliveryFeeCents / 100).toFixed(2));
         setPlatformFeePercent(String(cfg.platformFeePercent));
         setOrderingEnabled(cfg.orderingEnabled);
         setMaintenanceMessage(cfg.maintenanceMessage);
+        setConfigLoaded(true);
       })
       .catch((err) => setError(err instanceof Error ? err.message : "Unable to load platform settings."));
     if (user.role === "SUPER_ADMIN") {
+      setInfraError("");
       getAdminInfrastructure()
         .then((overview) => {
           setInfra(overview);
@@ -50,7 +55,7 @@ export default function AdminSettingsPage() {
         })
         .catch((err) => setInfraError(err instanceof Error ? err.message : "Unable to load AI & feature flag controls."));
     }
-  }, [router, sessionLoading, user]);
+  }, [router, sessionLoading, settingsReload, user]);
 
   if (sessionLoading || !user) return <AdminSessionLoading />;
   if (user.role !== "SUPER_ADMIN" && user.role !== "ADMIN") return <main className="admin-gate"><section><span className="admin-gate-icon">403</span><h1>Administrator access required</h1><Link className="admin-primary-button" href="/">Return to BiteWay</Link></section></main>;
@@ -63,12 +68,17 @@ export default function AdminSettingsPage() {
   return <div className="admin-shell">
     <AdminSidebar user={user} open={sidebarOpen} onClose={() => setSidebarOpen(false)} onLogout={() => void signOut()} loggingOut={loggingOut} currentSection="settings" />
     <div className="admin-main">
-      <AdminHeader user={user} menuOpen={sidebarOpen} onMenuClick={() => setSidebarOpen((o) => !o)} />
+      <AdminHeader user={user} section="Settings" menuOpen={sidebarOpen} onMenuClick={() => setSidebarOpen((o) => !o)} />
       <main className="admin-content bw-dash-view">
         <section className="admin-page-heading">
-          <div><span className="admin-eyebrow">PLATFORM CONFIGURATION</span><h1>System Settings</h1><p>Configure delivery fee, platform fee, and ordering availability. Restaurant commission remains 5% on eligible food subtotal.</p></div>
+          <div><span className="admin-eyebrow">PLATFORM CONFIGURATION</span><h1>System Settings</h1><p>Configure delivery fee, platform fee, and ordering availability. Restaurant commission follows configured platform rates.</p></div>
         </section>
-        {error && <div className="admin-error" role="alert"><span>{error}</span></div>}
+        {error && (
+          <div className="admin-error" role="alert">
+            <div><strong>Settings unavailable</strong><span>{error}</span></div>
+            <button type="button" onClick={() => setSettingsReload((c) => c + 1)}>Try again</button>
+          </div>
+        )}
         {notice && <p className="admin-success" role="status">{notice}</p>}
 
         <section className="admin-activity">
@@ -97,7 +107,7 @@ export default function AdminSettingsPage() {
               Ordering enabled
             </label>
             <label>Maintenance notice<input value={maintenanceMessage} onChange={(e) => setMaintenanceMessage(e.target.value)} maxLength={300} placeholder="Optional message when ordering is paused" /></label>
-            <button type="submit" className="admin-primary-button" disabled={busy}>{busy ? "Saving…" : "Save settings"}</button>
+            <button type="submit" className="admin-primary-button" disabled={busy || !configLoaded}>{busy ? "Saving…" : "Save settings"}</button>
           </form>
         </section>
 

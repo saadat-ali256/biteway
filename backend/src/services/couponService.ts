@@ -655,9 +655,20 @@ export async function updateAdminCoupon(administratorId: string, couponId: strin
     updates.startsAt = startsAt;
   }
   if ("expiresAt" in body) {
-    const expiresAt = body.expiresAt === null || body.expiresAt === "" ? null : typeof body.expiresAt === "string" ? new Date(body.expiresAt) : null;
-    if (expiresAt && Number.isNaN(expiresAt.getTime())) throw new RiderError(400, "VALIDATION_ERROR", "expiresAt must be a valid date.", ["expiresAt"]);
-    updates.expiresAt = expiresAt;
+    if (body.expiresAt === null || body.expiresAt === "") {
+      updates.expiresAt = null;
+    } else if (typeof body.expiresAt === "string") {
+      const expiresAt = new Date(body.expiresAt);
+      if (Number.isNaN(expiresAt.getTime())) throw new RiderError(400, "VALIDATION_ERROR", "expiresAt must be a valid date.", ["expiresAt"]);
+      updates.expiresAt = expiresAt;
+    } else {
+      throw new RiderError(400, "VALIDATION_ERROR", "expiresAt must be a valid ISO date or null.", ["expiresAt"]);
+    }
+  }
+  const effectiveStartsAt = (updates.startsAt as Date | undefined) ?? existing.startsAt;
+  const effectiveExpiresAt = "expiresAt" in updates ? (updates.expiresAt as Date | null) : existing.expiresAt;
+  if (effectiveExpiresAt && effectiveStartsAt && effectiveExpiresAt <= effectiveStartsAt) {
+    throw new RiderError(400, "VALIDATION_ERROR", "expiresAt must be after startsAt.", ["expiresAt"]);
   }
   if ("discountType" in body || "discountValue" in body) {
     const discountType = "discountType" in body ? body.discountType : existing.discountType;

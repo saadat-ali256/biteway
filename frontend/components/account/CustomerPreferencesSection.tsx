@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { CustomerStateBanner, SkeletonOrderList } from "@/components/loading/CustomerSkeletons";
 import {
   clearRecentlyViewed,
   getCustomerPreferencesDashboard,
@@ -31,7 +32,9 @@ function formatPrice(cents: number): string {
 export function CustomerPreferencesSection() {
   const [data, setData] = useState<CustomerPreferencesDashboard | null>(null);
   const [loading, setLoading] = useState(true);
+  const [retry, setRetry] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [loadError, setLoadError] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [selectedDietary, setSelectedDietary] = useState<string[]>([]);
@@ -44,18 +47,33 @@ export function CustomerPreferencesSection() {
     setData(dashboard);
     setSelectedDietary(dashboard.dietaryPreferences);
     setCuisinesInput(dashboard.preferredCuisines.join(", "));
-    setBudgetDollars(dashboard.preferredMaxBudgetCents !== null ? String(Math.round(dashboard.preferredMaxBudgetCents / 100)) : "");
+    setBudgetDollars(
+      dashboard.preferredMaxBudgetCents !== null
+        ? Number((dashboard.preferredMaxBudgetCents / 100).toFixed(2)).toString()
+        : ""
+    );
     setTrackRecent(dashboard.privacySettings.trackRecentlyViewed);
     setAllowPersonalization(dashboard.privacySettings.allowPersonalizedRecommendations);
   };
 
   useEffect(() => {
+    let active = true;
     setLoading(true);
+    setLoadError("");
     getCustomerPreferencesDashboard()
-      .then(syncForm)
-      .catch((err) => setError(err instanceof Error ? err.message : "Unable to load preferences."))
-      .finally(() => setLoading(false));
-  }, []);
+      .then((dashboard) => {
+        if (active) syncForm(dashboard);
+      })
+      .catch((err) => {
+        if (active) setLoadError(err instanceof Error ? err.message : "Unable to load preferences.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [retry]);
 
   const toggleDietary = (tag: string) => {
     setSelectedDietary((prev) => (prev.includes(tag) ? prev.filter((item) => item !== tag) : [...prev, tag]));
@@ -145,7 +163,14 @@ export function CustomerPreferencesSection() {
         </div>
       </div>
 
-      {loading && <p className="account-address-empty" role="status">Loading your personalized BiteWay dashboard…</p>}
+      {loading && <SkeletonOrderList count={2} />}
+      {!loading && loadError && (
+        <CustomerStateBanner
+          title="Preferences could not be loaded"
+          message={loadError}
+          onRetry={() => setRetry((prev) => prev + 1)}
+        />
+      )}
       {error && <p className="auth-message error" role="alert">{error}</p>}
       {success && <p className="account-order-success" role="status">{success}</p>}
 
@@ -270,7 +295,7 @@ export function CustomerPreferencesSection() {
                       <span>{item.restaurantName} · {formatPrice(item.priceCents)}</span>
                     </div>
                     <div className="account-order-recent-actions">
-                      <Link href={`/restaurants/${encodeURIComponent(item.restaurantId)}`}>Order</Link>
+                      <Link href={`/restaurants/${encodeURIComponent(item.restaurantId)}?item=${encodeURIComponent(item.id)}`}>Order</Link>
                       <button type="button" disabled={busy} onClick={() => void handleRemoveFavoriteDish(item.id)}>Remove</button>
                     </div>
                   </article>
@@ -300,7 +325,9 @@ export function CustomerPreferencesSection() {
                       <span>{entry.itemType === "RESTAURANT" ? "Restaurant" : "Dish"} · {entry.subtitle}</span>
                     </div>
                     <div className="account-order-recent-actions">
-                      <Link href={`/restaurants/${encodeURIComponent(entry.itemType === "RESTAURANT" ? entry.id : (entry.restaurantId ?? entry.id))}`}>
+                      <Link href={entry.itemType === "RESTAURANT"
+                        ? `/restaurants/${encodeURIComponent(entry.id)}`
+                        : `/restaurants/${encodeURIComponent(entry.restaurantId ?? entry.id)}?item=${encodeURIComponent(entry.id)}`}>
                         View
                       </Link>
                     </div>

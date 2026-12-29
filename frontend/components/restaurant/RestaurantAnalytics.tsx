@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { createClientUuid } from "@/utils/uuid";
 import { downloadOwnerFinancialCsv, getAdminRestaurantSalesSummary, getRestaurantPayoutData, getRestaurantSalesSummary, submitRestaurantPayoutRequest } from "@/services/restaurantOwnerService";
 import type { RestaurantPayoutData, RestaurantSalesSummary } from "@/services/restaurantOwnerService";
@@ -60,12 +60,22 @@ export function RestaurantAnalytics({ adminRestaurantId, section = "earnings" }:
   const [payoutAccounts, setPayoutAccounts] = useState<PayoutAccountRecord[]>([]);
   const [selectedAccountId, setSelectedAccountId] = useState("");
 
+  const handleAccountsChange = useCallback((list: PayoutAccountRecord[]) => {
+    setPayoutAccounts(list);
+    setSelectedAccountId((current) => {
+      if (list.length === 0) return "";
+      if (current && list.some((a) => a.id === current)) return current;
+      return (list.find((a) => a.isDefault) ?? list[0]).id;
+    });
+  }, []);
+
   useEffect(() => {
     if (adminRestaurantId) {
       setPayoutData(null);
       return;
     }
     const controller = new AbortController();
+    setPayoutError("");
     getRestaurantPayoutData(controller.signal, { page: payoutPage, limit: 10 }).then(setPayoutData).catch((requestError) => {
       if (!controller.signal.aborted) setPayoutError(requestError instanceof Error ? requestError.message : "Unable to load payout data.");
     });
@@ -171,14 +181,15 @@ export function RestaurantAnalytics({ adminRestaurantId, section = "earnings" }:
       <article className="sales"><span>SALES TODAY</span><strong>{formatCurrency(summary.today.salesCents)}</strong><small>Cancelled orders excluded</small></article>
     </section>}
     {!adminRestaurantId && <div className="restaurant-payout-controls csp-inline-0f37a9941682" >
-      <PayoutMethodsPanel scope="restaurant" onAccountsChange={(list) => {
-        setPayoutAccounts(list);
-        if (list.length > 0 && (!selectedAccountId || !list.some((a) => a.id === selectedAccountId))) {
-          setSelectedAccountId((list.find((a) => a.isDefault) ?? list[0]).id);
-        }
-      }} />
+      <PayoutMethodsPanel scope="restaurant" onAccountsChange={handleAccountsChange} />
+      {!payoutData && payoutError && (
+        <div className="owner-operations-error" role="alert">
+          <span>{payoutError}</span>{" "}
+          <button type="button" className="owner-action-pill" onClick={() => setRefreshKey((current) => current + 1)}>Try again</button>
+        </div>
+      )}
       {payoutData && <section className="owner-breakdown-panel" aria-label="Restaurant payout balance">
-        <div className="owner-breakdown-heading"><h3>Earnings Wallet &amp; Cashout</h3><span>5% platform commission applied · Manual transfer mode</span></div>
+        <div className="owner-breakdown-heading"><h3>Earnings Wallet &amp; Cashout</h3><span>Platform commission applied · Manual transfer mode</span></div>
         <div className="owner-metric-grid csp-inline-817d83be36a3" >
           <article><span>TOTAL EARNINGS</span><strong>{formatCurrency(payoutData.balance.grossPayableCents)}</strong><small>Online + reconciled COD</small></article>
           <article><span>AVAILABLE</span><strong>{formatCurrency(payoutData.balance.availableCents)}</strong><small>Withdrawable now</small></article>
@@ -215,7 +226,7 @@ export function RestaurantAnalytics({ adminRestaurantId, section = "earnings" }:
       <article><span>COD COLLECTED</span><strong>{unavailable ? "—" : formatCurrency(summary?.totals.codCollectedCents ?? 0)}</strong><small>Confirmed cash collection records</small></article>
       <article><span>COD OUTSTANDING</span><strong>{unavailable ? "—" : formatCurrency(summary?.totals.codOutstandingCents ?? 0)}</strong><small>Orders marked unpaid or pending</small></article>
       <article><span>CASH RETURNED</span><strong>{unavailable ? "—" : formatCurrency(summary?.totals.cashReturnedCents ?? 0)}</strong><small>Confirmed cash returns in period</small></article>
-      <article><span>PLATFORM COMMISSION</span><strong>{unavailable ? "—" : formatCurrency(summary?.totals.commission.earnedCommissionCents ?? 0)}</strong><small>5% of eligible food subtotal</small></article>
+      <article><span>PLATFORM COMMISSION</span><strong>{unavailable ? "—" : formatCurrency(summary?.totals.commission.earnedCommissionCents ?? 0)}</strong><small>Configured platform commission on eligible food subtotal</small></article>
       <article><span>COMMISSION ADJUSTMENTS</span><strong>{unavailable ? "—" : formatCurrency(summary?.totals.commission.reversedCommissionCents ?? 0)}</strong><small>Refund reversals in period</small></article>
       <article><span>NET COMMISSION</span><strong>{unavailable ? "—" : formatCurrency(summary?.totals.commission.payableCommissionCents ?? 0)}</strong><small>Earned minus reversed, excluding delivery fees</small></article>
     </div>

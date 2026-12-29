@@ -412,7 +412,12 @@ export async function chatWithFoodAssistant(
       { $match: { status: "VISIBLE" } },
       { $group: { _id: "$restaurantId", avgRating: { $avg: "$rating" }, reviewCount: { $sum: 1 } } }
     ]),
-    PromotionalDeal.find({ status: "ACTIVE" }).sort({ discountPercent: -1 }).limit(6).select("restaurantId title discountPercent").lean(),
+    PromotionalDeal.find({
+      status: "ACTIVE",
+      paymentStatus: "PAID",
+      startsAt: { $lte: new Date() },
+      $or: [{ endsAt: null }, { endsAt: { $gt: new Date() } }]
+    }).sort({ discountPercent: -1 }).limit(6).select("restaurantId title discountPercent").lean(),
     context.viewerUserId && mongoose.Types.ObjectId.isValid(context.viewerUserId) && isFaqIntent(message)
       ? Order.find({ customerId: new mongoose.Types.ObjectId(context.viewerUserId) })
           .sort({ createdAt: -1 })
@@ -701,7 +706,9 @@ export async function chatWithFoodAssistant(
       }
     }
 
-    replyText = payload.reply;
+    replyText = actionBlocked
+      ? `${payload.reply}\n\nNote: For your security, BiteWay AI cannot directly place or cancel orders, process refunds, or edit your cart. Please use your Orders, Cart, or Support pages to complete that action.`
+      : payload.reply;
     followUps = payload.followUps.length > 0 ? payload.followUps : defaultFollowUps(detectedLang);
   } else {
     fallbackUsed = true;

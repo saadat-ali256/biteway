@@ -66,13 +66,25 @@ export default function AdminPayoutManagementPage() {
   useEffect(() => {
     if (sessionLoading) return;
     if (!user) {
-      router.replace("/login");
+      router.replace("/login?next=%2Fadmin%2Fpayouts");
       return;
     }
     const controller = new AbortController();
     void loadPayouts(controller.signal);
     return () => controller.abort();
   }, [loadPayouts, sessionLoading, user]);
+
+  useEffect(() => {
+    if (!paidModalItem && !rejectModalItem) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setPaidModalItem(null);
+        setRejectModalItem(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [paidModalItem, rejectModalItem]);
 
   if (sessionLoading || !user) {
     return <AdminSessionLoading description="Checking administrator access…" />;
@@ -130,7 +142,7 @@ export default function AdminPayoutManagementPage() {
     <div className="admin-shell">
       <AdminSidebar user={user} open={sidebarOpen} onClose={() => setSidebarOpen(false)} onLogout={() => void signOut()} loggingOut={loggingOut} currentSection="payouts" />
       <div className="admin-main">
-        <AdminHeader user={user} menuOpen={sidebarOpen} onMenuClick={() => setSidebarOpen((v) => !v)} />
+        <AdminHeader user={user} section="Payouts" menuOpen={sidebarOpen} onMenuClick={() => setSidebarOpen((v) => !v)} />
         <main className="admin-content bw-dash-view">
           <section className="admin-page-heading">
             <div>
@@ -180,7 +192,12 @@ export default function AdminPayoutManagementPage() {
             ))}
           </div>
 
-          {error && <p className="payout-msg-error csp-inline-6e82ebe0bbb8" role="alert" >{error}</p>}
+          {error && (
+            <div className="admin-error" role="alert">
+              <div><strong>Payouts unavailable</strong><span>{error}</span></div>
+              <button type="button" onClick={() => void loadPayouts()}>Try again</button>
+            </div>
+          )}
           {notice && <p className="payout-msg-success csp-inline-6e82ebe0bbb8" role="status" >{notice}</p>}
 
           <section className="payout-panel">
@@ -234,6 +251,25 @@ export default function AdminPayoutManagementPage() {
                   </div>
                 ))}
               </div>
+            )}
+            {data && data.pagination.totalPages > 1 && (
+              <nav className="admin-order-pagination" aria-label="Payout request pages">
+                <button
+                  type="button"
+                  disabled={!data.pagination.hasPreviousPage || loading}
+                  onClick={() => setPage((current) => Math.max(1, current - 1))}
+                >
+                  Previous
+                </button>
+                <span>Page {data.pagination.page} of {data.pagination.totalPages} ({data.pagination.total} total)</span>
+                <button
+                  type="button"
+                  disabled={!data.pagination.hasNextPage || loading}
+                  onClick={() => setPage((current) => current + 1)}
+                >
+                  Next
+                </button>
+              </nav>
             )}
           </section>
         </main>

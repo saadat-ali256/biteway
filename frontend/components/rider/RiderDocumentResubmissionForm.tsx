@@ -51,7 +51,9 @@ export function RiderDocumentResubmissionForm({
   dashboard: RiderDashboard;
   onSubmitted: (updated: RiderDashboard) => void;
 }) {
-  const missingDocuments = REQUIRED_DOCUMENTS.filter(({ field }) => !dashboard.profile.documents[field]);
+  const missingDocuments = REQUIRED_DOCUMENTS.filter(
+    ({ field, uploadKey }) => !(dashboard.profile.documents[uploadKey] ?? dashboard.profile.documents[field])
+  );
   const expiryIsValid = isRiderLicenseExpiryValid(dashboard.profile.licenseExpiryDate);
   const [files, setFiles] = useState<Partial<Record<DocumentField, File>>>({});
   const [licenseExpiryDate, setLicenseExpiryDate] = useState(dashboard.profile.licenseExpiryDate?.slice(0, 10) ?? "");

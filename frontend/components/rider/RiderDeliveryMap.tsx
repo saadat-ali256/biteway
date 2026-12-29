@@ -64,6 +64,7 @@ export function RiderDeliveryMap({
   });
 
   const [mapReady, setMapReady] = useState(false);
+  const [mapError, setMapError] = useState("");
   const [followBike, setFollowBike] = useState(true);
   const [routeSummary, setRouteSummary] = useState<RouteSummary | null>(null);
 
@@ -115,6 +116,8 @@ export function RiderDeliveryMap({
         });
         observer.observe(containerRef.current);
       }
+    }).catch(() => {
+      if (active) setMapError("Interactive map tiles failed to load. GPS coordinates still remain active.");
     });
 
     return () => {
@@ -321,7 +324,7 @@ export function RiderDeliveryMap({
         </div>
       </div>
 
-      <div ref={containerRef} className="rider-live-map-canvas" />
+      {mapError ? <p className="rider-availability-feedback error" role="alert">{mapError}</p> : <div ref={containerRef} className="rider-live-map-canvas" />}
 
       <div className="rider-live-map-meta">
         <span><i className="dot restaurant" /> Pickup</span>

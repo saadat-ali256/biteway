@@ -18,7 +18,31 @@ import "../components/location/location-picker.css";
 import "./dashboard-theme.css";
 import "./csp-style-migration.css";
 import "./csp-dynamic-styles.css";
-export const metadata: Metadata = { title: "BiteWay | Food delivery", description: "Discover local restaurants and order food.", icons: { icon: "/icon.png" } };
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL?.trim() || "https://globaljob11.com";
+
+export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: "BiteWay | Fresh local food delivery & restaurant pickup",
+    template: "%s | BiteWay"
+  },
+  description: "Discover verified local restaurants, browse live menus, unlock real deals, and order food for delivery or pickup with real-time order tracking.",
+  alternates: {
+    canonical: "/"
+  },
+  openGraph: {
+    type: "website",
+    siteName: "BiteWay",
+    title: "BiteWay | Local food delivery & pickup",
+    description: "Discover verified local restaurants, browse live menus, and track your delivery in real time."
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "BiteWay | Local food delivery & pickup",
+    description: "Discover verified local restaurants, browse live menus, and track your delivery in real time."
+  },
+  icons: { icon: "/icon.png" }
+};
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   await connection();
   return <html lang="en" suppressHydrationWarning><body suppressHydrationWarning><AuthProvider><CustomerLocationProvider>{children}<CustomerLocationModal /><StickyCartBar /><FloatingLiveChatWidget /><FoodAssistantWidget hideFab /><FloatingActionDock /><MobileBottomNav /><CustomerFooter /></CustomerLocationProvider></AuthProvider></body></html>;

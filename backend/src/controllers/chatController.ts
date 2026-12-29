@@ -119,7 +119,9 @@ export async function downloadChatAttachmentController(req: Request, res: Respon
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Cache-Control", "private, no-store");
     const disposition = result.mimeType === "application/pdf" ? "attachment" : "inline";
-    res.setHeader("Content-Disposition", `${disposition}; filename="${result.originalName.replace(/"/g, "")}"`);
+    const safeName = (result.originalName || "attachment").replace(/[\r\n"\\;]/g, "_").replace(/[^\x20-\x7E]/g, "_");
+    const encodedName = encodeURIComponent(result.originalName || "attachment");
+    res.setHeader("Content-Disposition", `${disposition}; filename="${safeName}"; filename*=UTF-8''${encodedName}`);
     res.send(result.buffer);
   } catch (error) {
     next(error);

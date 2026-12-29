@@ -138,13 +138,11 @@ async function currentExecution(delivery: any) {
   return publicExecution(delivery, order, restaurant, history, payment, lifecycle?.timeline ?? [], destinationLocation);
 }
 
-async function transitionDelivery(
+async function validateTransitionTarget(
   userId: string,
   deliveryId: string,
   expectedStatus: DeliveryStatus,
-  nextStatus: DeliveryStatus,
-  failureReason?: string,
-  proofOfDelivery?: { note?: string; photo?: any; recordedAt: Date }
+  nextStatus: DeliveryStatus
 ) {
   if (!mongoose.Types.ObjectId.isValid(deliveryId)) throw new RiderError(400, "VALIDATION_ERROR", "Delivery ID is invalid.", ["deliveryId"]);
   const profile = await requireActiveApprovedRiderProfile(userId);
@@ -181,6 +179,18 @@ async function transitionDelivery(
       }
     }
   }
+  return { profile, delivery };
+}
+
+async function transitionDelivery(
+  userId: string,
+  deliveryId: string,
+  expectedStatus: DeliveryStatus,
+  nextStatus: DeliveryStatus,
+  failureReason?: string,
+  proofOfDelivery?: { note?: string; photo?: any; recordedAt: Date }
+) {
+  const { profile, delivery } = await validateTransitionTarget(userId, deliveryId, expectedStatus, nextStatus);
 
   const transitionedAt = new Date();
   const isTerminal = nextStatus === DELIVERY_STATUS.DELIVERED
@@ -293,6 +303,7 @@ export async function completeDelivery(userId: string, deliveryId: string, proof
           !["image/jpeg", "image/png", "image/webp"].includes(p.mimeType)) {
         throw new RiderError(400, "VALIDATION_ERROR", "Proof photo must be a valid JPEG, PNG, or WebP image.", ["photo"]);
       }
+      await validateTransitionTarget(userId, deliveryId, DELIVERY_STATUS.OUT_FOR_DELIVERY, DELIVERY_STATUS.DELIVERED);
       try {
         storedPhoto = await storeRiderDocument("PROOF_OF_DELIVERY", {
           fileName: p.fileName,

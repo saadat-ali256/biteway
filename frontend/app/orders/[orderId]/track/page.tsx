@@ -22,7 +22,7 @@ import { acquireSharedSocket, releaseSharedSocket } from "@/services/socketClien
 
 const LiveTrackingMap = dynamic(
   () => import("@/components/orders/LiveTrackingMap").then((mod) => mod.LiveTrackingMap),
-  { ssr: false }
+  { ssr: false, loading: () => <SkeletonTwoColumnLayout /> }
 );
 
 function timelineDate(value: string | null, state: string) {
@@ -68,7 +68,7 @@ function buildDeliverySteps(t: CustomerOrderTracking): TrackingStep[] {
   // Exact 4-step live delivery timeline:
   // 1. Order Confirmed -> 2. Preparing -> 3. Out for Delivery -> 4. Delivered
   let currentIndex = 0;
-  if (t.deliveryStatus === "DELIVERED" || t.orderStatus === "DELIVERED") {
+  if (t.deliveryStatus === "DELIVERED" || t.orderStatus === "DELIVERED" || t.orderStatus === "COMPLETED") {
     currentIndex = 4;
   } else if (t.deliveryStatus === "OUT_FOR_DELIVERY" || t.deliveryStatus === "PICKED_UP") {
     currentIndex = 2;
@@ -157,7 +157,16 @@ export default function CustomerOrderTrackingPage() {
 
   useEffect(() => {
     if (sessionLoading) return;
-    if (!user) { router.replace("/login"); return; }
+    if (!user) {
+      const next = orderIdParam ? `/orders/${encodeURIComponent(orderIdParam)}/track` : "/orders";
+      router.replace(`/login?next=${encodeURIComponent(next)}`);
+      return;
+    }
+    if (!orderIdParam) {
+      setLoading(false);
+      setError("Missing order reference.");
+      return;
+    }
     const controller = new AbortController();
     setLoading(true);
     setError("");
@@ -198,11 +207,12 @@ export default function CustomerOrderTrackingPage() {
     };
   }, [tracking?.rider?.photoUrl]);
 
+  const hasRiderLocation = Boolean(tracking?.riderLocation);
   useEffect(() => {
-    if (!tracking || !tracking.riderLocation) return;
+    if (!hasRiderLocation) return;
     const timer = window.setInterval(() => setClockNowMs(Date.now()), 5000);
     return () => window.clearInterval(timer);
-  }, [tracking?.riderLocation]);
+  }, [hasRiderLocation]);
 
   const isTerminalTracking = Boolean(
     tracking &&
@@ -230,20 +240,24 @@ export default function CustomerOrderTrackingPage() {
     };
 
     const socket = acquireSharedSocket();
-    setSocketStatus(socket.connected ? "live" : "reconnecting");
-    if (socket.connected) {
+    let liveSocket = socket.connected;
+    setSocketStatus(liveSocket ? "live" : "reconnecting");
+    if (liveSocket) {
       socket.emit("order:join", { orderId });
     }
 
     const onSocketConnect = () => {
+      liveSocket = true;
       setSocketStatus("live");
       socket.emit("order:join", { orderId });
       refreshTracking();
     };
     const onSocketDisconnect = () => {
+      liveSocket = false;
       setSocketStatus("reconnecting");
     };
     const onSocketError = () => {
+      liveSocket = false;
       setSocketStatus("reconnecting");
     };
 
@@ -324,7 +338,7 @@ export default function CustomerOrderTrackingPage() {
     window.addEventListener("online", onOnline);
 
     const poll = window.setInterval(() => {
-      if (document.visibilityState === "visible") refreshTracking();
+      if (document.visibilityState === "visible" && !liveSocket) refreshTracking();
     }, 5_000);
 
     return () => {
@@ -399,7 +413,22 @@ export default function CustomerOrderTrackingPage() {
       </main>
     );
   }
-  if (!tracking) return null;
+  if (!tracking) {
+    return (
+      <main className="tracking-page bw-track-page">
+        <Header />
+        <section className="tracking-shell">
+          <div className="tracking-content">
+            <CustomerStateBanner
+              title="Tracking unavailable"
+              message="We could not find tracking information for this order."
+              action={<Link className="commerce-action" href="/orders">Back to orders</Link>}
+            />
+          </div>
+        </section>
+      </main>
+    );
+  }
 
   const isTerminal =
     ["CANCELLED", "DELIVERED", "COMPLETED"].includes(tracking.orderStatus) ||

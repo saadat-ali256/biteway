@@ -42,8 +42,6 @@ export function scrubSensitiveDataFromPrompt(input: string): string {
     .replace(/\b(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]+\b/gi, "[REDACTED_PAYMENT_KEY]")
     .replace(/mongodb(?:\+srv)?:\/\/[^\s"'<>]+/gi, "[REDACTED_URI]")
     .replace(/\b\d{5}-\d{7}-\d\b/g, "[REDACTED_ID]")
-    .replace(/\b(?:name|full name|customer|recipient|account(?: id)?|address)\s*[:=]\s*[^\n,;.]{2,80}/gi, "[REDACTED_PERSONAL_DATA]")
-    .replace(/\b(?:street|road|avenue|sector|block|apartment|house|building)\b[^\n]{0,120}/gi, "[REDACTED_ADDRESS]")
     .replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, "[REDACTED_IP]")
     .slice(0, 12_000);
 }

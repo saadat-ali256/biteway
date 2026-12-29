@@ -346,7 +346,10 @@ function UnifiedRegisterForm() {
             onChange={(event) => setTermsAccepted(event.target.checked)}
             required
           />
-          <span>I agree to BiteWay’s Terms and Conditions and Privacy Policy.</span>
+          <span>
+            I agree to BiteWay’s <Link href="/terms" target="_blank" rel="noopener noreferrer">Terms and Conditions</Link>{" "}
+            and <Link href="/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</Link>.
+          </span>
         </label>
 
         {error && <p className="auth-message error" role="alert">{error}</p>}

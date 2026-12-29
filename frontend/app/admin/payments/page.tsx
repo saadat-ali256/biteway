@@ -66,7 +66,11 @@ export default function AdminPaymentsPage() {
   const [payoutConfirmed, setPayoutConfirmed] = useState(false);
 
   useEffect(() => {
-    if (sessionLoading || !user) return;
+    if (sessionLoading) return;
+    if (!user) {
+      router.replace("/login?next=%2Fadmin%2Fpayments");
+      return;
+    }
     if (user.role !== "SUPER_ADMIN" && user.role !== "ADMIN") { setForbidden(true); return; }
     const controller = new AbortController();
     setLoading(true);
@@ -312,7 +316,7 @@ export default function AdminPaymentsPage() {
           <article className="admin-stat-card"><div className="admin-stat-top">Paid orders</div><strong className="admin-stat-value">{result ? result.summary.paidOrders : "—"}</strong><small>Confirmed by payment status or cash ledger.</small></article>
           <article className="admin-stat-card"><div className="admin-stat-top">Unpaid orders</div><strong className="admin-stat-value">{result ? result.summary.unpaidOrders : "—"}</strong><small>Unpaid, pending, or failed payment.</small></article>
           <article className="admin-stat-card"><div className="admin-stat-top">Unverified paid COD</div><strong className="admin-stat-value">{result ? result.summary.unverifiedPaidCodCount : "—"}</strong><small>Stored as paid without a matching collection event.</small></article>
-          <article className="admin-stat-card"><div className="admin-stat-top">Platform commission earned</div><strong className="admin-stat-value">{result?.summary.commission ? formatMoney(result.summary.commission.earnedCommissionCents) : "—"}</strong><small>5% of eligible restaurant food subtotal.</small></article>
+          <article className="admin-stat-card"><div className="admin-stat-top">Platform commission earned</div><strong className="admin-stat-value">{result?.summary.commission ? formatMoney(result.summary.commission.earnedCommissionCents) : "—"}</strong><small>Configured platform commission on eligible restaurant food subtotal.</small></article>
           <article className="admin-stat-card"><div className="admin-stat-top">Commission reversals</div><strong className="admin-stat-value">{result?.summary.commission ? formatMoney(result.summary.commission.reversedCommissionCents) : "—"}</strong><small>Successful partial and full refund adjustments.</small></article>
           <article className="admin-stat-card"><div className="admin-stat-top">Net platform commission</div><strong className="admin-stat-value">{result?.summary.commission ? formatMoney(result.summary.commission.payableCommissionCents) : "—"}</strong><small>Earned minus reversed; no payout status is claimed.</small></article>
         </section>

@@ -12,13 +12,13 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { useCustomerLocation } from "@/context/CustomerLocationContext";
 import { formatConfirmedLocationSummary } from "@/services/locationService";
 import { createClientUuid } from "@/utils/uuid";
-import { confirmCartPrices, CUSTOMER_CART_UPDATED_EVENT, getCart } from "@/services/cartService";
+import { confirmCartPrices, clearCachedCartSnapshot, CUSTOMER_CART_UPDATED_EVENT, getCart } from "@/services/cartService";
+import { ApiError } from "@/services/apiClient";
 import "@/components/restaurant/customization-ui.css";
 import type { CustomerCart } from "@/types/api";
 import {
   cachePendingPaymentOrder,
   createCustomerOrder,
-  createStripePaymentIntent,
   getCustomerOrder,
   type CustomerOrder
 } from "@/services/orderService";
@@ -170,6 +170,7 @@ export default function CheckoutPage() {
   const [loading, setLoading] = useState(true);
   const [retryCount, setRetryCount] = useState(0);
   const [busy, setBusy] = useState(false);
+  const submitLockRef = useRef(false);
   const [loadError, setLoadError] = useState("");
   const [submitError, setSubmitError] = useState("");
   const [platformConfig, setPlatformConfig] = useState<PlatformConfig>({ deliveryFeeCents: 0, platformFeePercent: 0, orderingEnabled: true, maintenanceMessage: "", stripeEnabled: true });
@@ -187,7 +188,7 @@ export default function CheckoutPage() {
 
   useEffect(() => {
     if (sessionLoading) return;
-    if (!user) { router.replace("/login"); return; }
+    if (!user) { router.replace("/login?next=%2Fcheckout"); return; }
     const controller = new AbortController();
     const requestedOrderId = new URLSearchParams(window.location.search).get("order_id");
     if (requestedOrderId) {
@@ -251,9 +252,16 @@ export default function CheckoutPage() {
 
   useEffect(() => {
     idempotencyKey.current = "";
-  }, [orderType, paymentMethod, lockedDeliveryCoords?.latitude, lockedDeliveryCoords?.longitude, recipientName, recipientPhone, appliedCoupon?.code, scheduleMode, scheduledAt]);
+  }, [orderType, paymentMethod, lockedDeliveryCoords?.latitude, lockedDeliveryCoords?.longitude, recipientName, recipientPhone, appliedCoupon?.code, scheduleMode, scheduledAt, cart?.subtotal, cart?.items.length]);
+
+  useEffect(() => {
+    if (!appliedCoupon) return;
+    setAppliedCoupon(null);
+    setCouponMessage("Order changed. Re-apply your coupon code if applicable.");
+  }, [cart?.subtotal, cart?.items.length, orderType]);
 
   async function submitOrder() {
+    if (submitLockRef.current || busy) return;
     if (!cart?.items.length || !cart.isValid) { setSubmitError("Your cart is empty or contains unavailable items."); return; }
     if (cart.hasPriceChanges) { setSubmitError("Menu prices in your cart changed. Confirm the updated prices in your order summary before placing your order."); return; }
     if (orderType === "DELIVERY" && !lockedDeliveryCoords) {
@@ -294,6 +302,7 @@ export default function CheckoutPage() {
       scheduledForIso = parsed.toISOString();
     }
     if (!idempotencyKey.current) idempotencyKey.current = createClientUuid();
+    submitLockRef.current = true;
     setBusy(true);
     setSubmitError("");
     try {
@@ -327,21 +336,24 @@ export default function CheckoutPage() {
       });
       if (paymentMethod === "STRIPE") {
         cachePendingPaymentOrder(order);
-        void createStripePaymentIntent(order.id).catch(() => undefined);
         const orderId = encodeURIComponent(order.id);
         window.history.replaceState(window.history.state, "", `/checkout?order_id=${orderId}`);
         router.push(`/checkout/payment?order_id=${orderId}`);
         return;
       }
+      clearCachedCartSnapshot();
       router.replace(`/orders/${encodeURIComponent(order.id)}`);
     } catch (requestError) {
-      idempotencyKey.current = "";
+      if (requestError instanceof ApiError && requestError.status !== undefined && requestError.status >= 400 && requestError.status < 500) {
+        idempotencyKey.current = "";
+      }
       const message = requestError instanceof Error ? requestError.message : "Unable to place your order.";
       if (message.toLowerCase().includes("prices changed")) {
         void getCart().then((fresh) => setCart(fresh)).catch(() => undefined);
       }
       setSubmitError(message);
     } finally {
+      submitLockRef.current = false;
       setBusy(false);
     }
   }
@@ -466,7 +478,7 @@ export default function CheckoutPage() {
                   <p className="bw-loc-modal-subtitle">
                     {lockedDeliveryCoords
                       ? `Locked coordinates: ${lockedDeliveryCoords.latitude.toFixed(5)}, ${lockedDeliveryCoords.longitude.toFixed(5)} · Snapshot saved with order.`
-                      : "Return to the homepage to pin your exact delivery location on the map."}
+                      : "Use Select location above to pin your exact delivery location on the map."}
                   </p>
                 </div>
                 <span className="checkout-address-default">LOCKED FOR CHECKOUT</span>
@@ -574,7 +586,25 @@ export default function CheckoutPage() {
                   : price(displayedLineTotal)}</strong>
               </div>;
             })}</div>
-            <div className="checkout-coupon-actions">
+            <form
+              className="checkout-coupon-actions"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (couponBusy || !couponInput.trim()) return;
+                setCouponBusy(true);
+                setCouponMessage("");
+                try {
+                  const res = await validateCoupon(couponInput.trim());
+                  setAppliedCoupon(res);
+                  setCouponMessage(`Applied ${res.code} (-${price(res.discountCents)})`);
+                } catch (err) {
+                  setAppliedCoupon(null);
+                  setCouponMessage(err instanceof Error ? err.message : "Invalid coupon.");
+                } finally {
+                  setCouponBusy(false);
+                }
+              }}
+            >
               <input
                 type="text"
                 placeholder="Coupon code"
@@ -584,23 +614,9 @@ export default function CheckoutPage() {
                 className="checkout-coupon-input"
               />
               <button
-                type="button"
+                type="submit"
                 className="commerce-action secondary checkout-coupon-btn"
                 disabled={couponBusy || !couponInput.trim()}
-                onClick={async () => {
-                  setCouponBusy(true);
-                  setCouponMessage("");
-                  try {
-                    const res = await validateCoupon(couponInput.trim());
-                    setAppliedCoupon(res);
-                    setCouponMessage(`Applied ${res.code} (-${price(res.discountCents)})`);
-                  } catch (err) {
-                    setAppliedCoupon(null);
-                    setCouponMessage(err instanceof Error ? err.message : "Invalid coupon.");
-                  } finally {
-                    setCouponBusy(false);
-                  }
-                }}
               >{couponBusy ? "Checking…" : "Apply"}</button>
               {appliedCoupon && (
                 <button
@@ -613,7 +629,7 @@ export default function CheckoutPage() {
                   }}
                 >Remove</button>
               )}
-            </div>
+            </form>
             {couponMessage && <p className="checkout-note" role="status">{couponMessage}</p>}
             <div className="checkout-totals">
               <div><span>Subtotal after item discounts</span><strong>{price(cart.subtotal)}</strong></div>
@@ -629,7 +645,7 @@ export default function CheckoutPage() {
               ? `You will pay ${price(orderTotalCents)} in advance through Stripe before collecting your pickup order.`
               : paymentMethod === "COD"
                 ? `Pay ${price(orderTotalCents)} in cash to your assigned rider when your order arrives.`
-                : `You will pay ${price(orderTotalCents)} through Stripe's hosted checkout.`}</p>
+                : `You will complete card payment of ${price(orderTotalCents)} on the next step via Stripe.`}</p>
             <Link className="checkout-back-link" href="/cart">← Back to cart</Link>
           </aside>
         </div>

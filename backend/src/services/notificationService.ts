@@ -11,7 +11,7 @@ export interface NotificationInput {
   type: NotificationType;
   title: string;
   message: string;
-  relatedEntityType: "ORDER" | "DELIVERY" | "RESTAURANT" | "RIDER" | "PAYMENT" | "SYSTEM";
+  relatedEntityType: "ORDER" | "DELIVERY" | "RESTAURANT" | "RIDER" | "PAYMENT" | "SUPPORT_TICKET" | "SYSTEM";
   relatedEntityId?: mongoose.Types.ObjectId | string | null;
   relatedOrderId?: mongoose.Types.ObjectId | string | null;
   link: string;
@@ -46,7 +46,7 @@ export async function createNotification(input: NotificationInput) {
     const { relatedEntityId, relatedOrderId, ...rest } = input;
     record = await Notification.create({
       ...rest,
-      recipientRole: rest.recipientRole as "CUSTOMER" | "RESTAURANT" | "RESTAURANT_OWNER" | "SUPER_ADMIN" | "RIDER",
+      recipientRole: rest.recipientRole as "CUSTOMER" | "RESTAURANT" | "RESTAURANT_OWNER" | "ADMIN" | "SUPER_ADMIN" | "RIDER",
       recipientId: new mongoose.Types.ObjectId(input.recipientId),
       ...(relatedEntityId ? { relatedEntityId: new mongoose.Types.ObjectId(relatedEntityId) } : {}),
       ...(relatedOrderId ? { relatedOrderId: new mongoose.Types.ObjectId(relatedOrderId) } : {}),

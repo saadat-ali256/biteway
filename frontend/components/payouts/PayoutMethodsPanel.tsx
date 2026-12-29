@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   createPayoutAccount,
   deletePayoutAccount,
@@ -38,13 +38,17 @@ export function PayoutMethodsPanel({
   const [bankName, setBankName] = useState("");
   const [accountNumber, setAccountNumber] = useState("");
   const [isDefault, setIsDefault] = useState(true);
+  const onAccountsChangeRef = useRef(onAccountsChange);
+  useEffect(() => {
+    onAccountsChangeRef.current = onAccountsChange;
+  }, [onAccountsChange]);
 
   const loadAccounts = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     try {
       const list = await listPayoutAccounts(scope, signal);
       setAccounts(list);
-      onAccountsChange?.(list);
+      onAccountsChangeRef.current?.(list);
       setError("");
     } catch (err) {
       if (!(err instanceof Error && err.name === "AbortError")) {
@@ -53,7 +57,7 @@ export function PayoutMethodsPanel({
     } finally {
       setLoading(false);
     }
-  }, [onAccountsChange, scope]);
+  }, [scope]);
 
   useEffect(() => {
     const controller = new AbortController();

@@ -132,7 +132,7 @@ export default function HomePage() {
     });
 
     return () => controller.abort();
-  }, [authLoading, user]);
+  }, [authLoading, user?.id, user?.role]);
 
   useEffect(() => {
     if (authLoading || user?.role !== "CUSTOMER") {
@@ -659,12 +659,10 @@ export default function HomePage() {
             <button type="button" aria-label="Scroll categories right" onClick={() => scrollRail(categoryRail, 1)}>›</button>
           </div>
         </div>
-        {menuLoading && <SkeletonPillRow count={7} />}
-        {menuError && (
+        {homepageError && (
           <CustomerStateBanner
             title="Categories could not be loaded"
-            message={menuError}
-            onRetry={() => setMenuRetry((retry) => retry + 1)}
+            message={homepageError}
           />
         )}
         {menuWarning && <p className={styles.warningMessage} role="status">{menuWarning}</p>}
@@ -743,9 +741,9 @@ export default function HomePage() {
           >
             <div className={`${styles.promotionTrack} ${carouselSlides.length === 1 ? styles.singlePromotionTrack : ""}`}>
               <div className={styles.promotionGroup}>{renderCarouselSlides(false)}</div>
-              {carouselSlides.length > 1 && [1, 2, 3].map((copy) => <div className={styles.promotionGroup} aria-hidden="true" key={`carousel-copy-${copy}`}>
+              {carouselSlides.length > 1 && <div className={styles.promotionGroup} aria-hidden="true">
                 {renderCarouselSlides(true)}
-              </div>)}
+              </div>}
             </div>
           </div>
         )}

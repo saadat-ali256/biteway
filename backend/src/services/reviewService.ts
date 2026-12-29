@@ -1,3 +1,4 @@
+
 import mongoose from "mongoose";
 import { AdminAuditLog } from "../models/AdminAuditLog";
 import { Order } from "../models/Order";
@@ -37,16 +38,21 @@ function parseReviewInput(input: unknown): { rating: number; comment: string } {
   return { rating, comment };
 }
 
-async function formatPublicReviews(reviews: any[]) {
+async function formatPublicReviews(
+  reviews: any[],
+  totals?: { count: number; averageRating: number | null }
+) {
   const customerIds = [...new Set(reviews.map((r) => r.customerId.toString()))];
   const users = customerIds.length
     ? await User.find({ _id: { $in: customerIds } }).select("name").lean()
     : [];
   const nameById = new Map(users.map((u) => [u._id.toString(), u.name.split(" ")[0] || "Customer"]));
-  const count = reviews.length;
-  const averageRating = count > 0
-    ? Math.round((reviews.reduce((sum, r) => sum + r.rating, 0) / count) * 10) / 10
-    : null;
+  const count = totals?.count ?? reviews.length;
+  const averageRating = totals
+    ? totals.averageRating
+    : count > 0
+      ? Math.round((reviews.reduce((sum, r) => sum + r.rating, 0) / count) * 10) / 10
+      : null;
   return {
     averageRating,
     reviewCount: count,
@@ -94,15 +100,30 @@ export async function getPublicRestaurantReviews(restaurantId: string) {
   if (!mongoose.Types.ObjectId.isValid(restaurantId)) {
     throw new RiderError(400, "VALIDATION_ERROR", "Restaurant ID is invalid.", ["restaurantId"]);
   }
-  const reviews = await Review.find({
-    restaurantId,
-    status: "VISIBLE",
-    $or: [{ menuItemId: null }, { menuItemId: { $exists: false } }]
-  })
-    .sort({ createdAt: -1 })
-    .limit(50)
-    .lean();
-  return formatPublicReviews(reviews);
+
+  const filter = {
+    restaurantId: new mongoose.Types.ObjectId(restaurantId),
+    status: "VISIBLE" as const,
+    $or: [
+      { menuItemId: null },
+      { menuItemId: { $exists: false } }
+    ]
+  };
+
+  const [reviews, agg] = await Promise.all([
+    Review.find(filter).sort({ createdAt: -1 }).limit(50).lean(),
+    Review.aggregate<{ count: number; avgRating: number }>([
+      { $match: filter },
+      { $group: { _id: null, count: { $sum: 1 }, avgRating: { $avg: "$rating" } } }
+    ])
+  ]);
+
+  const stat = agg[0];
+  const totals = {
+    count: stat?.count ?? 0,
+    averageRating: stat && stat.count > 0 ? Math.round(stat.avgRating * 10) / 10 : null
+  };
+  return formatPublicReviews(reviews, totals);
 }
 
 export async function createDirectRestaurantReview(customerId: string, restaurantId: string, input: unknown) {

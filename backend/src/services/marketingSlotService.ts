@@ -5,6 +5,9 @@ import mongoose from "mongoose";
 import { RestaurantMarketingSlot } from "../models/RestaurantMarketingSlot";
 import { Restaurant } from "../models/Restaurant";
 import { getObjectStorageProvider, ObjectStorageError, type ObjectStorageNamespace } from "../utils/objectStorage";
+import { safeDocumentOriginalName } from "../utils/documentValidation";
+import { resolveStripeConfig } from "../config/env";
+import { getStripeClient } from "./stripePaymentService";
 import { RiderError } from "../utils/riderErrors";
 
 export const MAX_MARKETING_SLOTS = 10;
@@ -115,7 +118,11 @@ export async function readPublicMarketingMedia(slotId: string): Promise<{ buffer
   if (!mongoose.Types.ObjectId.isValid(slotId)) {
     throw new RiderError(404, "NOT_FOUND", "Marketing media not found.");
   }
-  const slot = await RestaurantMarketingSlot.findById(slotId).select("+media.storagePath").lean();
+  const slot = await RestaurantMarketingSlot.findOne({
+    _id: slotId,
+    status: "ACTIVE",
+    paymentStatus: "PAID"
+  }).select("+media.storagePath").lean();
   if (!slot || !slot.media?.storagePath) {
     throw new RiderError(404, "NOT_FOUND", "Marketing media not found.");
   }
@@ -222,7 +229,7 @@ export async function createOwnedMarketingSlot(
     media: {
       fileId,
       storagePath: storageKey,
-      originalName: file.originalname || `marketing.${ext}`,
+      originalName: safeDocumentOriginalName(file.originalname || `marketing.${ext}`),
       mimeType: detectedMime!,
       size: file.buffer.length
     },
@@ -264,11 +271,24 @@ export async function payAndActivateOwnedMarketingSlot(ownerId: string, slotId: 
     throw new RiderError(409, "CONFLICT", `Slot is full (${activeCount}/${MAX_MARKETING_SLOTS} active). Please wait for a slot to become free before paying.`);
   }
 
+  if (!resolveStripeConfig().enabled) {
+    throw new RiderError(503, "PAYMENT_PROVIDER_UNAVAILABLE", "Online marketing billing requires configured Stripe payments. Contact Super Admin for manual activation.");
+  }
   const body = (typeof input === "object" && input !== null && !Array.isArray(input) ? input : {}) as Record<string, unknown>;
-  const cardholderName = typeof body.cardholderName === "string" ? body.cardholderName.trim() : "";
-  const last4 = typeof body.last4 === "string" ? body.last4.trim() : "";
-  if (cardholderName.length < 2 || !/^\d{4}$/.test(last4)) {
-    throw new RiderError(400, "VALIDATION_ERROR", "Valid cardholder name and 4-digit card suffix are required.");
+  const paymentIntentId = typeof body.paymentIntentId === "string" ? body.paymentIntentId.trim() : "";
+  if (!paymentIntentId) {
+    throw new RiderError(400, "VALIDATION_ERROR", "A verified Stripe PaymentIntent is required to activate this marketing slot.", ["paymentIntentId"]);
+  }
+  const stripe = getStripeClient();
+  const intent = await stripe.paymentIntents.retrieve(paymentIntentId);
+  if (intent.status !== "succeeded") {
+    throw new RiderError(409, "INVALID_STATUS_TRANSITION", "Stripe payment has not succeeded yet.");
+  }
+  if (intent.currency !== "usd" || intent.amount_received < slot.feeCents) {
+    throw new RiderError(409, "INVALID_STATUS_TRANSITION", "Stripe payment amount does not cover this marketing slot fee.");
+  }
+  if (intent.metadata?.slotId && intent.metadata.slotId !== slot._id.toString()) {
+    throw new RiderError(409, "INVALID_STATUS_TRANSITION", "Stripe PaymentIntent belongs to another marketing slot.");
   }
 
   const now = new Date();
@@ -276,7 +296,7 @@ export async function payAndActivateOwnedMarketingSlot(ownerId: string, slotId: 
   const endsAt = new Date(now.getTime() + weeks * 7 * 24 * 60 * 60 * 1000);
 
   const updated = await RestaurantMarketingSlot.findOneAndUpdate(
-    { _id: slot._id, restaurantId: restaurant._id },
+    { _id: slot._id, restaurantId: restaurant._id, paymentStatus: "UNPAID" },
     {
       $set: {
         paymentStatus: "PAID",

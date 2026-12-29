@@ -141,6 +141,7 @@ export interface PromotionalDeal {
 
 export interface SupportTicket {
   id: string;
+  ticketReference?: string;
   userId: string;
   userName?: string;
   userRole: string;
@@ -561,8 +562,27 @@ export function getAdminAuditAndSecurity(
   return unwrap(apiClient.get<{ success: boolean; data: AdminSecurityOverview }>(`/api/admin/audit-logs${suffix}`, signal));
 }
 
+let featuresCache: { data: PublicPlatformFeatures; expiresAt: number } | null = null;
+let featuresInFlight: Promise<PublicPlatformFeatures> | null = null;
+
 export function getPublicPlatformFeatures(signal?: AbortSignal): Promise<PublicPlatformFeatures> {
-  return unwrap(apiClient.get<{ success: boolean; data: PublicPlatformFeatures }>("/api/site-settings/features", signal));
+  const now = Date.now();
+  if (featuresCache && featuresCache.expiresAt > now) {
+    return Promise.resolve(featuresCache.data);
+  }
+  if (!featuresInFlight) {
+    featuresInFlight = unwrap(
+      apiClient.get<{ success: boolean; data: PublicPlatformFeatures }>("/api/site-settings/features", signal)
+    )
+      .then((res) => {
+        featuresCache = { data: res, expiresAt: Date.now() + 30_000 };
+        return res;
+      })
+      .finally(() => {
+        featuresInFlight = null;
+      });
+  }
+  return featuresInFlight;
 }
 
 export function getAdminInfrastructure(signal?: AbortSignal): Promise<AdminInfrastructureOverview> {

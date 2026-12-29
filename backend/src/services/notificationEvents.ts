@@ -80,7 +80,7 @@ async function orderParties(orderId: mongoose.Types.ObjectId | string) {
 
 async function activeAdmins(exceptId?: string) {
   return User.find({
-    role: "SUPER_ADMIN",
+    role: { $in: ["SUPER_ADMIN", "ADMIN"] },
     status: "ACTIVE",
     emailVerified: true,
     ...(exceptId ? { _id: { $ne: exceptId } } : {})
@@ -395,11 +395,11 @@ export async function notifyCancellation(orderId: mongoose.Types.ObjectId | stri
   ];
   const cancelledAssignments = await AssignmentHistory.find({
     orderId,
-    status: "CANCELLED",
-    cancelledAt: cancellation.occurredAt
-  }).select("_id riderId").lean();
+    status: "CANCELLED"
+  }).select("_id deliveryId riderId").lean();
+  const cancelledAtIso = new Date().toISOString();
   for (const assignment of cancelledAssignments) {
-    const profile = await RiderProfile.findById(assignment.riderId).select("userId").lean();
+    const profile = await RiderProfile.findById(assignment.riderId).select("_id userId").lean();
     const rider = profile ? await User.findById(profile.userId).select("_id role").lean() : null;
     if (!rider) continue;
     notifications.push({
@@ -414,6 +414,13 @@ export async function notifyCancellation(orderId: mongoose.Types.ObjectId | stri
       link: "/rider/dashboard",
       dedupeKey: `assignment:${assignment._id}:cancelled`,
       metadata: { orderReference: ref }
+    });
+    emitRiderAssignmentUpdate(rider._id.toString(), {
+      orderId: String(orderId),
+      deliveryId: assignment.deliveryId?.toString() ?? "",
+      assignmentStatus: "CANCELLED",
+      event: "ORDER_CANCELLED",
+      updatedAt: cancelledAtIso
     });
   }
   if (cancellation.actorRole !== "SUPER_ADMIN") {

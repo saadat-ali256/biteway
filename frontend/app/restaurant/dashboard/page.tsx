@@ -151,11 +151,11 @@ export default function RestaurantOwnerDashboardPage() {
             ? dashboard.restaurant.rejectionReason || "Your restaurant application was rejected by Admin. You can update your details below and resubmit."
             : suspended
               ? "Your restaurant account is currently suspended. Please contact BiteWay support."
-              : "Aap ka restaurant account abhi Admin ki taraf se approve nahi hua. Jab Admin aap ki application approve kar dega to aap ka Restaurant Dashboard yahan open ho jayega."}
+              : "Your restaurant account is awaiting Super Admin review. Your full Restaurant Dashboard will unlock here once approved."}
         </p>
         {rejected && <RestaurantResubmissionForm dashboard={dashboard} onResubmitted={setDashboard} />}
         <div className="workspace-verification-actions">
-          <button type="button" className="owner-primary" onClick={() => void getRestaurantOwnerDashboard().then(setDashboard).catch(() => undefined)}>
+          <button type="button" className="owner-primary" onClick={() => void getRestaurantOwnerDashboard().then(setDashboard).catch((err) => setError(err instanceof Error ? err.message : "Unable to refresh status."))}>
             Refresh Status
           </button>
           <Link href="/account" className="rider-availability-toggle offline-action workspace-verification-link">
@@ -198,9 +198,9 @@ export default function RestaurantOwnerDashboardPage() {
             <button type="button" onClick={() => navigateTo("menu")}><span><Tags size={17} strokeWidth={1.8} aria-hidden="true" /></span> Categories</button>
             <button className={activeSection === "orders" ? "active" : ""} type="button" onClick={() => navigateTo("orders")}><span><ClipboardList size={17} strokeWidth={1.8} aria-hidden="true" /></span> Orders{pendingOrders > 0 && <small className="owner-nav-badge">{pendingOrders > 99 ? "99+" : pendingOrders}</small>}</button>
             <button className={activeSection === "inventory" ? "active" : ""} type="button" onClick={() => navigateTo("inventory")}><span><Boxes size={17} strokeWidth={1.8} aria-hidden="true" /></span> Inventory</button>
-            <button className={activeSection === "promotions" ? "active" : ""} type="button" onClick={() => navigateTo("promotions")}><span><BadgePercent size={17} strokeWidth={1.8} aria-hidden="true" /></span> Promotions</button>
+            {!adminRestaurantId && <button className={activeSection === "promotions" ? "active" : ""} type="button" onClick={() => navigateTo("promotions")}><span><BadgePercent size={17} strokeWidth={1.8} aria-hidden="true" /></span> Promotions</button>}
             {!adminRestaurantId && <button className={activeSection === "marketing" ? "active" : ""} type="button" onClick={() => navigateTo("marketing")}><span><Megaphone size={17} strokeWidth={1.8} aria-hidden="true" /></span> Marketing</button>}
-            <button className={activeSection === "reviews" ? "active" : ""} type="button" onClick={() => navigateTo("reviews")}><span><Star size={17} strokeWidth={1.8} aria-hidden="true" /></span> Reviews</button>
+            {!adminRestaurantId && <button className={activeSection === "reviews" ? "active" : ""} type="button" onClick={() => navigateTo("reviews")}><span><Star size={17} strokeWidth={1.8} aria-hidden="true" /></span> Reviews</button>}
             <button className={activeSection === "earnings" ? "active" : ""} type="button" onClick={() => navigateTo("earnings")}><span><ChartNoAxesColumn size={17} strokeWidth={1.8} aria-hidden="true" /></span> Earnings</button>
             {!adminRestaurantId && <button className={activeSection === "cash-returns" ? "active" : ""} type="button" onClick={() => navigateTo("cash-returns")}><span><Banknote size={17} strokeWidth={1.8} aria-hidden="true" /></span> Rider cash</button>}
             <Link href="/notifications" onClick={() => setSidebarOpen(false)}><span><Bell size={17} strokeWidth={1.8} aria-hidden="true" /></span> Notifications</Link>

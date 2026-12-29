@@ -12,6 +12,7 @@ export default function ChatInboxPage() {
   const router = useRouter();
   const { user, loading } = useAuth();
   const [initialConversationId, setInitialConversationId] = useState<string | undefined>(undefined);
+  const [openRequestToken, setOpenRequestToken] = useState(0);
   const [autoOpenParams, setAutoOpenParams] = useState<{
     channelType: ChatChannelType;
     orderId?: string;
@@ -40,6 +41,9 @@ export default function ChatInboxPage() {
         ? { channelType, orderId, deliveryId, restaurantId, targetUserId, subject }
         : null
     );
+    if (channelType || conversationId) {
+      setOpenRequestToken((t) => t + 1);
+    }
   }, [router, user?.role]);
 
   return (
@@ -58,7 +62,7 @@ export default function ChatInboxPage() {
             <LiveChatWorkspace
               initialConversationId={initialConversationId}
               autoOpenParams={autoOpenParams}
-              openRequestToken={autoOpenParams || initialConversationId ? 1 : 0}
+              openRequestToken={openRequestToken}
             />
           )}
         </div>

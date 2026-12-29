@@ -56,14 +56,16 @@ export default function AdminPromotionsPage() {
   const [perCustomerLimit, setPerCustomerLimit] = useState("");
   const [startsAt, setStartsAt] = useState("");
   const [expiresAt, setExpiresAt] = useState("");
+  const [promoRetry, setPromoRetry] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
     if (sessionLoading) return;
-    if (!user) { router.replace("/login"); return; }
+    if (!user) { router.replace("/login?next=%2Fadmin%2Fpromotions"); return; }
     if (user.role !== "SUPER_ADMIN" && user.role !== "ADMIN") return;
+    setError("");
     Promise.all([
       listAdminCoupons(),
       listAdminDeals(),
@@ -79,7 +81,7 @@ export default function AdminPromotionsPage() {
           .map((restaurant) => ({ id: restaurant._id, name: restaurant.name })));
       })
       .catch((err) => setError(err instanceof Error ? err.message : "Unable to load promotions."));
-  }, [router, sessionLoading, user]);
+  }, [promoRetry, router, sessionLoading, user]);
 
   useEffect(() => {
     if (!selectedRestaurantId) {
@@ -149,12 +151,17 @@ export default function AdminPromotionsPage() {
   return <div className="admin-shell">
     <AdminSidebar user={user} open={sidebarOpen} onClose={() => setSidebarOpen(false)} onLogout={() => void signOut()} loggingOut={loggingOut} currentSection="promotions" />
     <div className="admin-main">
-      <AdminHeader user={user} menuOpen={sidebarOpen} onMenuClick={() => setSidebarOpen((o) => !o)} />
+      <AdminHeader user={user} section="Promotions" menuOpen={sidebarOpen} onMenuClick={() => setSidebarOpen((o) => !o)} />
       <main className="admin-content bw-dash-view">
         <section className="admin-page-heading">
           <div><span className="admin-eyebrow">MARKETING &amp; CAMPAIGNS</span><h1>Promotions &amp; Coupons</h1><p>Manage discount coupons and restaurant paid deal campaigns.</p></div>
         </section>
-        {error && <div className="admin-error" role="alert"><span>{error}</span></div>}
+        {error && (
+          <div className="admin-error" role="alert">
+            <div><strong>Action failed</strong><span>{error}</span></div>
+            <button type="button" onClick={() => setPromoRetry((c) => c + 1)}>Try again</button>
+          </div>
+        )}
         {notice && <p className="admin-success" role="status">{notice}</p>}
 
         {offerReport && <section className="admin-activity" aria-labelledby="offer-performance-title">
@@ -195,7 +202,7 @@ export default function AdminPromotionsPage() {
               URL.revokeObjectURL(url);
             }}>Export CSV</button>
           </form>
-          <div className="bw-kpi-grid" style={{ marginTop: 14 }}>
+          <div className="bw-kpi-grid">
             <article className="bw-kpi-card"><span>Total Offers</span><strong>{offerReport.total}</strong></article>
             <article className="bw-kpi-card"><span>Active</span><strong>{offerReport.active}</strong></article>
             <article className="bw-kpi-card"><span>Scheduled</span><strong>{offerReport.scheduled}</strong></article>
@@ -257,7 +264,7 @@ export default function AdminPromotionsPage() {
             <label>Restaurant<select value={selectedRestaurantId} onChange={(event) => { setSelectedRestaurantId(event.target.value); setSelectedProductIds([]); }}><option value="">All restaurants</option>{restaurants.map((restaurant) => <option key={restaurant.id} value={restaurant.id}>{restaurant.name}</option>)}</select></label>
             {selectedRestaurantId && <label>Products (select multiple)<select multiple size={4} value={selectedProductIds} onChange={(event) => setSelectedProductIds(Array.from(event.currentTarget.selectedOptions, (option) => option.value))}>{adminMenuItems.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
             <label>Categories (comma separated)<input value={categoriesInput} onChange={(event) => setCategoriesInput(event.target.value)} placeholder="Pizza, Burgers" /></label>
-            <label className="bw-row-gap" style={{ alignItems: "center", alignSelf: "center", paddingTop: 18 }}><input type="checkbox" checked={isProductDeal} onChange={(event) => setIsProductDeal(event.target.checked)} /><span>Publish as product deal</span></label>
+            <label className="bw-inline-check-md"><input type="checkbox" checked={isProductDeal} onChange={(event) => setIsProductDeal(event.target.checked)} /><span>Publish as product deal</span></label>
             <label>Start date<input type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} /></label>
             <label>Expiry date<input type="datetime-local" value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} /></label>
             <label>Description<input value={description} onChange={(e) => setDescription(e.target.value)} /></label>

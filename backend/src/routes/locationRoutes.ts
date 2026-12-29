@@ -4,7 +4,7 @@ import { Restaurant } from "../models/Restaurant";
 import { User } from "../models/User";
 import { authenticate } from "../middleware/authenticate";
 import { requireCsrfToken } from "../middleware/requireCsrfToken";
-import { publicSearchLimiter } from "../middleware/rateLimiters";
+import { mutationLimiter, publicSearchLimiter } from "../middleware/rateLimiters";
 import { reverseGeocodeCoordinates, searchAddresses } from "../services/geocodingService";
 import { resolveRestaurantDeliveryEligibility, validateLatLng, parseOptionalQueryCoordinates } from "../utils/geospatial";
 import type { AuthenticatedRequest } from "../types/auth";
@@ -15,7 +15,7 @@ function cleanOptionalString(value: unknown, maxLen: number): string {
   return typeof value === "string" ? value.trim().slice(0, maxLen) : "";
 }
 
-router.get("/customer", authenticate, async (req: Request, res: Response, next: NextFunction) => {
+router.get("/customer", publicSearchLimiter, authenticate, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const userId = (req as AuthenticatedRequest).authenticatedUserId?.toString();
     if (!userId) {
@@ -72,8 +72,8 @@ async function handleSaveCustomerLocation(req: Request, res: Response, next: Nex
   }
 }
 
-router.patch("/customer", authenticate, requireCsrfToken, handleSaveCustomerLocation);
-router.put("/customer", authenticate, requireCsrfToken, handleSaveCustomerLocation);
+router.patch("/customer", mutationLimiter, authenticate, requireCsrfToken, handleSaveCustomerLocation);
+router.put("/customer", mutationLimiter, authenticate, requireCsrfToken, handleSaveCustomerLocation);
 
 router.get("/eligibility", async (req: Request, res: Response, next: NextFunction) => {
   try {

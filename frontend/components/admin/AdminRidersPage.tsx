@@ -80,6 +80,30 @@ export function AdminRidersPage() {
     return () => controller.abort();
   }, [load, router, sessionError, sessionLoading, user]);
 
+  useEffect(() => {
+    return () => {
+      if (documentUrl) URL.revokeObjectURL(documentUrl);
+    };
+  }, [documentUrl]);
+
+  useEffect(() => {
+    return () => {
+      if (profilePhotoUrl) URL.revokeObjectURL(profilePhotoUrl);
+    };
+  }, [profilePhotoUrl]);
+
+  useEffect(() => {
+    if (!selected && !action) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        if (action && !actionBusy) setAction(null);
+        else if (selected) setSelected(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [action, actionBusy, selected]);
+
   async function signOut() {
     setLoggingOut(true);
     try { await logout(); clearUser(); router.replace("/login"); }
@@ -119,7 +143,11 @@ export function AdminRidersPage() {
     setDocumentType(document.mimeType);
     try {
       const blob = await apiClient.getBlob(`/api/admin/riders/${encodeURIComponent(rider._id)}/documents/${encodeURIComponent(document.documentId)}`);
-      setDocumentUrl(URL.createObjectURL(blob));
+      const nextUrl = URL.createObjectURL(blob);
+      setDocumentUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return nextUrl;
+      });
     } catch (requestError) { setDocumentError(requestError instanceof Error ? requestError.message : "Document unavailable."); }
   }
 

@@ -77,7 +77,11 @@ export default function AdminOrdersPage() {
   const [refundReason, setRefundReason] = useState("");
 
   useEffect(() => {
-    if (sessionLoading || !user) return;
+    if (sessionLoading) return;
+    if (!user) {
+      router.replace("/login?next=%2Fadmin%2Forders");
+      return;
+    }
     if (user.role !== "SUPER_ADMIN" && user.role !== "ADMIN") { setForbidden(true); return; }
     const controller = new AbortController();
     setLoading(true);
@@ -211,7 +215,7 @@ export default function AdminOrdersPage() {
   return <div className="admin-shell">
     <AdminSidebar user={user} open={sidebarOpen} onClose={() => setSidebarOpen(false)} onLogout={() => void signOut()} loggingOut={loggingOut} currentSection="orders" />
     <div className="admin-main">
-      <AdminHeader user={user} menuOpen={sidebarOpen} onMenuClick={() => setSidebarOpen((open) => !open)} />
+      <AdminHeader user={user} section="Orders" menuOpen={sidebarOpen} onMenuClick={() => setSidebarOpen((open) => !open)} />
       <main className="admin-content bw-dash-view">
         <section className="admin-page-heading"><div><span className="admin-eyebrow">ORDER OPERATIONS</span><h1>Orders</h1><p>Search orders, inspect payment history, issue eligible refunds, and record confirmed cash returns.</p></div><div className="bw-row-gap-md"><button type="button" className="admin-primary-button" onClick={() => void downloadAdminExportCsv("orders").catch((err) => setError(err instanceof Error ? err.message : "Export failed."))}>Export Orders CSV</button><div className="admin-live-tag"><i /> Database records</div></div></section>
         {error && <div className="admin-error" role="alert"><div><strong>Order action unavailable</strong><span>{error}</span></div><button onClick={() => setRetry((current) => current + 1)}>Try again</button></div>}

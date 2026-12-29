@@ -74,6 +74,9 @@ function requestFingerprint(input: Record<string, unknown>, cart: { restaurantId
     addressId: input.type === "DELIVERY" ? (input.addressId ?? null) : null,
     deliveryLocation: input.type === "DELIVERY" ? (input.deliveryLocation ?? null) : null,
     paymentMethod: input.paymentMethod,
+    couponCode: typeof input.couponCode === "string" ? input.couponCode.trim().toUpperCase() : null,
+    scheduledFor: input.scheduledFor ?? null,
+    branchId: input.branchId ?? null,
     restaurantId: String(cart.restaurantId),
     items
   };
@@ -529,6 +532,28 @@ export async function createOwnedCustomerOrder(customerId: string, body: unknown
     ? await reserveCouponUsage(offerSnapshots[0].offerId, customerId, appliedCouponCode)
     : null;
 
+  const decrementedStock: Array<[string, number]> = [];
+  const rollbackStock = async () => {
+    await Promise.all(decrementedStock.map(([menuItemId, totalQty]) =>
+      MenuItem.updateOne({ _id: menuItemId, stockQuantity: { $type: "number" } as any }, { $inc: { stockQuantity: totalQty } })
+    ));
+  };
+
+  for (const [menuItemId, totalQty] of totalQuantityByItem.entries()) {
+    const stockItem = await MenuItem.findById(menuItemId).select("name stockQuantity").lean();
+    if (typeof stockItem?.stockQuantity === "number") {
+      const decResult = await MenuItem.updateOne(
+        { _id: menuItemId, stockQuantity: { $type: "number", $gte: totalQty } as any },
+        { $inc: { stockQuantity: -totalQty } }
+      );
+      if (decResult.modifiedCount !== 1) {
+        await rollbackStock();
+        throw new RiderError(409, "INVALID_STATUS_TRANSITION", `"${stockItem.name}" does not have enough stock left.`);
+      }
+      decrementedStock.push([menuItemId, totalQty]);
+    }
+  }
+
   let order;
   try {
     order = await Order.create({
@@ -557,18 +582,13 @@ export async function createOwnedCustomerOrder(customerId: string, body: unknown
       ...(eligibilityRadiusKm !== null ? { deliveryRadiusKm: eligibilityRadiusKm } : {})
     });
   } catch (error) {
+    await rollbackStock();
     if (couponReservation) await releaseCouponUsageReservation(couponReservation);
     if (!(typeof error === "object" && error !== null && "code" in error && error.code === 11000)) throw error;
     const retryOrder = await Order.findOne({ customerId, idempotencyKey: input.idempotencyKey }).select("+idempotencyKey +requestFingerprint");
     if (!retryOrder) throw error;
     return retryExistingOrder(customerId, input, retryOrder);
   }
-  await Promise.all(Array.from(totalQuantityByItem.entries()).map(async ([menuItemId, totalQty]) => {
-    await MenuItem.updateOne(
-      { _id: menuItemId, stockQuantity: { $type: "number", $gte: totalQty } as any },
-      { $inc: { stockQuantity: -totalQty } }
-    );
-  }));
   return completeCreatedOrder(order, customerCoords);
 }
 

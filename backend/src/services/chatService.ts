@@ -116,15 +116,7 @@ function participantListDto(conv: any, viewerUserId: string) {
   });
 }
 
-async function serializeConversation(conv: any, viewerUserId: string) {
-  const viewerObjId = new mongoose.Types.ObjectId(viewerUserId);
-  const unreadCount = await ChatMessage.countDocuments({
-    conversationId: conv._id,
-    senderId: { $ne: viewerObjId },
-    isHiddenByModeration: false,
-    "readBy.userId": { $ne: viewerObjId }
-  });
-
+function buildConversationDto(conv: any, viewerUserId: string, unreadCount: number) {
   return {
     id: conv._id.toString(),
     channelType: conv.channelType,
@@ -146,6 +138,37 @@ async function serializeConversation(conv: any, viewerUserId: string) {
     createdAt: conv.createdAt,
     updatedAt: conv.updatedAt
   };
+}
+
+async function serializeConversations(convs: any[], viewerUserId: string) {
+  if (!convs.length) return [];
+  const viewerObjId = new mongoose.Types.ObjectId(viewerUserId);
+  const convIds = convs.map((c) => c._id);
+  const unreadRows = await ChatMessage.aggregate<{ _id: mongoose.Types.ObjectId; count: number }>([
+    {
+      $match: {
+        conversationId: { $in: convIds },
+        senderId: { $ne: viewerObjId },
+        isHiddenByModeration: false,
+        "readBy.userId": { $ne: viewerObjId }
+      }
+    },
+    { $group: { _id: "$conversationId", count: { $sum: 1 } } }
+  ]);
+  const unreadMap = new Map(unreadRows.map((row) => [row._id.toString(), row.count]));
+  return convs.map((conv) => buildConversationDto(conv, viewerUserId, unreadMap.get(conv._id.toString()) ?? 0));
+}
+
+async function serializeConversation(conv: any, viewerUserId: string) {
+  const viewerObjId = new mongoose.Types.ObjectId(viewerUserId);
+  const unreadCount = await ChatMessage.countDocuments({
+    conversationId: conv._id,
+    senderId: { $ne: viewerObjId },
+    isHiddenByModeration: false,
+    "readBy.userId": { $ne: viewerObjId }
+  });
+
+  return buildConversationDto(conv, viewerUserId, unreadCount);
 }
 
 function serializeMessage(msg: any, conversationId: string) {
@@ -414,6 +437,15 @@ export async function createOrOpenConversation(
       orderId = order._id;
       restaurantId = order.restaurantId;
     }
+    const existingCustomerSupport = await ChatConversation.findOne({
+      channelType: "CUSTOMER_SUPPORT",
+      status: "OPEN",
+      participantUserIds: actor._id,
+      ...(orderId ? { orderId } : { $or: [{ orderId: null }, { orderId: { $exists: false } }] })
+    });
+    if (existingCustomerSupport) {
+      return { conversation: await serializeConversation(existingCustomerSupport, actorUserId), reused: true };
+    }
     const admin = await getActiveSupportAdminFallback();
     assignedAdminId = admin._id;
     participants.push(
@@ -427,6 +459,14 @@ export async function createOrOpenConversation(
     const restaurant = await Restaurant.findOne({ ownerId: actor._id }).select("_id name").lean();
     if (!restaurant) throw new RiderError(404, "NOT_FOUND", "Restaurant profile was not found.");
     restaurantId = restaurant._id;
+    const existingRestaurantSupport = await ChatConversation.findOne({
+      channelType: "RESTAURANT_SUPPORT",
+      status: "OPEN",
+      participantUserIds: actor._id
+    });
+    if (existingRestaurantSupport) {
+      return { conversation: await serializeConversation(existingRestaurantSupport, actorUserId), reused: true };
+    }
     const admin = await getActiveSupportAdminFallback();
     assignedAdminId = admin._id;
     participants.push(
@@ -439,6 +479,14 @@ export async function createOrOpenConversation(
     }
     const riderProfile = await RiderProfile.findOne({ userId: actor._id, status: "APPROVED" }).select("_id name").lean();
     if (!riderProfile) throw new RiderError(403, "FORBIDDEN", "An approved rider profile is required.");
+    const existingRiderSupport = await ChatConversation.findOne({
+      channelType: "RIDER_SUPPORT",
+      status: "OPEN",
+      participantUserIds: actor._id
+    });
+    if (existingRiderSupport) {
+      return { conversation: await serializeConversation(existingRiderSupport, actorUserId), reused: true };
+    }
     const admin = await getActiveSupportAdminFallback();
     assignedAdminId = admin._id;
     participants.push(
@@ -572,7 +620,7 @@ export async function listMyConversations(
     ChatConversation.countDocuments(filter)
   ]);
 
-  const conversations = await Promise.all(docs.map((c) => serializeConversation(c, userId)));
+  const conversations = await serializeConversations(docs, userId);
   const totalPages = Math.max(1, Math.ceil(total / limit));
 
   return {
@@ -1097,7 +1145,7 @@ export async function adminListSupportInbox(adminUserId: string, rawQuery: unkno
       .lean()
   ]);
 
-  const conversations = await Promise.all(docs.map((c) => serializeConversation(c, adminUserId)));
+  const conversations = await serializeConversations(docs, adminUserId);
   const supportAdmins = admins.filter((admin) =>
     hasPermission(admin.role as UserRole, "support.manage", admin.customPermissions ?? undefined)
   );

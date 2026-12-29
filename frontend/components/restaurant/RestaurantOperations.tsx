@@ -689,7 +689,7 @@ export function RestaurantOperations({ view, adminRestaurantId, onPendingOrdersC
             <fieldset className="owner-menu-availability-options">
               <legend>Attached customization groups</legend>
               {customizationGroups.map((group) => (
-                <label key={group.id} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                <label key={group.id} className="bw-check-row">
                   <input
                     type="checkbox"
                     checked={form.customizationGroupIds.includes(group.id)}
@@ -725,7 +725,7 @@ export function RestaurantOperations({ view, adminRestaurantId, onPendingOrdersC
       </section>
       <section className="owner-operations-panel">
         <div className="bw-live-preview-box" aria-label="Live customer product preview">
-          <div className="owner-operations-heading" style={{ marginBottom: 10 }}>
+          <div className="owner-operations-heading bw-mb-sm">
             <div>
               <span>LIVE CUSTOMER PREVIEW</span>
               <h3>{editingId ? "Live edit preview" : "Live product card preview"}</h3>
@@ -735,7 +735,7 @@ export function RestaurantOperations({ view, adminRestaurantId, onPendingOrdersC
               className="owner-action-pill"
               onClick={() => setModalPreviewOpen(true)}
             >
-              <Eye size={14} style={{ marginRight: 5 }} /> Preview split modal
+              <Eye size={14} className="bw-icon-gap" /> Preview split modal
             </button>
           </div>
           <article className="bw-live-card-shell">
@@ -773,7 +773,7 @@ export function RestaurantOperations({ view, adminRestaurantId, onPendingOrdersC
               <div className="bw-live-card-price-row">
                 <div>
                   {draftPreviewData.discountPct > 0 && (
-                    <s style={{ marginRight: 6, color: "#64748b", fontSize: 12 }}>{price(draftPreviewData.priceCents)}</s>
+                    <s className="bw-strike-muted">{price(draftPreviewData.priceCents)}</s>
                   )}
                   <b>{price(draftPreviewData.effectiveCents)}</b>
                 </div>
@@ -785,7 +785,7 @@ export function RestaurantOperations({ view, adminRestaurantId, onPendingOrdersC
           </article>
         </div>
 
-        <h3 style={{ marginTop: 16 }}>Current menu <small>{items.length}</small></h3>
+        <h3 className="bw-mt-md">Current menu <small>{items.length}</small></h3>
         {!adminRestaurantId && items.length > 0 && (
           <div className="csp-inline-564bf109db18">
             <small>{selectedMenuIds.length} selected</small>
@@ -827,7 +827,7 @@ export function RestaurantOperations({ view, adminRestaurantId, onPendingOrdersC
       </div>
     </>}
     {view !== "menu" && <section id="restaurant-orders" className="owner-operations-panel owner-orders-panel">
-      <div className="bw-kpi-grid" aria-label="Incoming orders summary" style={{ marginBottom: 18 }}>
+      <div className="bw-kpi-grid bw-mb-lg" aria-label="Incoming orders summary">
         <article className="bw-kpi-card"><span>TOTAL ORDERS</span><strong>{orders.length}</strong><small>All restaurant orders</small></article>
         <article className="bw-kpi-card"><span>NEEDS ACTION</span><strong>{orders.filter((o) => o.status === "PLACED").length}</strong><small>Waiting acceptance</small></article>
         <article className="bw-kpi-card"><span>IN KITCHEN / READY</span><strong>{orders.filter((o) => ["ACCEPTED", "PREPARING", "READY"].includes(o.status)).length}</strong><small>Active fulfillment</small></article>

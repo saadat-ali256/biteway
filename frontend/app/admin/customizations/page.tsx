@@ -191,9 +191,9 @@ export default function AdminCustomizationsPage() {
           </form>
 
           {reasonPrompt && (
-            <form className="bw-builder-card" style={{ marginBottom: 18 }} onSubmit={(e) => void submitModeration(e)}>
+            <form className="bw-builder-card bw-mb-lg" onSubmit={(e) => void submitModeration(e)}>
               <h3>{reasonPrompt.nextDisabled ? "Disable" : "Re-enable"} {reasonPrompt.kind === "group" ? "group" : "option"}: {reasonPrompt.label}</h3>
-              <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              <label className="bw-col-gap-sm">
                 Audit reason
                 <input
                   required={reasonPrompt.nextDisabled}
@@ -228,22 +228,22 @@ export default function AdminCustomizationsPage() {
               ) : groups.length === 0 ? (
                 <p className="admin-order-empty">No customization groups match these filters.</p>
               ) : (
-                <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                <div className="bw-col-gap-md">
                   {groups.map((group) => (
                     <article key={group.id} className="bw-builder-card">
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10, flexWrap: "wrap" }}>
+                      <div className="bw-flex-wrap-between">
                         <div>
-                          <small style={{ color: "#0f766e", fontWeight: 700 }}>{group.restaurantName} ({group.restaurantStatus})</small>
-                          <h3 style={{ margin: "2px 0" }}>{group.name}</h3>
+                          <small className="bw-text-teal-bold">{group.restaurantName} ({group.restaurantStatus})</small>
+                          <h3 className="bw-h3-tight">{group.name}</h3>
                           <div className="bw-cust-badges">
                             <span className="bw-chip bw-chip--optional">{group.categoryType}</span>
                             <span className={`bw-chip ${group.isRequired ? "bw-chip--required" : "bw-chip--optional"}`}>
                               {group.selectionType} · {group.isRequired ? `Required ${group.minSelections}–${group.maxSelections}` : `Max ${group.maxSelections}`}
                             </span>
                             {group.adminDisabled ? (
-                              <span className="bw-chip" style={{ background: "#fee2e2", color: "#991b1b" }}>Admin Disabled</span>
+                              <span className="bw-chip bw-chip--danger">Admin Disabled</span>
                             ) : !group.isActive ? (
-                              <span className="bw-chip" style={{ background: "#f1f5f9", color: "#64748b" }}>Owner Inactive</span>
+                              <span className="bw-chip bw-chip--inactive">Owner Inactive</span>
                             ) : (
                               <span className="bw-chip bw-chip--rating">Active</span>
                             )}
@@ -273,19 +273,19 @@ export default function AdminCustomizationsPage() {
                       </div>
 
                       {group.adminDisabledReason && (
-                        <small style={{ color: "#b91c1c" }}>Disabled reason: {group.adminDisabledReason}</small>
+                        <small className="bw-text-danger">Disabled reason: {group.adminDisabledReason}</small>
                       )}
 
-                      <small style={{ color: "#334155" }}>
+                      <small className="bw-text-slate">
                         <strong>Attached products ({group.attachedProducts.length}):</strong>{" "}
                         {group.attachedProducts.length
                           ? group.attachedProducts.map((p) => `${p.name} (${money(p.price)})`).join(", ")
                           : "Unattached"}
                       </small>
 
-                      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                      <div className="bw-col-gap-sm">
                         {group.options.map((opt) => (
-                          <div key={opt.id} className="bw-custom-breakdown-row" style={{ background: "#f8fafc", padding: "6px 10px", borderRadius: 8 }}>
+                          <div key={opt.id} className="bw-custom-breakdown-row bw-surface-row">
                             <span>
                               <strong>{opt.name}</strong> ({opt.priceCents === 0 ? "Free" : `+${money(opt.priceCents)}`})
                               {!opt.isAvailable ? " · Out of stock" : ""}
@@ -314,10 +314,10 @@ export default function AdminCustomizationsPage() {
 
                       {group.pricingHistory && group.pricingHistory.length > 0 && (
                         <details>
-                          <summary style={{ cursor: "pointer", fontSize: 12.5, fontWeight: 700, color: "#0f766e" }}>
+                          <summary className="bw-summary-toggle">
                             Pricing &amp; configuration history ({group.pricingHistory.length})
                           </summary>
-                          <ul style={{ margin: "6px 0 0", paddingLeft: 18, fontSize: 12, color: "#475569" }}>
+                          <ul className="bw-summary-list">
                             {group.pricingHistory.slice(0, 8).map((entry, idx) => (
                               <li key={idx}>
                                 <strong>{entry.actorRole}</strong> ({new Date(entry.at).toLocaleString()}): {entry.summary}
@@ -347,12 +347,12 @@ export default function AdminCustomizationsPage() {
               {auditLogs.length === 0 ? (
                 <p className="admin-order-empty">No customization moderation actions logged yet.</p>
               ) : (
-                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                <div className="bw-col-gap-sm">
                   {auditLogs.map((log) => (
-                    <article key={log.id} className="bw-custom-breakdown-row" style={{ flexDirection: "column", alignItems: "flex-start", background: "#f8fafc", padding: 10, borderRadius: 10 }}>
+                    <article key={log.id} className="bw-custom-breakdown-row bw-surface-audit">
                       <strong>{log.action.replaceAll("_", " ")}</strong>
                       <small>{log.reason}</small>
-                      <small style={{ color: "#64748b" }}>{new Date(log.at).toLocaleString()}</small>
+                      <small className="bw-text-muted">{new Date(log.at).toLocaleString()}</small>
                     </article>
                   ))}
                 </div>

@@ -30,6 +30,7 @@ import chatRoutes from "./routes/chatRoutes";
 import loyaltyRoutes from "./routes/loyaltyRoutes";
 import customerDashboardRoutes from "./routes/customerDashboardRoutes";
 import locationRoutes from "./routes/locationRoutes";
+import { hasSuspiciousNoSqlOperators } from "./utils/inputSanitizer";
 const app = express();
 app.disable("x-powered-by");
 app.set("trust proxy", TRUST_PROXY_HOPS);
@@ -55,6 +56,39 @@ app.use(cors({
 app.use("/api/payments/stripe/webhook", express.raw({ type: "application/json" }), stripeWebhookRoutes);
 app.use("/api/admin/site/homepage-ad-video", express.json({ limit: "42mb" }));
 app.use(express.json({ limit: "25mb" }));
+app.use("/api", (req, res, next) => {
+  if (req.path.startsWith("/payments/stripe/webhook")) {
+    next();
+    return;
+  }
+  const checkTarget = (obj: unknown) => obj && typeof obj === "object" && !Buffer.isBuffer(obj) && hasSuspiciousNoSqlOperators(obj);
+  if (checkTarget(req.body) || checkTarget(req.query)) {
+    res.status(400).json({
+      success: false,
+      message: "Request contains invalid field keys.",
+      data: null,
+      error: { code: "VALIDATION_ERROR" }
+    });
+    return;
+  }
+  const privatePrefixes = [
+    "/auth",
+    "/orders",
+    "/customer",
+    "/admin",
+    "/restaurant-owner",
+    "/rider",
+    "/notifications",
+    "/support",
+    "/chat",
+    "/assistant"
+  ];
+  if (privatePrefixes.some((prefix) => req.path.startsWith(prefix))) {
+    res.setHeader("Cache-Control", "no-store, private");
+    res.setHeader("Pragma", "no-cache");
+  }
+  next();
+});
 app.use("/api/health", healthRoutes);
 app.use("/api/locations", locationRoutes);
 app.use("/api/restaurants", restaurantRoutes);

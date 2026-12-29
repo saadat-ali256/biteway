@@ -156,3 +156,36 @@
 .bw-chat-attachment-button.is-other {
   background: #f9f4ef;
 }
+
+.bw-col-gap-sm { display: flex; flex-direction: column; gap: 6px; }
+.bw-col-gap-md { display: flex; flex-direction: column; gap: 12px; }
+.bw-col-gap-lg { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.bw-stack-justify { display: flex; flex-direction: column; justify-content: center; gap: 6px; }
+.bw-check-row { flex-direction: row !important; align-items: center !important; gap: 8px !important; }
+.bw-check-row-sm { flex-direction: row !important; align-items: center !important; gap: 5px !important; font-size: 12px !important; }
+.bw-flex-wrap-between { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.bw-flex-wrap-gap { display: flex; flex-wrap: wrap; gap: 10px; }
+.bw-mb-sm { margin-bottom: 8px; }
+.bw-mb-md { margin-bottom: 14px; }
+.bw-mb-lg { margin-bottom: 18px; }
+.bw-mt-sm { margin-top: 8px; }
+.bw-mt-md { margin-top: 16px; }
+.bw-icon-gap { margin-right: 5px; }
+.bw-strike-muted { margin-right: 6px; color: #64748b; font-size: 12px; }
+.bw-text-danger-block { color: #b91c1c; display: block; }
+.bw-text-danger { color: #b91c1c; }
+.bw-text-teal-bold { color: #0f766e; font-weight: 700; }
+.bw-text-teal { color: #0f766e; }
+.bw-text-slate { color: #334155; }
+.bw-text-muted { color: #64748b; }
+.bw-text-subtle { color: #475569; }
+.bw-chip--danger { background: #fee2e2; color: #991b1b; }
+.bw-chip--inactive { background: #f1f5f9; color: #64748b; }
+.bw-surface-row { background: #f8fafc; padding: 6px 10px; border-radius: 8px; }
+.bw-surface-audit { flex-direction: column; align-items: flex-start; background: #f8fafc; padding: 10px; border-radius: 10px; }
+.bw-summary-toggle { cursor: pointer; font-size: 12.5px; font-weight: 700; color: #0f766e; }
+.bw-summary-list { margin: 6px 0 0; padding-left: 18px; font-size: 12px; color: #475569; }
+.bw-custom-options--single { grid-template-columns: 1fr; }
+.bw-custom-article-col { flex-direction: column; align-items: stretch; gap: 8px; }
+.bw-h3-sm { font-size: 14px; }
+.bw-h3-tight { margin: 2px 0; }

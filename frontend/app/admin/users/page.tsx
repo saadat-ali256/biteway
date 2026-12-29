@@ -35,17 +35,19 @@ export default function AdminUsersPage() {
   const [password, setPassword] = useState("");
   const [permissions, setPermissions] = useState<string[]>(["platform.dashboard", "platform.reporting", "support.manage"]);
   const [busy, setBusy] = useState(false);
+  const [usersRetry, setUsersRetry] = useState(0);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
     if (sessionLoading) return;
-    if (!user) { router.replace("/login"); return; }
+    if (!user) { router.replace("/login?next=%2Fadmin%2Fusers"); return; }
     if (user.role !== "SUPER_ADMIN") return;
+    setError("");
     listAdminUsers()
       .then(setAdmins)
       .catch((err) => setError(err instanceof Error ? err.message : "Unable to load admin users."));
-  }, [router, sessionLoading, user]);
+  }, [router, sessionLoading, user, usersRetry]);
 
   if (sessionLoading || !user) return <AdminSessionLoading />;
   if (user.role !== "SUPER_ADMIN") return <main className="admin-gate"><section><span className="admin-gate-icon">403</span><h1>Super Admin access required</h1><Link className="admin-primary-button" href="/admin/dashboard">Back to dashboard</Link></section></main>;
@@ -58,7 +60,7 @@ export default function AdminUsersPage() {
   return <div className="admin-shell">
     <AdminSidebar user={user} open={sidebarOpen} onClose={() => setSidebarOpen(false)} onLogout={() => void signOut()} loggingOut={loggingOut} currentSection="users" />
     <div className="admin-main">
-      <AdminHeader user={user} menuOpen={sidebarOpen} onMenuClick={() => setSidebarOpen((o) => !o)} />
+      <AdminHeader user={user} section="Admin users" menuOpen={sidebarOpen} onMenuClick={() => setSidebarOpen((o) => !o)} />
       <main className="admin-content bw-dash-view">
         <section className="admin-page-heading">
           <div><span className="admin-eyebrow">MULTI-ADMIN RBAC</span><h1>Admin Users &amp; Roles</h1><p>Create scoped administrator accounts and manage permissions.</p></div>
@@ -67,7 +69,12 @@ export default function AdminUsersPage() {
           <article className="bw-kpi-card"><span>Total Administrators</span><strong>{admins.length}</strong><small>Configured accounts</small></article>
           <article className="bw-kpi-card"><span>Active Accounts</span><strong>{admins.filter((a) => a.status === "ACTIVE").length}</strong><small>{admins.filter((a) => a.status !== "ACTIVE").length} suspended</small></article>
         </section>
-        {error && <div className="admin-error" role="alert"><span>{error}</span></div>}
+        {error && (
+          <div className="admin-error" role="alert">
+            <div><strong>Admin users unavailable</strong><span>{error}</span></div>
+            <button type="button" onClick={() => setUsersRetry((c) => c + 1)}>Try again</button>
+          </div>
+        )}
         {notice && <p className="admin-success" role="status">{notice}</p>}
 
         <section className="admin-activity">

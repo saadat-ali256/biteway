@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { apiAssetUrl } from "@/services/apiClient";
 import { AssetImage } from "@/components/common/AssetImage";
@@ -86,6 +86,7 @@ export function RestaurantProfileEditor({ dashboard, adminRestaurantId, onUpdate
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const syncedRestaurantIdRef = useRef(dashboard.restaurant.id);
 
   function updateProfile(input: Partial<RestaurantProfileInput>) {
     return adminRestaurantId
@@ -94,6 +95,10 @@ export function RestaurantProfileEditor({ dashboard, adminRestaurantId, onUpdate
   }
 
   useEffect(() => {
+    if (syncedRestaurantIdRef.current === dashboard.restaurant.id) {
+      return;
+    }
+    syncedRestaurantIdRef.current = dashboard.restaurant.id;
     setName(dashboard.restaurant.name);
     setDescription(dashboard.restaurant.description ?? "");
     setAddress(dashboard.restaurant.address);

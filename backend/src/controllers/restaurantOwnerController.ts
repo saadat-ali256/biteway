@@ -102,7 +102,7 @@ function parseProfileImage(value: unknown, kind: "LOGO" | "COVER"): RestaurantDo
 
 export async function submitRestaurantApplication(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const user = await User.findById(ownerId(req)).select("+passwordHash").lean();
+    const user = await User.findById(ownerId(req)).select("role emailVerified status").lean();
     if (!user || (user.role !== "RESTAURANT_OWNER" && user.role !== "RESTAURANT")) {
       throw new AuthError(403, "FORBIDDEN", "Restaurant owner access is required.");
     }

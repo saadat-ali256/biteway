@@ -35,6 +35,7 @@ const CUSTOMER_PREFIXES = [
   "/search",
   "/menu",
   "/restaurants",
+  "/deals",
   "/cart",
   "/checkout",
   "/orders",
@@ -76,6 +77,11 @@ export function FoodAssistantWidget({ hideFab = false }: { hideFab?: boolean }) 
   const [inputText, setInputText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [lastFailedPrompt, setLastFailedPrompt] = useState("");
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState("");
+  const [deletingId, setDeletingId] = useState("");
+  const submitLockRef = useRef(false);
 
   const [budgetDollars, setBudgetDollars] = useState("");
   const [cuisine, setCuisine] = useState("");
@@ -102,11 +108,15 @@ export function FoodAssistantWidget({ hideFab = false }: { hideFab?: boolean }) 
       setConversations([]);
       return;
     }
+    setHistoryLoading(true);
+    setHistoryError("");
     try {
       const list = await listAssistantConversations();
       setConversations(list);
-    } catch {
-      // Ignore non-blocking history error
+    } catch (err) {
+      setHistoryError(err instanceof Error ? err.message : "Unable to load saved chats.");
+    } finally {
+      setHistoryLoading(false);
     }
   }, [user]);
 
@@ -146,8 +156,10 @@ export function FoodAssistantWidget({ hideFab = false }: { hideFab?: boolean }) 
 
   async function submitPrompt(rawText: string) {
     const trimmed = rawText.trim();
-    if (trimmed.length < 2 || busy) return;
+    if (trimmed.length < 2 || busy || submitLockRef.current) return;
+    submitLockRef.current = true;
     setError("");
+    setLastFailedPrompt("");
 
     const userMsg: UiMessage = { id: `u-${Date.now()}`, role: "user", text: trimmed };
     const nextHistory = messages.slice(-6).map((m) => ({ role: m.role, text: m.text }));
@@ -190,8 +202,11 @@ export function FoodAssistantWidget({ hideFab = false }: { hideFab?: boolean }) 
       ]);
       if (user) void loadConversations();
     } catch (err) {
+      setLastFailedPrompt(trimmed);
+      setInputText(trimmed);
       setError(err instanceof Error ? err.message : "Unable to reach BiteWay AI Food Assistant.");
     } finally {
+      submitLockRef.current = false;
       setBusy(false);
     }
   }
@@ -227,6 +242,8 @@ export function FoodAssistantWidget({ hideFab = false }: { hideFab?: boolean }) 
   }
 
   async function handleDeleteConversation(id: string) {
+    if (deletingId) return;
+    setDeletingId(id);
     try {
       await deleteAssistantConversation(id);
       setConversations((prev) => prev.filter((c) => c.id !== id));
@@ -236,6 +253,8 @@ export function FoodAssistantWidget({ hideFab = false }: { hideFab?: boolean }) 
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to delete conversation.");
+    } finally {
+      setDeletingId("");
     }
   }
 
@@ -351,7 +370,14 @@ export function FoodAssistantWidget({ hideFab = false }: { hideFab?: boolean }) 
           {showHistory && user ? (
             <div className="bw-ai-body">
               <strong className="bw-ai-history-title">Saved Conversations</strong>
-              {conversations.length === 0 && (
+              {historyLoading && <p className="bw-ai-history-empty" role="status">Loading saved chats…</p>}
+              {!historyLoading && historyError && (
+                <div className="bw-ai-msg bw-ai-msg--assistant bw-ai-msg--error" role="alert">
+                  <span>{historyError}</span>{" "}
+                  <button type="button" className="bw-ai-chip" onClick={() => void loadConversations()}>Retry</button>
+                </div>
+              )}
+              {!historyLoading && !historyError && conversations.length === 0 && (
                 <p className="bw-ai-history-empty">No saved chats yet. Ask a food question to begin.</p>
               )}
               {conversations.map((conv) => (
@@ -370,10 +396,11 @@ export function FoodAssistantWidget({ hideFab = false }: { hideFab?: boolean }) 
                   <button
                     type="button"
                     className="bw-ai-chip"
+                    disabled={deletingId === conv.id}
                     aria-label={`Delete conversation ${conv.title}`}
                     onClick={() => void handleDeleteConversation(conv.id)}
                   >
-                    Delete
+                    {deletingId === conv.id ? "…" : "Delete"}
                   </button>
                 </div>
               ))}
@@ -446,7 +473,7 @@ export function FoodAssistantWidget({ hideFab = false }: { hideFab?: boolean }) 
                       {msg.recommendedDishes.map((dish) => (
                         <Link
                           key={dish.id}
-                          href={`/restaurants/${encodeURIComponent(dish.restaurantId)}`}
+                          href={`/restaurants/${encodeURIComponent(dish.restaurantId)}?item=${encodeURIComponent(dish.id)}`}
                           className="bw-ai-rec-card"
                         >
                           <div className="bw-ai-rec-meta">
@@ -505,7 +532,12 @@ export function FoodAssistantWidget({ hideFab = false }: { hideFab?: boolean }) 
 
               {error && (
                 <div className="bw-ai-msg bw-ai-msg--assistant bw-ai-msg--error" role="alert">
-                  {error}
+                  <span>{error}</span>
+                  {lastFailedPrompt && (
+                    <button type="button" className="bw-ai-chip" onClick={() => void submitPrompt(lastFailedPrompt)}>
+                      Retry
+                    </button>
+                  )}
                 </div>
               )}
             </div>

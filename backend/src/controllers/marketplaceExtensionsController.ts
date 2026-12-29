@@ -46,6 +46,7 @@ import {
   addUserSupportMessage,
   createSupportTicket,
   escalateSupportTicket,
+  getUserSupportTicketById,
   listAdminSupportTickets,
   listUserSupportTickets,
   replyAdminSupportTicket
@@ -429,7 +430,15 @@ export async function patchAdminDeal(req: Request, res: Response, next: NextFunc
 export async function getUserSupportTickets(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const { userId } = requireUser(req);
-    res.json({ success: true, message: "Support tickets retrieved.", data: await listUserSupportTickets(userId) });
+    const status = typeof req.query.status === "string" ? req.query.status.trim().toUpperCase() : undefined;
+    res.json({ success: true, message: "Support tickets retrieved.", data: await listUserSupportTickets(userId, status) });
+  } catch (error) { next(error); }
+}
+
+export async function getUserSupportTicket(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { userId } = requireUser(req);
+    res.json({ success: true, message: "Support ticket retrieved.", data: await getUserSupportTicketById(userId, req.params.ticketId) });
   } catch (error) { next(error); }
 }
 
@@ -457,9 +466,10 @@ export async function postEscalateSupportTicket(req: Request, res: Response, nex
   } catch (error) { next(error); }
 }
 
-export async function getAdminSupportTickets(_req: Request, res: Response, next: NextFunction): Promise<void> {
+export async function getAdminSupportTickets(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    res.json({ success: true, message: "Support tickets retrieved.", data: await listAdminSupportTickets() });
+    const status = typeof req.query.status === "string" ? req.query.status.trim().toUpperCase() : undefined;
+    res.json({ success: true, message: "Support tickets retrieved.", data: await listAdminSupportTickets(status) });
   } catch (error) { next(error); }
 }
 

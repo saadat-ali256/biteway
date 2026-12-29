@@ -6,6 +6,7 @@ import { AdminAuditLog } from "../models/AdminAuditLog";
 import { Delivery } from "../models/Delivery";
 import { CustomerDeliveryLocation } from "../models/CustomerDeliveryLocation";
 import { DeliveryHistory } from "../models/DeliveryHistory";
+import { MenuItem } from "../models/MenuItem";
 import { Order } from "../models/Order";
 import { PaymentHistory } from "../models/PaymentHistory";
 import { Restaurant } from "../models/Restaurant";
@@ -298,6 +299,14 @@ async function completeCancellation(orderId: string, lock: any) {
     if (current?.status !== "CANCELLED") {
       throw new RiderError(409, "INVALID_STATUS_TRANSITION", "Order changed before cancellation could be finalized. Retry the same cancellation request.");
     }
+  }
+  if (finalized) {
+    await Promise.all((finalized.items ?? []).map((item: any) =>
+      MenuItem.updateOne(
+        { _id: item.menuItemId, stockQuantity: { $type: "number" } as any },
+        { $inc: { stockQuantity: Number(item.quantity || 0) } }
+      )
+    ));
   }
   await releaseCouponUsageForOrder(orderId);
   await notifySafely(`order-cancelled:${orderId}`, () => notifyCancellation(orderId, lock.actorId.toString()));

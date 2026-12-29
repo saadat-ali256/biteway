@@ -39,8 +39,9 @@ export function FloatingLiveChatWidget() {
 
   useEffect(() => {
     if (!user || user.role === "SUPER_ADMIN" || user.role === "ADMIN") return;
+    if (pathname?.startsWith("/login") || pathname?.startsWith("/register") || pathname?.startsWith("/chat")) return;
     prefetchMyConversations(user.id);
-  }, [user]);
+  }, [pathname, user]);
   const [requestToken, setRequestToken] = useState(0);
   const [initialConversationId, setInitialConversationId] = useState<string | undefined>(undefined);
   const [autoOpenParams, setAutoOpenParams] = useState<{
@@ -117,7 +118,7 @@ export function FloatingLiveChatWidget() {
     return () => document.removeEventListener("pointerdown", onOutsidePointerDown);
   }, [open]);
 
-  if (!open || pathname?.startsWith("/admin/support")) return null;
+  if (!open || pathname?.startsWith("/admin/support") || pathname?.startsWith("/chat")) return null;
 
   const heading = headerTitleForChannel(autoOpenParams?.channelType);
 
@@ -146,7 +147,11 @@ export function FloatingLiveChatWidget() {
         {!user ? (
           <div className="bw-livechat-login-box">
             <p>Sign in to view or start your Rider, Restaurant, and Support chats.</p>
-            <Link className="commerce-action" href="/login" onClick={() => setOpen(false)}>
+            <Link
+              className="commerce-action"
+              href={`/login?next=${encodeURIComponent(pathname || "/")}`}
+              onClick={() => setOpen(false)}
+            >
               Sign in
             </Link>
           </div>

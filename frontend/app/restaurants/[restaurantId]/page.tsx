@@ -188,8 +188,8 @@ export default function RestaurantMenuPage() {
     try {
       const result = await toggleFavoriteRestaurant(restaurantId);
       setFavoriteRestaurantIds(result.favoriteRestaurantIds);
-    } catch {
-      // ignore transient error
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to update favorite restaurant.");
     } finally {
       setFavoriteBusy(false);
     }
@@ -201,8 +201,8 @@ export default function RestaurantMenuPage() {
     try {
       const result = await toggleFavoriteMenuItem(menuItemId);
       setFavoriteMenuItemIds(result.favoriteMenuItemIds);
-    } catch {
-      // ignore transient error
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to update favorite dish.");
     } finally {
       setFavoriteBusy(false);
     }

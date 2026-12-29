@@ -27,7 +27,7 @@ export function StickyCartBar() {
   );
 
   useEffect(() => {
-    if (loading || !user || user.role !== "CUSTOMER") {
+    if (!visibleRoute || loading || !user || user.role !== "CUSTOMER") {
       setCart(null);
       return;
     }
@@ -56,7 +56,7 @@ export function StickyCartBar() {
       controller.abort();
       window.removeEventListener(CUSTOMER_CART_UPDATED_EVENT, onUpdated);
     };
-  }, [loading, user]);
+    }, [loading, user?.id, user?.role, visibleRoute]);
 
   if (!visibleRoute || !cart || cart.items.length === 0) return null;
   const itemCount = cart.items.reduce((sum, entry) => sum + entry.quantity, 0);
@@ -76,7 +76,7 @@ export function StickyCartBar() {
         </span>
       </span>
       <span className="bw-sticky-cart-cta">
-        <ShoppingBag size={15} style={{ verticalAlign: "middle", marginRight: 5 }} aria-hidden="true" />
+        <ShoppingBag size={15} className="bw-sticky-cart-icon" aria-hidden="true" />
         View Cart →
       </span>
     </Link>

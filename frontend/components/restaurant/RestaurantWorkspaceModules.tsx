@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import { apiClient } from "@/services/apiClient";
 import {
   addOwnedStaff,
@@ -47,6 +48,9 @@ export function RestaurantWorkspaceModules({
   section: "inventory" | "promotions" | "marketing" | "reviews" | "staff";
   adminRestaurantId?: string;
 }) {
+  const router = useRouter();
+  const marketingFileInputRef = useRef<HTMLInputElement | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
   const [menuItems, setMenuItems] = useState<MenuItemRow[]>([]);
   const [stockDrafts, setStockDrafts] = useState<Record<string, string>>({});
   const [deals, setDeals] = useState<PromotionalDeal[]>([]);
@@ -94,6 +98,10 @@ export function RestaurantWorkspaceModules({
     setLoading(true);
     setError("");
     setNotice("");
+    if (adminRestaurantId && section !== "inventory") {
+      setLoading(false);
+      return;
+    }
     if (section === "inventory") {
       const path = adminRestaurantId
         ? `/api/admin/restaurants/${encodeURIComponent(adminRestaurantId)}/management/menu`
@@ -111,9 +119,7 @@ export function RestaurantWorkspaceModules({
         .catch((e) => setError(e instanceof Error ? e.message : "Unable to load inventory."))
         .finally(() => setLoading(false));
     } else if (section === "promotions") {
-      const menuPath = adminRestaurantId
-        ? `/api/admin/restaurants/${encodeURIComponent(adminRestaurantId)}/management/menu`
-        : "/api/restaurant-owner/menu";
+      const menuPath = "/api/restaurant-owner/menu";
       Promise.all([
         listOwnedDeals(),
         listOwnedCoupons().catch(() => []),
@@ -142,9 +148,20 @@ export function RestaurantWorkspaceModules({
         .catch((e) => setError(e instanceof Error ? e.message : "Unable to load staff."))
         .finally(() => setLoading(false));
     }
-  }, [adminRestaurantId, section]);
+  }, [adminRestaurantId, reloadTick, section]);
 
   if (loading) return <p role="status">Loading {section}…</p>;
+
+  if (adminRestaurantId && section !== "inventory") {
+    return (
+      <section className="owner-breakdown-panel">
+        <div className="owner-breakdown-heading">
+          <h3>Owner-only section</h3>
+          <span>Promotions, marketing, reviews, and staff are managed directly by the restaurant owner.</span>
+        </div>
+      </section>
+    );
+  }
 
   if (section === "inventory") {
     const trackedCount = menuItems.filter((i) => i.stockQuantity !== null && i.stockQuantity !== undefined).length;
@@ -155,7 +172,7 @@ export function RestaurantWorkspaceModules({
         <h3>Menu Inventory</h3>
         <span>Leave stock blank for unlimited availability</span>
       </div>
-      <div className="bw-kpi-grid" aria-label="Inventory summary" style={{ marginBottom: 14 }}>
+      <div className="bw-kpi-grid" aria-label="Inventory summary">
         <article className="bw-kpi-card"><span>MENU ITEMS</span><strong>{menuItems.length}</strong><small>Managed dishes</small></article>
         <article className="bw-kpi-card"><span>STOCK TRACKED</span><strong>{trackedCount}</strong><small>Limited quantity caps</small></article>
         <article className="bw-kpi-card"><span>LOW STOCK ALERTS</span><strong>{lowStockCount}</strong><small>At or below threshold</small></article>
@@ -220,7 +237,7 @@ export function RestaurantWorkspaceModules({
         <h3>Promotions &amp; Paid Deals</h3>
         <span>Pay &amp; activate to feature your restaurant on Homepage Deals &amp; apply % off to all your dishes</span>
       </div>
-      <div className="bw-kpi-grid" aria-label="Promotions summary" style={{ marginBottom: 14 }}>
+      <div className="bw-kpi-grid" aria-label="Promotions summary">
         <article className="bw-kpi-card"><span>PAID DEALS</span><strong>{deals.length}</strong><small>Total deal campaigns</small></article>
         <article className="bw-kpi-card"><span>ACTIVE DEALS</span><strong>{activeDealsCount}</strong><small>Live on Homepage Deals</small></article>
         <article className="bw-kpi-card"><span>COUPON CODES</span><strong>{promoCoupons.length}</strong><small>Restaurant voucher codes</small></article>
@@ -292,7 +309,7 @@ export function RestaurantWorkspaceModules({
             </button>
             {deal.paymentStatus === "UNPAID" && (
               <button type="button" className="owner-action-pill" disabled={busy} onClick={() => {
-                window.location.assign(`/restaurant/promotions/payment?deal_id=${encodeURIComponent(deal.id)}`);
+                router.push(`/restaurant/promotions/payment?deal_id=${encodeURIComponent(deal.id)}`);
               }}>Pay &amp; activate</button>
             )}
           </div>
@@ -373,13 +390,18 @@ export function RestaurantWorkspaceModules({
           {isFull ? `Slot is full (${activeCount}/${maxSlots} active)` : `${activeCount}/${maxSlots} slots active · ${maxSlots - activeCount} free`}
         </span>
       </div>
-      <div className="bw-kpi-grid" aria-label="Marketing summary" style={{ marginBottom: 14 }}>
+      <div className="bw-kpi-grid" aria-label="Marketing summary">
         <article className="bw-kpi-card"><span>PLATFORM CAPACITY</span><strong>{activeCount}/{maxSlots}</strong><small>Active homepage slots</small></article>
         <article className="bw-kpi-card"><span>OPEN SLOTS</span><strong>{Math.max(0, maxSlots - activeCount)}</strong><small>Available to book</small></article>
         <article className="bw-kpi-card"><span>YOUR CAMPAIGNS</span><strong>{slotsList.length}</strong><small>Total booked slots</small></article>
         <article className="bw-kpi-card"><span>LIVE NOW</span><strong>{liveOwnSlots}</strong><small>Shown on homepage</small></article>
       </div>
-      {error && <p className="owner-operations-error" role="alert">{error}</p>}
+      {error && (
+        <p className="owner-operations-error" role="alert">
+          {error}{" "}
+          <button type="button" className="owner-action-pill" onClick={() => setReloadTick((prev) => prev + 1)}>Try again</button>
+        </p>
+      )}
       {notice && <p className="owner-operations-success" role="status">{notice}</p>}
       {isFull && (
         <p className="owner-operations-error" role="status">
@@ -410,6 +432,7 @@ export function RestaurantWorkspaceModules({
           setMarketingTitle("");
           setMarketingWeeks("1");
           setMarketingFile(null);
+          if (marketingFileInputRef.current) marketingFileInputRef.current.value = "";
           setNotice(`Marketing slot created for ${weeks} week${weeks === 1 ? "" : "s"} ($${weeks * 10}.00). Click Pay & activate to go live.`);
         } catch (err) {
           setError(err instanceof Error ? err.message : "Unable to create marketing slot.");
@@ -419,13 +442,18 @@ export function RestaurantWorkspaceModules({
       }}>
         <label>Title<input value={marketingTitle} onChange={(e) => setMarketingTitle(e.target.value)} minLength={3} maxLength={120} placeholder="e.g. Weekend Family Combo" required /></label>
         <label>Placement type
-          <select value={marketingMediaType} onChange={(e) => { setMarketingMediaType(e.target.value as "IMAGE" | "VIDEO"); setMarketingFile(null); }}>
+          <select value={marketingMediaType} onChange={(e) => {
+            setMarketingMediaType(e.target.value as "IMAGE" | "VIDEO");
+            setMarketingFile(null);
+            if (marketingFileInputRef.current) marketingFileInputRef.current.value = "";
+          }}>
             <option value="IMAGE">Highlight Image (Promotions &amp; highlights)</option>
             <option value="VIDEO">Ad Video (Homepage video)</option>
           </select>
         </label>
         <label>{marketingMediaType === "VIDEO" ? "Upload video (MP4/WebM)" : "Upload image (JPG/PNG/WebP)"}
           <input
+            ref={marketingFileInputRef}
             type="file"
             accept={marketingMediaType === "VIDEO" ? "video/mp4,video/webm" : "image/jpeg,image/png,image/webp"}
             onChange={(e) => setMarketingFile(e.target.files?.[0] ?? null)}
@@ -475,7 +503,7 @@ export function RestaurantWorkspaceModules({
                   className="owner-primary"
                   disabled={busy || isFull}
                   onClick={() => {
-                    window.location.assign(`/restaurant/marketing/payment?slot_id=${encodeURIComponent(slot.id)}`);
+                    router.push(`/restaurant/marketing/payment?slot_id=${encodeURIComponent(slot.id)}`);
                   }}
                 >
                   {isFull ? "Slot is full" : "Pay & activate"}
@@ -496,13 +524,17 @@ export function RestaurantWorkspaceModules({
         <h3>Customer Reviews</h3>
         <span>{reviews.length} reviews</span>
       </div>
-      <div className="bw-kpi-grid" aria-label="Reviews summary" style={{ marginBottom: 14 }}>
+      <div className="bw-kpi-grid" aria-label="Reviews summary">
         <article className="bw-kpi-card"><span>TOTAL REVIEWS</span><strong>{reviews.length}</strong><small>Verified order feedback</small></article>
         <article className="bw-kpi-card"><span>AVERAGE RATING</span><strong>{avgRating}</strong><small>Out of 5.0 stars</small></article>
         <article className="bw-kpi-card"><span>NEEDS REPLY</span><strong>{awaitingReply}</strong><small>Open customer feedback</small></article>
-        <article className="bw-kpi-card"><span>RESTAURANT COUPONS</span><strong>{coupons.length}</strong><small>Active loyalty offers</small></article>
       </div>
-      {error && <p className="owner-operations-error" role="alert">{error}</p>}
+      {error && (
+        <p className="owner-operations-error" role="alert">
+          {error}{" "}
+          <button type="button" className="owner-action-pill" onClick={() => setReloadTick((prev) => prev + 1)}>Try again</button>
+        </p>
+      )}
       {notice && <p className="owner-operations-success" role="status">{notice}</p>}
       {reviews.length === 0 ? <p>No customer reviews have been submitted yet.</p> : reviews.map((rev) => (
         <article className="owner-breakdown-row bw-col-gap" key={rev.id}>
@@ -537,64 +569,6 @@ export function RestaurantWorkspaceModules({
               }}>Reply</button>
             </div>
           )}
-        </article>
-      ))}
-      <div className="owner-breakdown-heading csp-inline-fdc870e16426" >
-        <h3>Restaurant Coupon Codes</h3>
-        <span>Valid only at your restaurant</span>
-      </div>
-      <form className="owner-payout-form" onSubmit={async (e: FormEvent) => {
-        e.preventDefault();
-        setBusy(true);
-        setError("");
-        setNotice("");
-        try {
-          const valNum = couponType === "PERCENT" ? Math.round(Number(couponValue)) : Math.round(Number(couponValue) * 100);
-          const created = await createOwnedCoupon({
-            code: couponCode.trim().toUpperCase(),
-            discountType: couponType,
-            discountValue: valNum,
-            minOrderCents: Math.round((Number(couponMinDollars) || 0) * 100),
-            ...(couponLimit.trim() ? { usageLimit: Math.round(Number(couponLimit)) } : {})
-          });
-          setCoupons((prev) => [created, ...prev]);
-          setCouponCode("");
-          setNotice(`Coupon ${created.code} created.`);
-        } catch (err) {
-          setError(err instanceof Error ? err.message : "Unable to create coupon.");
-        } finally {
-          setBusy(false);
-        }
-      }}>
-        <label>Code<input value={couponCode} onChange={(e) => setCouponCode(e.target.value)} minLength={3} maxLength={40} placeholder="SAVE15" required /></label>
-        <label>Type
-          <select value={couponType} onChange={(e) => setCouponType(e.target.value as typeof couponType)}>
-            <option value="PERCENT">Percent %</option>
-            <option value="FIXED_CENTS">Fixed USD ($)</option>
-          </select>
-        </label>
-        <label>{couponType === "PERCENT" ? "Percent" : "Amount (USD)"}<input type="number" min="1" step={couponType === "PERCENT" ? "1" : "0.01"} value={couponValue} onChange={(e) => setCouponValue(e.target.value)} required /></label>
-        <label>Min order (USD)<input type="number" min="0" step="0.01" value={couponMinDollars} onChange={(e) => setCouponMinDollars(e.target.value)} /></label>
-        <label>Usage limit<input type="number" min="1" placeholder="Unlimited" value={couponLimit} onChange={(e) => setCouponLimit(e.target.value)} /></label>
-        <button type="submit" className="owner-primary" disabled={busy}>{busy ? "Creating…" : "Create coupon"}</button>
-      </form>
-      {coupons.length === 0 ? <p>No restaurant coupon codes yet.</p> : coupons.map((c) => (
-        <article className="owner-breakdown-row" key={c.id}>
-          <div>
-            <strong>{c.code} · {c.discountType === "PERCENT" ? `${c.discountValue}% off` : `$${(c.discountValue / 100).toFixed(2)} off`}</strong>
-            <small>Min ${(c.minOrderCents / 100).toFixed(2)} · Used {c.usedCount}{c.usageLimit ? `/${c.usageLimit}` : ""} · {c.isActive ? "Active" : "Inactive"}</small>
-          </div>
-          <button type="button" className="owner-action-pill" disabled={busy} onClick={async () => {
-            setBusy(true);
-            try {
-              const updated = await toggleOwnedCoupon(c.id, !c.isActive);
-              setCoupons((prev) => prev.map((row) => (row.id === updated.id ? { ...row, isActive: updated.isActive } : row)));
-            } catch (err) {
-              setError(err instanceof Error ? err.message : "Unable to toggle coupon.");
-            } finally {
-              setBusy(false);
-            }
-          }}>{c.isActive ? "Deactivate" : "Activate"}</button>
         </article>
       ))}
     </section>;

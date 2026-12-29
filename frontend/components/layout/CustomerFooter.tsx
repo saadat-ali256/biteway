@@ -11,12 +11,21 @@ const CUSTOMER_ROUTES = [
   "/menu",
   "/restaurants",
   "/deals",
+  "/search",
+  "/chat",
   "/community",
   "/cart",
   "/checkout",
   "/orders",
   "/account",
   "/support",
+  "/about",
+  "/contact",
+  "/privacy",
+  "/terms",
+  "/refund-policy",
+  "/cancellation-policy",
+  "/delivery-policy"
 ];
 
 export function CustomerFooter({ footerText, homepage = false }: { footerText?: string; homepage?: boolean }) {
@@ -93,25 +102,29 @@ export function CustomerFooter({ footerText, homepage = false }: { footerText?: 
           <nav aria-label="Explore BiteWay">
             <Link href="/restaurants">Restaurants</Link>
             <Link href="/menu">Browse menu</Link>
+            <Link href="/deals">Deals &amp; offers</Link>
             <Link href="/search">Search</Link>
-            <Link href="/community">Food Community</Link>
+            <Link href="/about">About BiteWay</Link>
           </nav>
         </div>
         <div className="homepage-footer-column">
-          <h2>Help &amp; partners</h2>
-          <nav aria-label="Help and partner links">
+          <h2>Help &amp; policies</h2>
+          <nav aria-label="Help and policy links">
             <Link href="/support">Support &amp; FAQs</Link>
-            <Link href="/orders">Track an order</Link>
-            <Link href="/restaurant/register">Become a restaurant partner</Link>
-            <Link href="/rider/register">Become a rider</Link>
+            <Link href="/contact">Contact us</Link>
+            <Link href="/refund-policy">Refund policy</Link>
+            <Link href="/cancellation-policy">Cancellation policy</Link>
+            <Link href="/delivery-policy">Delivery policy</Link>
           </nav>
         </div>
         <div className="homepage-footer-column">
-          <h2>Community</h2>
-          <nav aria-label="BiteWay social links">
-            <Link href="/community">Join the community</Link>
-            <Link href="/community/hashtags">Trending food</Link>
-            <Link href="/community/liked">Popular posts</Link>
+          <h2>Partners &amp; legal</h2>
+          <nav aria-label="Partner and legal links">
+            <Link href="/restaurant/register">Restaurant partner</Link>
+            <Link href="/rider/register">Rider partner</Link>
+            <Link href="/community">Food Community</Link>
+            <Link href="/privacy">Privacy Policy</Link>
+            <Link href="/terms">Terms &amp; Conditions</Link>
           </nav>
         </div>
         <section className="homepage-footer-newsletter" aria-labelledby="homepage-newsletter-title">
@@ -147,13 +160,18 @@ export function CustomerFooter({ footerText, homepage = false }: { footerText?: 
         <nav aria-label="Footer navigation">
           <Link href="/menu">Menu</Link>
           <Link href="/restaurants">Restaurants</Link>
+          <Link href="/deals">Deals</Link>
           <Link href="/search">Search</Link>
-          <Link href="/community">Community</Link>
-          <Link href="/#deals">Deals</Link>
           <Link href="/orders">Track order</Link>
           <Link href={dashboardUrl}>{user && user.role !== "CUSTOMER" ? "Dashboard" : "Account"}</Link>
           <Link href="/support">Support</Link>
-          <Link href="/cart">Cart</Link>
+          <Link href="/about">About</Link>
+          <Link href="/contact">Contact</Link>
+          <Link href="/refund-policy">Refund policy</Link>
+          <Link href="/cancellation-policy">Cancellation</Link>
+          <Link href="/delivery-policy">Delivery</Link>
+          <Link href="/privacy">Privacy</Link>
+          <Link href="/terms">Terms</Link>
         </nav>
       </div>
       <div className="customer-footer-bottom">

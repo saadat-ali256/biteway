@@ -763,6 +763,16 @@ dialog.bw-custom-dialog::backdrop {
   flex-shrink: 0;
 }
 
+.bw-sticky-cart-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bw-sticky-cart-icon {
+  flex-shrink: 0;
+}
+
 .bw-sticky-cart-meta {
   min-width: 0;
 }

@@ -162,6 +162,7 @@ export function AdminRestaurantsPage() {
   async function openDetails(restaurant: AdminRestaurant) {
     setSelectedId(restaurant._id);
     setDetails(null);
+    setDocumentViewerUrl((prev) => { if (prev) URL.revokeObjectURL(prev); return ""; });
     setDetailsError("");
     setLocationError("");
     setDetailsLoading(true);
@@ -249,11 +250,27 @@ export function AdminRestaurantsPage() {
     setDocumentViewerMime(mimeType);
     try {
       const blob = await apiClient.getBlob(`/api/admin/restaurants/${encodeURIComponent(restaurantId)}/documents/${encodeURIComponent(documentId)}`);
-      setDocumentViewerUrl(URL.createObjectURL(blob));
+      const nextUrl = URL.createObjectURL(blob);
+      setDocumentViewerUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return nextUrl;
+      });
     } catch (requestError) {
       setDocumentViewerError(requestError instanceof Error ? requestError.message : "Document unavailable.");
     }
   }
+
+  useEffect(() => {
+    if (!selectedId && !action) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        if (action && !actionBusy) setAction(null);
+        else if (selectedId) setSelectedId("");
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [action, actionBusy, selectedId]);
 
   function beginAction(kind: "approve" | "reject" | "suspend" | "reactivate", restaurant: AdminRestaurant) {
     setAction(kind);

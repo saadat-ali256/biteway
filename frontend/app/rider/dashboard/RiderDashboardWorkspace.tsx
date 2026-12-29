@@ -11,7 +11,7 @@ import { useMobileDrawerEffect } from "@/utils/useMobileDrawerEffect";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
 const RiderPayoutsPanel = dynamic(
   () => import("@/components/rider/RiderPayoutsPanel").then((m) => m.RiderPayoutsPanel),
-  { loading: () => <WorkspaceLoadingSkeleton label="Loading earnings walletâ€¦" /> }
+  { loading: () => <WorkspaceLoadingSkeleton label="Loading earnings wallet…" /> }
 );
 const RiderDeliveryMap = dynamic(
   () => import("@/components/rider/RiderDeliveryMap").then((m) => m.RiderDeliveryMap),
@@ -241,6 +241,8 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
   const [earnings, setEarnings] = useState<RiderEarningsSummary | null>(null);
   const [earningsPeriod, setEarningsPeriod] = useState<"7d" | "30d" | "all">("30d");
   const [earningsLoading, setEarningsLoading] = useState(false);
+  const [earningsError, setEarningsError] = useState("");
+  const [earningsRetry, setEarningsRetry] = useState(0);
   const [proofNote, setProofNote] = useState("");
   const [proofFile, setProofFile] = useState<File | null>(null);
   const [deliveryModeOpen, setDeliveryModeOpen] = useState(false);
@@ -275,6 +277,8 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
   const [error, setError] = useState("");
   const [documentUrl, setDocumentUrl] = useState("");
   const [documentName, setDocumentName] = useState("");
+  const [documentMimeType, setDocumentMimeType] = useState("");
+  const [documentError, setDocumentError] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -373,14 +377,21 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
     if (sessionLoading || user?.role !== "RIDER" || !dashboard || dashboard.profile.status !== "APPROVED") return;
     const controller = new AbortController();
     setEarningsLoading(true);
+    setEarningsError("");
     getRiderEarnings(earningsPeriod, controller.signal)
       .then(setEarnings)
-      .catch(() => {})
+      .catch((requestError) => {
+        if (!controller.signal.aborted && !(requestError instanceof Error && requestError.name === "AbortError")) {
+          if (!handleSessionError(requestError)) {
+            setEarningsError(requestError instanceof Error ? requestError.message : "Unable to load earnings summary.");
+          }
+        }
+      })
       .finally(() => {
         if (!controller.signal.aborted) setEarningsLoading(false);
       });
     return () => controller.abort();
-  }, [dashboard, earningsPeriod, cashLedgerReload, sessionLoading, user]);
+  }, [dashboard, earningsPeriod, earningsRetry, cashLedgerReload, handleSessionError, sessionLoading, user]);
 
   useEffect(() => {
     if (user?.role !== "RIDER") return;
@@ -501,7 +512,11 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
     void refreshOpenDeliveryRequests().finally(() => {
       if (active) setOpenDeliveryRequestsLoading(false);
     });
-    const timer = window.setInterval(() => void refreshOpenDeliveryRequests(false), 5000);
+    const timer = window.setInterval(() => {
+      if (typeof document === "undefined" || !document.hidden) {
+        void refreshOpenDeliveryRequests(false);
+      }
+    }, 5000);
     const socket = acquireSharedSocket();
     const onRequestPoolUpdate = () => void refreshOpenDeliveryRequests(false);
     socket.on("rider:open-requests-updated", onRequestPoolUpdate);
@@ -812,13 +827,15 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
   }
 
   async function viewDocument(documentId: string, name: string) {
+    setDocumentError("");
     try {
       const blob = await getRiderDocument(documentId);
       setDocumentName(name);
+      setDocumentMimeType(blob.type || "");
       setDocumentUrl(URL.createObjectURL(blob));
     } catch (requestError) {
       if (!handleSessionError(requestError)) {
-        setError(requestError instanceof Error ? requestError.message : "Unable to open document.");
+        setDocumentError(requestError instanceof Error ? requestError.message : "Unable to open document.");
       }
     }
   }
@@ -1144,7 +1161,7 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
       setCurrentDelivery((current) => terminal ? null : {
         ...updated,
         riderLocationSharingEnabled: Boolean(updated.riderLocationSharingEnabled || current?.riderLocationSharingEnabled),
-        destinationLocation: current?.orderId === updated.orderId ? current.destinationLocation : null
+        destinationLocation: updated.destinationLocation ?? (current?.orderId === updated.orderId ? current.destinationLocation : null)
       });
       setFailureReason("");
       setProofNote("");
@@ -1272,7 +1289,7 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
   }
 
   if (sessionLoading || loading) return <WorkspaceLoadingSkeleton label="Loading rider workspace" />;
-  if (error) return <main className="owner-dashboard owner-loading"><h1>Rider account unavailable</h1><p>{error}</p>{signOutError && <p role="alert">{signOutError}</p>}<button className="owner-primary" disabled={signingOut} onClick={() => void signOut()}>{signingOut ? "Signing outâ€¦" : "Sign out"}</button></main>;
+  if (error) return <main className="owner-dashboard owner-loading"><h1>Rider account unavailable</h1><p>{error}</p>{signOutError && <p role="alert">{signOutError}</p>}<button className="owner-primary" disabled={signingOut} onClick={() => void signOut()}>{signingOut ? "Signing out…" : "Sign out"}</button></main>;
   if (!dashboard) return null;
 
   const status = dashboard.profile.status;
@@ -1307,7 +1324,7 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
             ? dashboard.profile.rejectionReason || "Your rider application was rejected by Admin. You can update your details below and resubmit."
             : suspended
               ? "Your rider account is currently suspended. Please contact BiteWay support."
-              : "Aap ka rider account abhi Admin ki taraf se approve nahi hua. Jab Admin aap ki application approve kar dega to aap ka Rider Dashboard yahan open ho jayega."}
+              : "Your rider account is awaiting approval from a BiteWay Super Admin. Your full Rider Dashboard will open here once approved."}
         </p>
         {status === "PENDING" && <RiderDocumentResubmissionForm
           dashboard={dashboard}
@@ -1338,7 +1355,7 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
           }}>
             <label>Phone<input value={resubmitPhone || dashboard.profile.phone} onChange={(e) => setResubmitPhone(e.target.value)} required /></label>
             <label>Address<input value={resubmitAddress || dashboard.profile.address || ""} onChange={(e) => setResubmitAddress(e.target.value)} required /></label>
-            <button type="submit" disabled={resubmitBusy}>{resubmitBusy ? "Resubmittingâ€¦" : "Resubmit rider application"}</button>
+            <button type="submit" disabled={resubmitBusy}>{resubmitBusy ? "Resubmitting…" : "Resubmit rider application"}</button>
             {resubmitNotice && <p className="rider-availability-feedback success" role="status">{resubmitNotice}</p>}
             {resubmitError && <p className="rider-availability-feedback error" role="alert">{resubmitError}</p>}
           </form>
@@ -1477,14 +1494,14 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
           />
         )}
         <section className="rider-today-overview" aria-label="Today's rider overview">
-          <article><span>TODAY'S EARNINGS</span><strong>{earnings ? formatUsdCents(earnings.today.deliveryFeesCents) : earningsLoading ? "â€¦" : "$0.00"}</strong><small>Verified delivery fees</small></article>
-          <article><span>COMPLETED ORDERS</span><strong>{earnings ? earnings.today.deliveredCount : earningsLoading ? "â€¦" : 0}</strong><small>Delivered today (UTC)</small></article>
+          <article><span>TODAY'S EARNINGS</span><strong>{earnings ? formatUsdCents(earnings.today.deliveryFeesCents) : earningsLoading ? "…" : "$0.00"}</strong><small>Verified delivery fees</small></article>
+          <article><span>COMPLETED ORDERS</span><strong>{earnings ? earnings.today.deliveredCount : earningsLoading ? "…" : 0}</strong><small>Delivered today (UTC)</small></article>
           <article><span>ACTIVE DELIVERY</span><strong>{currentDelivery ? `#${currentDelivery.orderReference}` : "None"}</strong><small>{currentDelivery ? currentDelivery.deliveryStatus.replaceAll("_", " ") : "No delivery in progress"}</small></article>
           <article className={availabilityStatus === "ONLINE" ? "online" : ""}><span>AVAILABILITY</span><strong>{availabilityStatus}</strong><small>{availabilityStatus === "ONLINE" ? "Ready for an offer" : availabilityStatus === "BUSY" ? "Delivery in progress" : "Currently unavailable"}</small></article>
         </section>
         <section className="rider-activity-preview" aria-labelledby="rider-recent-activity-title">
-          <header><h2 id="rider-recent-activity-title">Recent activity</h2><a href="#rider-earnings">View earnings</a></header>
-          {earnings?.recentDeliveries.length ? earnings.recentDeliveries.slice(0, 3).map((trip) => <article key={trip.deliveryId}><strong>Order #{trip.orderReference} Â· {trip.restaurantName}</strong><small>{formatUsdCents(trip.deliveryFeeCents)} earned Â· {new Date(trip.deliveredAt).toLocaleString()}</small></article>) : <article><strong>No recent completed deliveries</strong><small>New activity will appear here after your first delivery.</small></article>}
+          <header><h2 id="rider-recent-activity-title">Recent activity</h2><Link href="/rider/dashboard/earnings">View earnings</Link></header>
+          {earnings?.recentDeliveries.length ? earnings.recentDeliveries.slice(0, 3).map((trip) => <article key={trip.deliveryId}><strong>Order #{trip.orderReference} · {trip.restaurantName}</strong><small>{formatUsdCents(trip.deliveryFeeCents)} earned · {new Date(trip.deliveredAt).toLocaleString()}</small></article>) : <article><strong>No recent completed deliveries</strong><small>New activity will appear here after your first delivery.</small></article>}
         </section>
         <section className={`rider-availability-card ${availabilityStatus.toLowerCase()}`} id="rider-overview" aria-labelledby="rider-availability-heading">
           <div className="rider-availability-copy">
@@ -1511,7 +1528,7 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
             onClick={() => void toggleAvailability()}
             disabled={!canGoOnline || availabilityBusy || availabilityStatus === "BUSY"}
             aria-pressed={availabilityStatus === "ONLINE"}
-          >{availabilityBusy ? "Updatingâ€¦" : availabilityStatus === "ONLINE" ? "Go offline" : "Go online"}</button>
+          >{availabilityBusy ? "Updating…" : availabilityStatus === "ONLINE" ? "Go offline" : "Go online"}</button>
           {availabilityNotice && <p className="rider-availability-feedback success" role="status">{availabilityNotice}</p>}
           {availabilityError && <p className="rider-availability-feedback error" role="alert">{availabilityError}</p>}
           {["ONLINE", "BUSY"].includes(availabilityStatus) && <div>
@@ -1902,6 +1919,11 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
           </div>
           {earningsLoading && !earnings ? (
             <p className="rider-cash-ledger-empty" role="status">Loading earnings summary…</p>
+          ) : earningsError ? (
+            <div className="rider-cash-ledger-error" role="alert">
+              <span>{earningsError}</span>
+              <button type="button" onClick={() => setEarningsRetry((c) => c + 1)}>Try again</button>
+            </div>
           ) : earnings ? (
             <>
               <div className="rider-cash-ledger-summary">
@@ -1930,7 +1952,7 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
           ) : (
             <p className="rider-cash-ledger-empty">Earnings summary is available once your rider account is approved.</p>
           )}
-          {earnings && <RiderPayoutsPanel />}
+          {approved && <RiderPayoutsPanel />}
         </section>
         <section className="rider-cash-ledger" id="rider-cash-ledger" aria-labelledby="rider-cash-ledger-heading">
           <div className="rider-cash-ledger-heading"><div><span>COD RECONCILIATION</span><h2 id="rider-cash-ledger-heading">Cash ledger</h2><p>Only confirmed delivery COD collections count toward cash available to return.</p></div><button type="button" className="owner-action-pill" onClick={() => setCashLedgerReload((current) => current + 1)} disabled={cashLedgerLoading}>Refresh</button></div>
@@ -2024,14 +2046,25 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
             }}
           />
           {resubmitNotice && <p className="rider-availability-feedback success" role="status">{resubmitNotice}</p>}
-          <div className="rider-section-heading" style={{ marginTop: 18 }}>
+          <div className="rider-section-heading">
             <div>
               <span>VERIFICATION VAULT</span>
               <h2>Submitted documents</h2>
             </div>
           </div>
+          {documentError && <p className="rider-availability-feedback error" role="alert">{documentError}</p>}
           <div className="restaurant-document-buttons">{documents.map(([label, document]) => <button key={label} type="button" className="restaurant-action-secondary" disabled={!document} onClick={() => document && void viewDocument(document.documentId, document.originalName)}>{document ? `View ${label}` : `${label}: Not submitted`}</button>)}</div>
-          {documentUrl && <div className="rider-document-viewer">{documentName && <button type="button" className="owner-action-pill" onClick={() => setDocumentUrl("")}>Close document</button>}<img src={documentUrl} alt={documentName} /></div>}
+          {documentUrl && (
+            <div className="rider-document-viewer">
+              <div className="bw-row-gap">
+                {documentName && <button type="button" className="owner-action-pill" onClick={() => { setDocumentUrl(""); setDocumentMimeType(""); }}>Close document</button>}
+                <a className="owner-action-pill" href={documentUrl} download={documentName || "rider-document"}>Download</a>
+              </div>
+              {documentMimeType.includes("pdf")
+                ? <iframe src={documentUrl} title={documentName || "Rider document preview"} className="bw-document-iframe" />
+                : <img src={documentUrl} alt={documentName} />}
+            </div>
+          )}
         </section>
         <section className="owner-resubmit" id="rider-delivery-history">
           <div className="rider-section-heading">
@@ -2052,7 +2085,7 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
               ))}
             </div>
           </div>
-          <div className="bw-kpi-grid" aria-label="Delivery history summary" style={{ marginBottom: 14 }}>
+          <div className="bw-kpi-grid" aria-label="Delivery history summary">
             <article className="bw-kpi-card"><span>TOTAL HISTORY</span><strong>{deliveryHistory.length}</strong><small>Past delivery trips</small></article>
             <article className="bw-kpi-card"><span>DELIVERED</span><strong>{deliveryHistory.filter((i) => i.deliveryStatus === "DELIVERED").length}</strong><small>Completed drops</small></article>
             <article className="bw-kpi-card"><span>FAILED / CANCELLED</span><strong>{deliveryHistory.filter((i) => i.deliveryStatus === "FAILED" || i.deliveryStatus === "CANCELLED").length}</strong><small>Closed exceptions</small></article>
@@ -2222,7 +2255,7 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
           }}>
             <label>Phone<input value={resubmitPhone || dashboard.profile.phone} onChange={(e) => setResubmitPhone(e.target.value)} required /></label>
             <label>Address<input value={resubmitAddress || dashboard.profile.address || ""} onChange={(e) => setResubmitAddress(e.target.value)} required /></label>
-            <button type="submit" disabled={resubmitBusy}>{resubmitBusy ? "Resubmittingâ€¦" : "Resubmit rider application"}</button>
+            <button type="submit" disabled={resubmitBusy}>{resubmitBusy ? "Resubmitting…" : "Resubmit rider application"}</button>
             {resubmitNotice && <p className="rider-availability-feedback success" role="status">{resubmitNotice}</p>}
             {resubmitError && <p className="rider-availability-feedback error" role="alert">{resubmitError}</p>}
           </form>

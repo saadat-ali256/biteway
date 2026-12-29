@@ -60,10 +60,12 @@ export default function OrderDetailsPage() {
 
   useEffect(() => {
     if (sessionLoading) return;
-    if (!user) { router.replace("/login"); return; }
+    if (!user) { router.replace(`/login?next=${encodeURIComponent(`/orders/${orderId}`)}`); return; }
     const controller = new AbortController();
     setLoading(true);
     setError("");
+    setPaymentLoading(true);
+    setPaymentError("");
     getCustomerOrder(orderId, controller.signal)
       .then((loadedOrder) => {
         if (!controller.signal.aborted) {
@@ -117,17 +119,26 @@ export default function OrderDetailsPage() {
     };
     void loadRefundRequests(controller.signal);
     const socket = acquireSharedSocket();
+    if (socket.connected) {
+      socket.emit("order:join", { orderId });
+    }
+    const onSocketConnect = () => {
+      socket.emit("order:join", { orderId });
+    };
     const onOrderStatus = (event: unknown) => {
       if (typeof event === "object" && event !== null && (event as { orderId?: string }).orderId === orderId) {
-        getCustomerOrder(orderId).then(setOrder).catch(() => {});
-        getCustomerPaymentDetails(orderId).then(setPayment).catch(() => {});
+        getCustomerOrder(orderId).then((loaded) => { setOrder(loaded); setError(""); }).catch(() => {});
+        getCustomerPaymentDetails(orderId).then((loaded) => { setPayment(loaded); setPaymentError(""); }).catch(() => {});
         void loadRefundRequests();
       }
     };
+    socket.on("connect", onSocketConnect);
     socket.on("order:status", onOrderStatus);
 
     return () => {
       controller.abort();
+      socket.emit("order:leave", { orderId });
+      socket.off("connect", onSocketConnect);
       socket.off("order:status", onOrderStatus);
       releaseSharedSocket();
     };
@@ -140,6 +151,10 @@ export default function OrderDetailsPage() {
     setReorderMessage("");
     try {
       const result = await reorderCustomerOrder(order.id);
+      if (result.addedItems.length === 0) {
+        setReorderError("None of the items from this order are currently available to reorder.");
+        return;
+      }
       const unavailable = result.unavailableItems.map((item) => item.itemName);
       setReorderMessage(unavailable.length
         ? `Available items were added to your cart. Unavailable: ${unavailable.join(", ")}.`
@@ -381,15 +396,29 @@ export default function OrderDetailsPage() {
               {order.delivery && <div><dt>Delivery status</dt><dd>{order.delivery.status?.replaceAll("_", " ")}</dd></div>}
             </dl>
             {paymentLoading && <p className="customer-order-muted" role="status">Loading payment details…</p>}
-            {paymentError && <p className="commerce-error" role="alert">{paymentError}</p>}
+            {paymentError && (
+              <div className="commerce-error" role="alert">
+                <span>{paymentError}</span>{" "}
+                <button type="button" className="commerce-action secondary" onClick={() => setRetryCount((n) => n + 1)}>
+                  Retry
+                </button>
+              </div>
+            )}
             {payment && <p className="customer-order-muted">{payment.instructions}</p>}
             {payment?.collectedAt && <p className="customer-order-muted">Cash recorded {new Date(payment.collectedAt).toLocaleString()}</p>}
             {payment?.cashReturnedAt && <p className="customer-order-muted">Cash return recorded {new Date(payment.cashReturnedAt).toLocaleString()}</p>}
             {payment?.history.length ? <div className="customer-payment-history"><strong>Payment history</strong>{payment.history.map((event, index) => <div key={`${event.eventType}-${index}`}><span>{event.eventType.replaceAll("_", " ")}</span><time>{new Date(event.occurredAt).toLocaleString()}</time></div>)}</div> : null}
             {refundRequestsLoading && <p className="customer-order-muted" role="status">Loading refund history…</p>}
-            {refundRequestsError && <p className="commerce-error" role="alert">{refundRequestsError}</p>}
+            {refundRequestsError && (
+              <div className="commerce-error" role="alert">
+                <span>{refundRequestsError}</span>{" "}
+                <button type="button" className="commerce-action secondary" onClick={() => setRetryCount((n) => n + 1)}>
+                  Retry
+                </button>
+              </div>
+            )}
             {!refundRequestsLoading && !refundRequestsError && refundRequests.length === 0 && <p className="customer-order-muted">No refund history.</p>}
-            {!refundRequestsLoading && !refundRequestsError && refundRequests.length > 0 && <div className="customer-payment-history"><strong>Refund history</strong>{refundRequests.map((refund) => <div key={refund.id}><span>{refund.status.replaceAll("_", " ")} · {amount(refund.amount)}</span><time>{refund.failureReason || refund.reviewReason || new Date(refund.createdAt).toLocaleString()}</time></div>)}</div>}
+            {!refundRequestsLoading && !refundRequestsError && refundRequests.length > 0 && <div className="customer-payment-history"><strong>Refund history</strong>{refundRequests.map((refund) => <div key={refund.id}><span>{refund.status.replaceAll("_", " ")} · {amount(refund.amount)}{(refund.failureReason || refund.reviewReason) ? ` (${refund.failureReason || refund.reviewReason})` : ""}</span><time>{new Date(refund.createdAt).toLocaleString()}</time></div>)}</div>}
             {order.delivery?.rider && <p className="customer-order-rider">Assigned rider <strong>{order.delivery.rider.name}</strong></p>}
             {order.delivery?.failureReason && <p className="commerce-error">Delivery issue: {order.delivery.failureReason}</p>}
             {order.delivery?.deliveredAt && <p className="customer-order-muted">Delivered {new Date(order.delivery.deliveredAt).toLocaleString()}</p>}

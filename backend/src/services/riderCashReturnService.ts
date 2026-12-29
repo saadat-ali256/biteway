@@ -523,11 +523,16 @@ export async function getRestaurantRiderCashReturn(ownerUserId: string, returnId
   const { orderIds } = await getRestaurantOwnerContext(ownerUserId);
   const details = await getAdminRiderCashReturn(returnId);
   const ownedOrderIdSet = new Set(orderIds.map((id) => id.toString()));
-  const hasOwnedAllocation = details.allocations.some((allocation) => ownedOrderIdSet.has(allocation.orderId));
-  if (!hasOwnedAllocation) {
+  const scopedAllocations = details.allocations.filter((allocation) => ownedOrderIdSet.has(allocation.orderId));
+  if (scopedAllocations.length === 0) {
     throw new RiderError(403, "FORBIDDEN", "This cash return does not belong to your restaurant.");
   }
-  return details;
+  const scopedAmount = scopedAllocations.reduce((sum, allocation) => sum + Number(allocation.amount || 0), 0);
+  return {
+    ...details,
+    amount: scopedAmount,
+    allocations: scopedAllocations
+  };
 }
 
 async function applyConfirmCashReturn(
@@ -543,7 +548,12 @@ async function applyConfirmCashReturn(
   const filter: Record<string, unknown> = {
     _id: returnId,
     status: "PENDING",
-    ...(requiredOrderIds ? { "allocations.orderId": { $in: requiredOrderIds } } : {})
+    ...(requiredOrderIds
+      ? {
+          "allocations.orderId": { $in: requiredOrderIds },
+          allocations: { $not: { $elemMatch: { orderId: { $nin: requiredOrderIds } } } }
+        }
+      : {})
   };
   const updated = await RiderCashReturn.findOneAndUpdate(
     filter,
@@ -581,7 +591,12 @@ async function applyRejectCashReturn(
   const filter: Record<string, unknown> = {
     _id: returnId,
     status: "PENDING",
-    ...(requiredOrderIds ? { "allocations.orderId": { $in: requiredOrderIds } } : {})
+    ...(requiredOrderIds
+      ? {
+          "allocations.orderId": { $in: requiredOrderIds },
+          allocations: { $not: { $elemMatch: { orderId: { $nin: requiredOrderIds } } } }
+        }
+      : {})
   };
   const updated = await RiderCashReturn.findOneAndUpdate(
     filter,

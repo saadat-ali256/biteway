@@ -20,17 +20,27 @@ export default function AdminHomepagePage() {
   const [logoutError, setLogoutError] = useState("");
   const [announcement, setAnnouncement] = useState<PlatformAnnouncement>({ enabled: false, text: "", linkUrl: "", tone: "INFO" });
   const [annBusy, setAnnBusy] = useState(false);
+  const [annLoaded, setAnnLoaded] = useState(false);
+  const [annReload, setAnnReload] = useState(0);
   const [annError, setAnnError] = useState("");
   const [annNotice, setAnnNotice] = useState("");
 
   useEffect(() => {
-    getPublicAnnouncement().then(setAnnouncement).catch(() => {});
-  }, []);
+    setAnnError("");
+    getPublicAnnouncement()
+      .then((loaded) => {
+        setAnnouncement(loaded);
+        setAnnLoaded(true);
+      })
+      .catch((err) => {
+        setAnnError(err instanceof Error ? err.message : "Unable to load current platform announcement.");
+      });
+  }, [annReload]);
 
   useEffect(() => {
     if (sessionLoading) return;
     if (!user) {
-      router.replace("/login");
+      router.replace("/login?next=%2Fadmin%2Fhomepage");
       return;
     }
     setForbidden(user.role !== "SUPER_ADMIN" && user.role !== "ADMIN");
@@ -68,7 +78,12 @@ export default function AdminHomepagePage() {
         {logoutError && <p className="admin-error-message" role="alert">{logoutError}</p>}
         <section className="admin-activity csp-inline-171b297a5125" >
           <div className="admin-section-heading"><div><span className="admin-eyebrow">SITE-WIDE NOTICE</span><h2>Platform Announcement Banner</h2></div></div>
-          {annError && <div className="admin-error" role="alert"><span>{annError}</span></div>}
+          {annError && (
+            <div className="admin-error" role="alert">
+              <div><strong>Announcement unavailable</strong><span>{annError}</span></div>
+              <button type="button" onClick={() => setAnnReload((c) => c + 1)}>Try again</button>
+            </div>
+          )}
           {annNotice && <p className="admin-success" role="status">{annNotice}</p>}
           <form className="admin-payment-filters" onSubmit={async (e: FormEvent) => {
             e.preventDefault();

@@ -53,6 +53,7 @@ export default function CartPage() {
   const [platformConfigError, setPlatformConfigError] = useState("");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const [cartRetry, setCartRetry] = useState(0);
   const cartMutationSeqRef = useRef(0);
   const [editingCartLine, setEditingCartLine] = useState<CustomerCart["items"][number] | null>(null);
   const [undoItem, setUndoItem] = useState<{
@@ -70,7 +71,7 @@ export default function CartPage() {
   useEffect(() => {
     if (sessionLoading) return;
     if (!user) {
-      router.replace("/login");
+      router.replace("/login?next=%2Fcart");
       return;
     }
 
@@ -94,7 +95,9 @@ export default function CartPage() {
           setError(requestError instanceof Error ? requestError.message : "Unable to load your cart.");
         }
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
     getPlatformConfig(controller.signal)
       .then(setPlatformConfig)
       .catch((requestError: unknown) => {
@@ -104,10 +107,12 @@ export default function CartPage() {
             : "Unable to load the delivery fee. Please refresh and try again.");
         }
       })
-      .finally(() => setPlatformConfigLoading(false));
+      .finally(() => {
+        if (!controller.signal.aborted) setPlatformConfigLoading(false);
+      });
     router.prefetch("/checkout");
     return () => controller.abort();
-  }, [router, sessionLoading, user]);
+  }, [cartRetry, router, sessionLoading, user]);
 
   useEffect(() => {
     function onCartUpdated(event: Event) {
@@ -164,7 +169,7 @@ export default function CartPage() {
 
       const { restaurants } = await getRestaurantPage(
         {
-          limit: 8,
+          limit: 4,
           sortBy: "createdAt",
           sortOrder: "desc",
           ...(confirmedLocation ? { latitude: confirmedLocation.latitude, longitude: confirmedLocation.longitude } : {})
@@ -313,7 +318,7 @@ export default function CartPage() {
         ? <section className={styles.loadError}>
           <h2>We couldn’t load your cart</h2>
           <p>Please try again. Your saved cart has not been changed.</p>
-          <button type="button" className={styles.secondaryButton} onClick={() => window.location.reload()}>Try again</button>
+          <button type="button" className={styles.secondaryButton} onClick={() => setCartRetry((c) => c + 1)}>Try again</button>
         </section>
         : <>
           {cart.restaurant?.isAvailable === false && <p className={styles.error} role="status">This restaurant is not accepting new orders right now.</p>}

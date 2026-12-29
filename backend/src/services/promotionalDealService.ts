@@ -139,10 +139,13 @@ export async function createOwnedDeal(ownerId: string, input: unknown) {
     budgetCents = durationWeeks * WEEKLY_DEAL_FEE_CENTS;
   } else {
     budgetCents = Number(body.budgetCents);
-    if (!isValidCents(budgetCents) || budgetCents < 100) {
-      throw new RiderError(400, "VALIDATION_ERROR", "Campaign budget must be at least $1.00 (100 cents).", ["budgetCents"]);
+    if (!isValidCents(budgetCents) || budgetCents < WEEKLY_DEAL_FEE_CENTS) {
+      throw new RiderError(400, "VALIDATION_ERROR", `Campaign budget must be at least $${(WEEKLY_DEAL_FEE_CENTS / 100).toFixed(2)}.`, ["budgetCents"]);
     }
     durationWeeks = Math.max(1, Math.min(52, Math.round(budgetCents / WEEKLY_DEAL_FEE_CENTS)));
+    if (budgetCents < durationWeeks * WEEKLY_DEAL_FEE_CENTS) {
+      durationWeeks = Math.max(1, Math.floor(budgetCents / WEEKLY_DEAL_FEE_CENTS));
+    }
   }
   const created = await PromotionalDeal.create({
     restaurantId: restaurant._id,
@@ -222,19 +225,34 @@ export async function payAndActivateOwnedDeal(ownerId: string, dealId: string, i
     return dealDto(active ?? deal, restaurant.name);
   }
 
+  const stripeEnabled = resolveStripeConfig().enabled;
   const body = (typeof input === "object" && input !== null && !Array.isArray(input) ? input : {}) as Record<string, unknown>;
-  const cardholderName = typeof body.cardholderName === "string" ? body.cardholderName.trim() : "";
-  const last4 = typeof body.last4 === "string" ? body.last4.trim() : "";
-  if (cardholderName.length < 2 || !/^\d{4}$/.test(last4)) {
-    throw new RiderError(400, "VALIDATION_ERROR", "Valid cardholder name and 4-digit card suffix are required.");
+  const paymentIntentId = typeof body.paymentIntentId === "string" ? body.paymentIntentId.trim() : "";
+
+  if (!stripeEnabled) {
+    throw new RiderError(503, "PAYMENT_PROVIDER_UNAVAILABLE", "Online deal billing requires configured Stripe payments. Contact Super Admin for manual activation.");
+  }
+  if (!paymentIntentId) {
+    throw new RiderError(400, "VALIDATION_ERROR", "A verified Stripe PaymentIntent is required to activate this deal.", ["paymentIntentId"]);
   }
 
-  if (resolveStripeConfig().enabled && typeof body.paymentIntentId === "string" && body.paymentIntentId.trim()) {
-    const stripe = getStripeClient();
-    const intent = await stripe.paymentIntents.retrieve(body.paymentIntentId.trim());
-    if (intent.status !== "succeeded") {
-      throw new RiderError(409, "INVALID_STATUS_TRANSITION", "Stripe payment has not succeeded yet.");
-    }
+  const stripe = getStripeClient();
+  const intent = await stripe.paymentIntents.retrieve(paymentIntentId);
+  if (intent.status !== "succeeded") {
+    throw new RiderError(409, "INVALID_STATUS_TRANSITION", "Stripe payment has not succeeded yet.");
+  }
+  if (intent.currency !== "usd" || intent.amount_received < deal.budgetCents) {
+    throw new RiderError(409, "INVALID_STATUS_TRANSITION", "Stripe payment amount does not cover this deal budget.");
+  }
+  if (intent.metadata?.dealId && intent.metadata.dealId !== deal._id.toString()) {
+    throw new RiderError(409, "INVALID_STATUS_TRANSITION", "Stripe PaymentIntent belongs to another deal.");
+  }
+  if (intent.metadata?.restaurantId && intent.metadata.restaurantId !== restaurant._id.toString()) {
+    throw new RiderError(403, "FORBIDDEN", "Stripe PaymentIntent belongs to another restaurant.");
+  }
+  const reused = await PromotionalDeal.exists({ _id: { $ne: deal._id }, stripeCheckoutSessionId: paymentIntentId });
+  if (reused) {
+    throw new RiderError(409, "INVALID_STATUS_TRANSITION", "This Stripe PaymentIntent was already used to activate a deal.");
   }
 
   const now = new Date();
@@ -242,11 +260,12 @@ export async function payAndActivateOwnedDeal(ownerId: string, dealId: string, i
   const endsAt = new Date(now.getTime() + weeks * 7 * 24 * 60 * 60 * 1000);
 
   const updated = await PromotionalDeal.findOneAndUpdate(
-    { _id: deal._id, restaurantId: restaurant._id },
+    { _id: deal._id, restaurantId: restaurant._id, paymentStatus: "UNPAID" },
     {
       $set: {
         paymentStatus: "PAID",
         status: "ACTIVE",
+        stripeCheckoutSessionId: paymentIntentId,
         startsAt: now,
         endsAt
       }
@@ -264,6 +283,11 @@ export async function toggleOwnedDealVisibility(ownerId: string, dealId: string,
   }
   const restaurant = await Restaurant.findOne({ ownerId, status: { $in: ["APPROVED", "ACTIVE"] } }).select("_id name").lean();
   if (!restaurant) throw new RiderError(403, "FORBIDDEN", "An approved restaurant is required.");
+  const deal = await PromotionalDeal.findOne({ _id: dealId, restaurantId: restaurant._id }).lean();
+  if (!deal) throw new RiderError(404, "NOT_FOUND", "Deal was not found.");
+  if (active && deal.paymentStatus !== "PAID") {
+    throw new RiderError(409, "INVALID_STATUS_TRANSITION", "A promotional deal cannot be activated until payment is confirmed.");
+  }
   const nextStatus = active ? "ACTIVE" : "PAUSED";
   const updated = await PromotionalDeal.findOneAndUpdate(
     { _id: dealId, restaurantId: restaurant._id },

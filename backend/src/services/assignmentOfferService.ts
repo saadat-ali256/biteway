@@ -661,7 +661,18 @@ export async function releaseAcceptedAssignment(userId: string, assignmentId: st
     { $set: { status: ASSIGNMENT_STATUS.RELEASED, releasedAt, releaseReason, updatedAt: releasedAt } }
   );
   if (historyUpdate.modifiedCount !== 1) {
-    throw new RiderError(409, "INVALID_STATUS_TRANSITION", "The delivery was released, but its assignment history changed. Refresh to see the latest status.");
+    await Delivery.updateOne(
+      { _id: updated._id, deliveryStatus: DELIVERY_STATUS.PENDING_ASSIGNMENT },
+      {
+        $set: {
+          assignmentStatus: ASSIGNMENT_STATUS.ACCEPTED,
+          deliveryStatus: DELIVERY_STATUS.ACCEPTED,
+          assignedRiderId: profile._id,
+          acceptedAt: history.acceptedAt ?? releasedAt
+        }
+      }
+    );
+    throw new RiderError(409, "INVALID_STATUS_TRANSITION", "The delivery could not be released because its assignment history changed. Refresh to see the latest status.");
   }
   await DeliveryHistory.create({
     deliveryId: updated._id,
@@ -759,6 +770,17 @@ export async function acceptAssignment(userId: string, assignmentId: string, ini
     Restaurant.findById(delivery.restaurantId).lean()
   ]);
   if (!order || !ASSIGNABLE_ORDER_STATUSES.has(order.status) || order.cancellationLock || !delivery.isActive) {
+    await Promise.all([
+      Delivery.updateOne(
+        { _id: delivery._id, assignedRiderId: profile._id, assignmentStatus: ASSIGNMENT_STATUS.ACCEPTED },
+        { $set: { assignmentStatus: ASSIGNMENT_STATUS.CANCELLED, deliveryStatus: DELIVERY_STATUS.CANCELLED, isActive: false }, $unset: { assignedRiderId: "", riderLocation: "" } }
+      ),
+      AssignmentHistory.collection.updateOne(
+        { _id: history._id, status: ASSIGNMENT_STATUS.ACCEPTED },
+        { $set: { status: ASSIGNMENT_STATUS.CANCELLED, cancelledAt: new Date() } }
+      ),
+      releaseRiderIfIdle(profile._id)
+    ]);
     throw new RiderError(409, "INVALID_STATUS_TRANSITION", "This order was cancelled while the assignment was being accepted.");
   }
   await notifySafely(`assignment-accepted:${history._id}`, () => notifyAssignmentAccepted(history._id));

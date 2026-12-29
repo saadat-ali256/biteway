@@ -88,6 +88,7 @@ export default function NotificationsPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [actionError, setActionError] = useState("");
   const recentNotificationIds = useRef(new Set<string>());
   const notificationEventOwner = useRef<string | null>(null);
 
@@ -108,7 +109,7 @@ export default function NotificationsPage() {
   useEffect(() => {
     if (sessionLoading) return;
     if (!user) {
-      router.replace("/login");
+      router.replace("/login?next=%2Fnotifications");
       return;
     }
     const controller = new AbortController();
@@ -160,7 +161,7 @@ export default function NotificationsPage() {
     };
     const onConnect = () => {
       void refresh().catch((requestError) => {
-        setError(requestError instanceof Error ? requestError.message : "Unable to refresh notifications.");
+        setActionError(requestError instanceof Error ? requestError.message : "Unable to refresh notifications.");
       });
     };
     const onReadStateChanged = () => {
@@ -172,7 +173,7 @@ export default function NotificationsPage() {
     const poller = window.setInterval(() => {
       if (!socket.connected) {
         void refresh().catch((requestError) => {
-          setError(requestError instanceof Error ? requestError.message : "Unable to refresh notifications.");
+          setActionError(requestError instanceof Error ? requestError.message : "Unable to refresh notifications.");
         });
       }
     }, 60_000);
@@ -186,7 +187,7 @@ export default function NotificationsPage() {
   }, [page, readFilter, refresh, user]);
 
   function visit(notification: AppNotification) {
-    setError("");
+    setActionError("");
     if (!notification.isRead) {
       setResult((current) => {
         if (!current) return current;
@@ -207,14 +208,17 @@ export default function NotificationsPage() {
         .then(() => {
           announceReadStateChanged();
         })
-        .catch(() => undefined);
+        .catch(() => {
+          setActionError("Notification could not be marked as read.");
+        });
     }
     router.push(safeLink(notification.link));
   }
 
   async function markAllRead() {
+    if (busy) return;
     setBusy(true);
-    setError("");
+    setActionError("");
     try {
       const read = await markAllNotificationsRead();
       setResult((current) => current ? {
@@ -230,7 +234,7 @@ export default function NotificationsPage() {
       } : current);
       announceReadStateChanged();
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "Unable to mark notifications as read.");
+      setActionError(requestError instanceof Error ? requestError.message : "Unable to mark notifications as read.");
     } finally {
       setBusy(false);
     }
@@ -358,9 +362,24 @@ export default function NotificationsPage() {
             <button
               type="button"
               className={styles.retryBtn}
-              onClick={() => void refresh().catch((cause) => setError(cause instanceof Error ? cause.message : "Unable to load notifications."))}
+              onClick={() => {
+                setError("");
+                void refresh().catch((cause) => setError(cause instanceof Error ? cause.message : "Unable to load notifications."));
+              }}
             >
               Try again
+            </button>
+          </div>
+        )}
+
+        {actionError && !error && (
+          <div className={styles.errorBanner} role="alert">
+            <span className={styles.errorBannerLeft}>
+              <AlertTriangle size={17} aria-hidden="true" />
+              <span>{actionError}</span>
+            </span>
+            <button type="button" className={styles.retryBtn} onClick={() => setActionError("")}>
+              Dismiss
             </button>
           </div>
         )}

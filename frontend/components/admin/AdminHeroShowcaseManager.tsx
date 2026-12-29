@@ -369,7 +369,7 @@ export function AdminHeroShowcaseManager({
                       <strong>{slide.itemName}</strong>{" "}
                       <small>· {slide.restaurantName} · {price(slide.priceCents)}</small>
                       {!slide.isAvailable && (
-                        <small style={{ color: "#b91c1c", display: "block" }}>
+                        <small className="bw-text-danger-block">
                           Currently unavailable on restaurant menu (hidden on public hero until back in stock)
                         </small>
                       )}

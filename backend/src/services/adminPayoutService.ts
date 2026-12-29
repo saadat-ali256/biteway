@@ -323,21 +323,38 @@ export async function updateAdminPayoutLifecycle(
     }
 
     if (recipientType === "RESTAURANT") {
-      const existingSettlement = await RestaurantPayoutSettlement.findOne({ payoutRequestId: reqDoc._id }).lean();
-      if (!existingSettlement) {
-        await RestaurantPayoutSettlement.create({
-          payoutRequestId: reqDoc._id,
-          restaurantId: reqDoc.restaurantId,
-          ownerUserId: reqDoc.ownerUserId,
-          amountCents: reqDoc.amountCents,
-          currency: "USD",
-          payoutReference: txRef,
-          payoutMethod,
-          paidAt: now,
-          approvedBy: adminObjectId,
-          reviewReason: reason,
-          idempotencyKey: `restaurant-payout-settlement-${reqDoc._id.toString()}`
-        });
+      try {
+        const existingSettlement = await RestaurantPayoutSettlement.findOne({ payoutRequestId: reqDoc._id }).lean();
+        if (!existingSettlement) {
+          await RestaurantPayoutSettlement.create({
+            payoutRequestId: reqDoc._id,
+            restaurantId: reqDoc.restaurantId,
+            ownerUserId: reqDoc.ownerUserId,
+            amountCents: reqDoc.amountCents,
+            currency: "USD",
+            payoutReference: txRef,
+            payoutMethod,
+            paidAt: now,
+            approvedBy: adminObjectId,
+            reviewReason: reason,
+            idempotencyKey: `restaurant-payout-settlement-${reqDoc._id.toString()}`
+          });
+        }
+      } catch (settlementErr) {
+        const dupKey = typeof settlementErr === "object" && settlementErr !== null && "code" in settlementErr && settlementErr.code === 11000;
+        if (!dupKey) {
+          await (Model as any).updateOne(
+            { _id: payoutId, status: "PAID" },
+            {
+              $set: {
+                status: reqDoc.status,
+                paidAt: null,
+                payoutReference: reqDoc.payoutReference ?? null
+              }
+            }
+          ).catch(() => undefined);
+          throw settlementErr;
+        }
       }
     }
 

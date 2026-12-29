@@ -425,7 +425,7 @@ export function MenuCustomizationsPanel({ adminRestaurantId }: { adminRestaurant
           disabled={previewGroup.options.length === 0}
           onClick={() => setPreviewing(true)}
         >
-          <Eye size={14} style={{ marginRight: 5 }} /> Preview customer modal
+          <Eye size={14} className="bw-icon-gap" /> Preview customer modal
         </button>
       </div>
 
@@ -540,8 +540,8 @@ export function MenuCustomizationsPanel({ adminRestaurantId }: { adminRestaurant
                 onChange={(e) => setForm({ ...form, displayOrder: e.target.value })}
               />
             </label>
-            <div style={{ display: "flex", flexDirection: "column", justifyContent: "center", gap: 6 }}>
-              <label style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <div className="bw-stack-justify">
+              <label className="bw-check-row">
                 <input
                   type="checkbox"
                   checked={form.isRequired}
@@ -553,7 +553,7 @@ export function MenuCustomizationsPanel({ adminRestaurantId }: { adminRestaurant
                 />
                 <span>Required selection</span>
               </label>
-              <label style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+              <label className="bw-check-row">
                 <input
                   type="checkbox"
                   checked={form.isActive}
@@ -565,7 +565,7 @@ export function MenuCustomizationsPanel({ adminRestaurantId }: { adminRestaurant
           </div>
 
           <div>
-            <div className="owner-operations-heading" style={{ marginBottom: 8 }}>
+            <div className="owner-operations-heading bw-mb-sm">
               <strong>Options ({form.options.length})</strong>
               <button
                 type="button"
@@ -575,7 +575,7 @@ export function MenuCustomizationsPanel({ adminRestaurantId }: { adminRestaurant
                 <Plus size={14} /> Add option
               </button>
             </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <div className="bw-col-gap-sm">
               {form.options.map((opt, index) => (
                 <div key={opt.id ?? `new-${index}`} className="bw-builder-option-row">
                   <div className="bw-builder-grid-2">
@@ -619,9 +619,9 @@ export function MenuCustomizationsPanel({ adminRestaurantId }: { adminRestaurant
                       setForm({ ...form, options: next });
                     }}
                   />
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", justifyContent: "space-between" }}>
-                    <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
-                      <label style={{ flexDirection: "row", alignItems: "center", gap: 5, fontSize: 12 }}>
+                  <div className="bw-flex-wrap-between">
+                    <div className="bw-flex-wrap-gap">
+                      <label className="bw-check-row-sm">
                         <input
                           type="checkbox"
                           checked={opt.isDefault}
@@ -638,7 +638,7 @@ export function MenuCustomizationsPanel({ adminRestaurantId }: { adminRestaurant
                         />
                         Default
                       </label>
-                      <label style={{ flexDirection: "row", alignItems: "center", gap: 5, fontSize: 12 }}>
+                      <label className="bw-check-row-sm">
                         <input
                           type="checkbox"
                           checked={opt.isAvailable}
@@ -650,7 +650,7 @@ export function MenuCustomizationsPanel({ adminRestaurantId }: { adminRestaurant
                         />
                         In stock
                       </label>
-                      <label style={{ flexDirection: "row", alignItems: "center", gap: 5, fontSize: 12 }}>
+                      <label className="bw-check-row-sm">
                         <input
                           type="checkbox"
                           checked={opt.isActive}
@@ -663,7 +663,7 @@ export function MenuCustomizationsPanel({ adminRestaurantId }: { adminRestaurant
                         Enabled
                       </label>
                     </div>
-                    <div style={{ display: "flex", gap: 6 }}>
+                    <div className="bw-row-gap">
                       <button type="button" className="owner-action-pill" aria-label={`Move ${opt.name || "option"} up`} disabled={index === 0} onClick={() => moveOption(index, -1)}><ArrowUp size={12} /></button>
                       <button type="button" className="owner-action-pill" aria-label={`Move ${opt.name || "option"} down`} disabled={index === form.options.length - 1} onClick={() => moveOption(index, 1)}><ArrowDown size={12} /></button>
                       <button
@@ -681,7 +681,7 @@ export function MenuCustomizationsPanel({ adminRestaurantId }: { adminRestaurant
           </div>
 
           <div>
-            <div className="owner-operations-heading" style={{ marginBottom: 6 }}>
+            <div className="owner-operations-heading bw-mb-sm">
               <strong>Attach to products ({form.menuItemIds.length} selected)</strong>
             </div>
             <input
@@ -689,7 +689,7 @@ export function MenuCustomizationsPanel({ adminRestaurantId }: { adminRestaurant
               placeholder="Filter restaurant products…"
               value={productSearch}
               onChange={(e) => setProductSearch(e.target.value)}
-              style={{ marginBottom: 8 }}
+              className="bw-mb-sm"
             />
             {menuItems.length === 0 ? (
               <p className="owner-category-empty">Add menu items first, or save this reusable group and attach items later.</p>
@@ -727,9 +727,9 @@ export function MenuCustomizationsPanel({ adminRestaurantId }: { adminRestaurant
           </div>
         </form>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: 16, minWidth: 0 }}>
+        <div className="bw-col-gap-lg">
         <section className="bw-builder-card bw-live-preview-box" aria-label="Live customization customer preview">
-          <div className="owner-operations-heading" style={{ marginBottom: 4 }}>
+          <div className="owner-operations-heading bw-mb-sm">
             <div>
               <span>LIVE CUSTOMER PREVIEW</span>
               <h3>Interactive preview on menu</h3>
@@ -740,7 +740,7 @@ export function MenuCustomizationsPanel({ adminRestaurantId }: { adminRestaurant
               disabled={previewGroup.options.length === 0}
               onClick={() => setPreviewing(true)}
             >
-              <Eye size={14} style={{ marginRight: 5 }} /> Full modal
+              <Eye size={14} className="bw-icon-gap" /> Full modal
             </button>
           </div>
           {(() => {
@@ -756,10 +756,10 @@ export function MenuCustomizationsPanel({ adminRestaurantId }: { adminRestaurant
                   <strong>{previewProduct.name}</strong>
                   <b>Base {money(previewProduct.price)}</b>
                 </div>
-                <div className="bw-custom-group" style={{ marginTop: 8 }}>
+                <div className="bw-custom-group bw-mt-sm">
                   <div className="bw-custom-group-head">
                     <div>
-                      <h3 style={{ fontSize: 14 }}>
+                      <h3 className="bw-h3-sm">
                         {previewGroup.name}
                         <span className={`bw-chip ${previewGroup.isRequired ? "bw-chip--required" : "bw-chip--optional"}`}>
                           {previewGroup.isRequired ? "Required" : "Optional"}
@@ -772,9 +772,9 @@ export function MenuCustomizationsPanel({ adminRestaurantId }: { adminRestaurant
                     </span>
                   </div>
                   {previewGroup.options.length === 0 ? (
-                    <small style={{ color: "#64748b" }}>Add at least one option on the left to preview customer choices here.</small>
+                    <small className="bw-text-muted">Add at least one option on the left to preview customer choices here.</small>
                   ) : (
-                    <div className="bw-custom-options" style={{ gridTemplateColumns: "1fr" }}>
+                    <div className="bw-custom-options bw-custom-options--single">
                       {previewGroup.options.map((opt) => {
                         const checked = activeIds.includes(opt.id);
                         return (
@@ -855,8 +855,8 @@ export function MenuCustomizationsPanel({ adminRestaurantId }: { adminRestaurant
           ) : (
             <div className="owner-menu-list">
               {filteredGroups.map((group) => (
-                <article key={group.id} style={{ flexDirection: "column", alignItems: "stretch", gap: 8 }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8, flexWrap: "wrap" }}>
+                <article key={group.id} className="bw-custom-article-col">
+                  <div className="bw-flex-wrap-between">
                     <div>
                       <strong>{group.name}</strong>
                       <div className="bw-cust-badges">
@@ -865,13 +865,13 @@ export function MenuCustomizationsPanel({ adminRestaurantId }: { adminRestaurant
                           {group.isRequired ? `Required (${group.minSelections}–${group.maxSelections})` : `Optional (up to ${group.maxSelections})`}
                         </span>
                         {group.adminDisabled ? (
-                          <span className="bw-chip" style={{ background: "#fee2e2", color: "#991b1b" }}>Disabled by Admin</span>
+                          <span className="bw-chip bw-chip--danger">Disabled by Admin</span>
                         ) : !group.isActive ? (
-                          <span className="bw-chip" style={{ background: "#f1f5f9", color: "#64748b" }}>Inactive</span>
+                          <span className="bw-chip bw-chip--inactive">Inactive</span>
                         ) : null}
                       </div>
                     </div>
-                    <div style={{ display: "flex", gap: 6 }}>
+                    <div className="bw-row-gap">
                       <button type="button" className="owner-action-pill" disabled={busy} onClick={() => startEdit(group)}>Edit</button>
                       {!adminRestaurantId && (
                         <button type="button" className="owner-action-pill deactivate" disabled={busy} onClick={() => void removeGroup(group)}>Delete</button>
@@ -881,13 +881,13 @@ export function MenuCustomizationsPanel({ adminRestaurantId }: { adminRestaurant
                   {group.adminDisabledReason && (
                     <small className="owner-operations-error">Admin notice: {group.adminDisabledReason}</small>
                   )}
-                  <small style={{ color: "#475569" }}>
+                  <small className="bw-text-subtle">
                     Options:{" "}
                     {group.options
                       .map((o) => `${o.name} (${o.priceCents === 0 ? "Free" : `+${money(o.priceCents)}`}${!o.isAvailable ? " · Out of stock" : ""}${!o.isActive ? " · Disabled" : ""})`)
                       .join(", ")}
                   </small>
-                  <small style={{ color: "#0f766e" }}>
+                  <small className="bw-text-teal">
                     Attached products ({group.attachedMenuItems.length}):{" "}
                     {group.attachedMenuItems.length ? group.attachedMenuItems.map((i) => i.name).join(", ") : "None yet"}
                   </small>

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { BiteWayLoading } from "@/components/loading/BiteWayLoading";
 import { Header } from "@/components/layout/Header";
@@ -10,6 +10,7 @@ import { CustomerStateBanner, SkeletonOrderList } from "@/components/loading/Cus
 import { useAuth } from "@/components/auth/AuthProvider";
 import { CancellationDialog } from "@/components/orders/CancellationDialog";
 import { CustomerPreferencesSection } from "@/components/account/CustomerPreferencesSection";
+import { SavedAddressesSection } from "@/components/account/SavedAddressesSection";
 import { SavedCardsSection } from "@/components/account/SavedCardsSection";
 import { logout } from "@/services/authService";
 import { cancelCustomerOrder, canShowOrderTracking, getCustomerOrderSummary, needsStripePayment } from "@/services/orderService";
@@ -29,19 +30,24 @@ export default function AccountPage() {
   const [ordersRetry, setOrdersRetry] = useState(0);
   const [cancellingOrderId, setCancellingOrderId] = useState("");
   const [ordersSuccess, setOrdersSuccess] = useState("");
+  const [cancelError, setCancelError] = useState("");
   const [cancellationTarget, setCancellationTarget] = useState<CustomerOrder | null>(null);
   const [loyalty, setLoyalty] = useState<LoyaltySummary | null>(null);
   const [loyaltyLoading, setLoyaltyLoading] = useState(false);
   const [loyaltyRetry, setLoyaltyRetry] = useState(0);
   const [loyaltyError, setLoyaltyError] = useState("");
+  const [loyaltyActionError, setLoyaltyActionError] = useState("");
+  const [loyaltyBusy, setLoyaltyBusy] = useState(false);
+  const loyaltyLockRef = useRef(false);
   const [loyaltySuccess, setLoyaltySuccess] = useState("");
   const [referralCode, setReferralCode] = useState("");
+  const [referralLoadFailed, setReferralLoadFailed] = useState(false);
   const [referralInput, setReferralInput] = useState("");
   const [referralExpiry, setReferralExpiry] = useState("");
   const [referralRewardCount, setReferralRewardCount] = useState(0);
 
   useEffect(() => {
-    if (!loading && !sessionError && user?.role === "SUPER_ADMIN") router.replace("/admin/dashboard");
+    if (!loading && !sessionError && (user?.role === "SUPER_ADMIN" || user?.role === "ADMIN")) router.replace("/admin/dashboard");
   }, [loading, sessionError, user, router]);
 
   useEffect(() => {
@@ -59,7 +65,14 @@ export default function AccountPage() {
     if (loading || !user) return;
     setLoyaltyLoading(true);
     setLoyaltyError("");
-    Promise.all([getLoyaltySummary(), getReferralDetails().catch(() => null)])
+    setReferralLoadFailed(false);
+    Promise.all([
+      getLoyaltySummary(),
+      getReferralDetails().catch(() => {
+        setReferralLoadFailed(true);
+        return null;
+      })
+    ])
       .then(([summary, referral]) => {
         setLoyalty(summary);
         if (referral) {
@@ -87,36 +100,61 @@ export default function AccountPage() {
   }
 
   async function redeemPoints() {
+      if (loyaltyLockRef.current || loyaltyBusy) return;
       if (!loyalty || loyalty.balance < 5000) {
-        setLoyaltyError("You need at least 5,000 points to redeem (5,000 points = 200 bonus).");
+        setLoyaltyActionError("You need at least 5,000 points to redeem (5,000 points = 200 bonus).");
         return;
       }
-      setLoyaltyError("");
+      loyaltyLockRef.current = true;
+      setLoyaltyBusy(true);
+      setLoyaltyActionError("");
       setLoyaltySuccess("");
       try {
         const result = await redeemLoyaltyPoints(5000, `account-redeem-${Date.now()}`);
         setLoyalty(await getLoyaltySummary());
         setLoyaltySuccess(result.alreadyApplied ? "This redemption was already applied." : "Redeemed 5,000 points for 200 bonus credit.");
       } catch (requestError) {
-        setLoyaltyError(requestError instanceof Error ? requestError.message : "Unable to redeem points.");
+        setLoyaltyActionError(requestError instanceof Error ? requestError.message : "Unable to redeem points.");
+      } finally {
+        loyaltyLockRef.current = false;
+        setLoyaltyBusy(false);
       }
   }
 
   async function applyReferral() {
-      setLoyaltyError("");
+      if (loyaltyLockRef.current || loyaltyBusy) return;
+      loyaltyLockRef.current = true;
+      setLoyaltyBusy(true);
+      setLoyaltyActionError("");
       setLoyaltySuccess("");
       try {
         await applyReferralCode(referralInput.trim());
+        const [summary, referral] = await Promise.all([
+          getLoyaltySummary(),
+          getReferralDetails().catch(() => null)
+        ]);
+        setLoyalty(summary);
+        if (referral) {
+          setReferralCode(referral.code);
+          setReferralExpiry(referral.expiresAt);
+          setReferralRewardCount(referral.rewardedCount);
+          setReferralLoadFailed(false);
+        }
         setLoyaltySuccess("Referral code applied.");
         setReferralInput("");
       } catch (requestError) {
-        setLoyaltyError(requestError instanceof Error ? requestError.message : "Unable to apply referral.");
+        setLoyaltyActionError(requestError instanceof Error ? requestError.message : "Unable to apply referral.");
+      } finally {
+        loyaltyLockRef.current = false;
+        setLoyaltyBusy(false);
       }
   }
 
   async function saveMarketingPreference(field: "promotionalEmail" | "promotionalPush" | "abandonedCartEmail", checked: boolean) {
-      if (!loyalty) return;
-      setLoyaltyError("");
+      if (!loyalty || loyaltyLockRef.current || loyaltyBusy) return;
+      loyaltyLockRef.current = true;
+      setLoyaltyBusy(true);
+      setLoyaltyActionError("");
       try {
         const next = { ...loyalty.marketing, [field]: checked };
         const saved = await updateMarketingPreferences({
@@ -127,15 +165,18 @@ export default function AccountPage() {
         setLoyalty((current) => current ? { ...current, marketing: saved } : current);
         setLoyaltySuccess("Marketing preferences updated.");
       } catch (requestError) {
-        setLoyaltyError(requestError instanceof Error ? requestError.message : "Unable to update preferences.");
-    }
+        setLoyaltyActionError(requestError instanceof Error ? requestError.message : "Unable to update preferences.");
+      } finally {
+        loyaltyLockRef.current = false;
+        setLoyaltyBusy(false);
+      }
   }
 
   async function cancelRecentOrder(reason: string) {
     const order = cancellationTarget;
-    if (!order?.canCancel) return;
+    if (!order?.canCancel || cancellingOrderId) return;
     setCancellingOrderId(order.id);
-    setOrdersError("");
+    setCancelError("");
     setOrdersSuccess("");
     try {
       await cancelCustomerOrder(order.id, reason);
@@ -143,7 +184,7 @@ export default function AccountPage() {
       setCancellationTarget(null);
       setOrderSummary(await getCustomerOrderSummary());
     } catch (requestError) {
-      setOrdersError(requestError instanceof Error ? requestError.message : "Unable to cancel this order.");
+      setCancelError(requestError instanceof Error ? requestError.message : "Unable to cancel this order.");
     } finally {
       setCancellingOrderId("");
     }
@@ -186,6 +227,9 @@ export default function AccountPage() {
           <div><h1>Hello, {user.name.split(" ")[0]}</h1><p>Your profile, orders, rewards and payment cards in one place.</p></div>
           <div className="csp-inline-b0b86e4d7575">
             {dashboardHref && <Link className="commerce-action" href={dashboardHref}>{dashboardButtonLabel}</Link>}
+            <Link className="commerce-action secondary" href="/orders">Orders &amp; refunds</Link>
+            <Link className="commerce-action secondary" href="/support">Support</Link>
+            <Link className="commerce-action secondary" href="/notifications">Notifications</Link>
             <Link className="commerce-action secondary" href="/restaurants">Explore restaurants</Link>
           </div>
         </div>
@@ -222,6 +266,7 @@ export default function AccountPage() {
             />
           )}
           {loyaltySuccess && <p className="account-order-success" role="status">{loyaltySuccess}</p>}
+          {loyaltyActionError && <p className="auth-message error" role="alert">{loyaltyActionError}</p>}
           {loyalty && <>
             <div className="account-order-counts">
               <div><strong>{loyalty.lifetimeEarned}</strong><span>Earned</span></div>
@@ -231,19 +276,19 @@ export default function AccountPage() {
             <p className="csp-inline-5222bf9f6b8d">
               Earn <strong>20 pts</strong> per order · <strong>20 pts</strong> per friend referral · Redeem at <strong>5,000 pts = 200 bonus</strong>
             </p>
-            <button type="button" className="commerce-action secondary" disabled={loyalty.balance < 5000} onClick={() => void redeemPoints()}>Redeem 5,000 points (200 bonus)</button>
+            <button type="button" className="commerce-action secondary" disabled={loyaltyBusy || loyalty.balance < 5000} onClick={() => void redeemPoints()}>{loyaltyBusy ? "Working…" : "Redeem 5,000 points (200 bonus)"}</button>
             <div className="account-address-form">
               <h3>Referral</h3>
-              <p>Your code: <strong>{referralCode || "Loading…"}</strong>{referralExpiry && <><br /><small>Expires {new Date(referralExpiry).toLocaleDateString()}</small></>}</p>
+              <p>Your code: <strong>{referralCode ? referralCode : referralLoadFailed ? "Unavailable — try refresh" : "Loading…"}</strong>{referralExpiry && <><br /><small>Expires {new Date(referralExpiry).toLocaleDateString()}</small></>}</p>
               <p>{referralRewardCount} successful referral{referralRewardCount === 1 ? "" : "s"}</p>
               <label>Apply a referral code<input value={referralInput} onChange={(event) => setReferralInput(event.target.value.toUpperCase())} placeholder="BW-XXXXXXXXXX" /></label>
-              <button type="button" className="auth-submit" disabled={!/^BW-[A-Z0-9]{10}$/.test(referralInput)} onClick={() => void applyReferral()}>Apply referral</button>
+              <button type="button" className="auth-submit" disabled={loyaltyBusy || !/^BW-[A-Z0-9]{10}$/.test(referralInput)} onClick={() => void applyReferral()}>{loyaltyBusy ? "Applying…" : "Apply referral"}</button>
             </div>
             <div className="account-address-form">
               <h3>Marketing consent</h3>
-              <label className="account-address-default"><input type="checkbox" checked={loyalty.marketing.promotionalEmail} onChange={(event) => void saveMarketingPreference("promotionalEmail", event.target.checked)} /> Promotional email</label>
-              <label className="account-address-default"><input type="checkbox" checked={loyalty.marketing.promotionalPush} onChange={(event) => void saveMarketingPreference("promotionalPush", event.target.checked)} /> Promotional notifications</label>
-              <label className="account-address-default"><input type="checkbox" checked={loyalty.marketing.abandonedCartEmail} onChange={(event) => void saveMarketingPreference("abandonedCartEmail", event.target.checked)} /> Abandoned-cart reminder email</label>
+              <label className="account-address-default"><input type="checkbox" disabled={loyaltyBusy} checked={loyalty.marketing.promotionalEmail} onChange={(event) => void saveMarketingPreference("promotionalEmail", event.target.checked)} /> Promotional email</label>
+              <label className="account-address-default"><input type="checkbox" disabled={loyaltyBusy} checked={loyalty.marketing.promotionalPush} onChange={(event) => void saveMarketingPreference("promotionalPush", event.target.checked)} /> Promotional notifications</label>
+              <label className="account-address-default"><input type="checkbox" disabled={loyaltyBusy} checked={loyalty.marketing.abandonedCartEmail} onChange={(event) => void saveMarketingPreference("abandonedCartEmail", event.target.checked)} /> Abandoned-cart reminder email</label>
             </div>
           </>}
         </section>
@@ -272,7 +317,7 @@ export default function AccountPage() {
               {needsStripePayment(order) && <Link href={`/checkout?order_id=${encodeURIComponent(order.id)}`}>Resume payment</Link>}
               <Link href={`/orders/${encodeURIComponent(order.id)}`}>Details</Link>
               {canShowOrderTracking(order) && <Link href={`/orders/${encodeURIComponent(order.id)}/track`}>{order.type === "PICKUP" ? "Pickup" : "Track"}</Link>}
-              {order.canCancel && <button type="button" disabled={cancellingOrderId === order.id} onClick={() => { setOrdersError(""); setCancellationTarget(order); }}>Cancel</button>}
+              {order.canCancel && <button type="button" disabled={cancellingOrderId === order.id} onClick={() => { setCancelError(""); setCancellationTarget(order); }}>Cancel</button>}
             </div>
           </article>)}</div>}
       </>}
@@ -280,6 +325,7 @@ export default function AccountPage() {
       </div>
       {user.role === "CUSTOMER" && (
         <>
+          <SavedAddressesSection />
           <CustomerPreferencesSection />
           <SavedCardsSection />
         </>
@@ -290,8 +336,8 @@ export default function AccountPage() {
         description="Customers may cancel only while an order is still PLACED, before the restaurant accepts it. This action will be recorded in the order history."
         confirmLabel="Cancel order"
         loading={Boolean(cancellationTarget && cancellingOrderId === cancellationTarget.id)}
-        error={ordersError}
-        onClose={() => setCancellationTarget(null)}
+        error={cancelError}
+        onClose={() => { setCancelError(""); setCancellationTarget(null); }}
         onConfirm={(reason) => void cancelRecentOrder(reason)}
       />
     </div>

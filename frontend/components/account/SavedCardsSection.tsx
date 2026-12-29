@@ -6,6 +6,17 @@ import { Elements, PaymentElement, useElements, useStripe } from "@stripe/react-
 import { loadStripe } from "@stripe/stripe-js";
 import { CreditCard } from "lucide-react";
 import { BiteWayLoading } from "@/components/loading/BiteWayLoading";
+import { SkeletonOrderList } from "@/components/loading/CustomerSkeletons";
+
+const stripeLoaderCache = new Map<string, ReturnType<typeof loadStripe>>();
+function getCachedStripe(publishableKey: string) {
+  let cached = stripeLoaderCache.get(publishableKey);
+  if (!cached) {
+    cached = loadStripe(publishableKey);
+    stripeLoaderCache.set(publishableKey, cached);
+  }
+  return cached;
+}
 import {
   completeCardSetup,
   createCardSetupIntent,
@@ -80,6 +91,8 @@ export function SavedCardsSection() {
   const [cards, setCards] = useState<SavedPaymentCard[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
+  const [confirmRemoveId, setConfirmRemoveId] = useState("");
+  const [loadError, setLoadError] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [addingCard, setAddingCard] = useState(false);
@@ -87,11 +100,12 @@ export function SavedCardsSection() {
   const [publishableKey, setPublishableKey] = useState("");
 
   const refreshCards = useCallback(async () => {
-    setError("");
+    setLoadError("");
+    setLoading(true);
     try {
       setCards(await listSavedPaymentCards());
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "Unable to load saved cards.");
+      setLoadError(requestError instanceof Error ? requestError.message : "Unable to load saved cards.");
     } finally {
       setLoading(false);
     }
@@ -102,9 +116,16 @@ export function SavedCardsSection() {
   }, [refreshCards]);
 
   useEffect(() => {
-    const setupIntentId = new URLSearchParams(window.location.search).get("setup_intent");
+    const params = new URLSearchParams(window.location.search);
+    const setupIntentId = params.get("setup_intent");
     if (!setupIntentId || setupReturnHandled.current) return;
     setupReturnHandled.current = true;
+    const redirectStatus = params.get("redirect_status");
+    if (redirectStatus && redirectStatus !== "succeeded") {
+      setError(`Card setup was not completed (${redirectStatus.replaceAll("_", " ")}). Please try again.`);
+      router.replace("/account");
+      return;
+    }
     setBusy("complete");
     setError("");
     completeCardSetup(setupIntentId)
@@ -121,7 +142,7 @@ export function SavedCardsSection() {
   }, [router]);
 
   const stripePromise = useMemo(
-    () => (publishableKey ? loadStripe(publishableKey) : null),
+    () => (publishableKey ? getCachedStripe(publishableKey) : null),
     [publishableKey]
   );
 
@@ -164,12 +185,12 @@ export function SavedCardsSection() {
   }
 
   async function handleRemove(card: SavedPaymentCard) {
-    if (!window.confirm(`Remove ${cardLabel(card)} ending in ${card.last4}?`)) return;
     setBusy(card.id);
     setError("");
     setNotice("");
     try {
       await removeSavedCard(card.id);
+      setConfirmRemoveId("");
       await refreshCards();
       setNotice("Saved card removed.");
     } catch (requestError) {
@@ -195,9 +216,10 @@ export function SavedCardsSection() {
         </button>
       </div>
       <p className="account-address-empty">Add a card once, then choose it securely at checkout. Card numbers and security codes are never stored by BiteWay.</p>
-      {loading && <p className="account-address-empty" role="status">Loading saved cards…</p>}
-      {error && <p className="auth-message error" role="alert">{error} <button type="button" className="auth-text-button" onClick={() => void refreshCards()}>Try again</button></p>}
-      {!loading && !error && cards.length === 0 && <p className="account-address-empty">No saved cards yet.</p>}
+      {loading && <SkeletonOrderList count={1} />}
+      {!loading && loadError && <p className="auth-message error" role="alert">{loadError} <button type="button" className="auth-text-button" onClick={() => void refreshCards()}>Try again</button></p>}
+      {error && <p className="auth-message error" role="alert">{error}</p>}
+      {!loading && !loadError && cards.length === 0 && <p className="account-address-empty">No saved cards yet.</p>}
       {cards.map((card) => (
         <article className="account-address-card account-saved-card" key={card.id}>
           <div className="account-saved-card-details">
@@ -210,7 +232,14 @@ export function SavedCardsSection() {
           </div>
           <div className="account-address-actions">
             {!card.isDefault && <button type="button" disabled={busy !== ""} onClick={() => void handleDefault(card)}>{busy === card.id ? "Updating…" : "Set default"}</button>}
-            <button type="button" disabled={busy !== ""} onClick={() => void handleRemove(card)}>{busy === card.id ? "Working…" : "Remove"}</button>
+            {confirmRemoveId === card.id ? (
+              <>
+                <button type="button" disabled={busy !== ""} onClick={() => void handleRemove(card)}>{busy === card.id ? "Removing…" : "Confirm remove"}</button>
+                <button type="button" disabled={busy !== ""} onClick={() => setConfirmRemoveId("")}>Cancel</button>
+              </>
+            ) : (
+              <button type="button" disabled={busy !== ""} onClick={() => setConfirmRemoveId(card.id)}>Remove</button>
+            )}
           </div>
         </article>
       ))}

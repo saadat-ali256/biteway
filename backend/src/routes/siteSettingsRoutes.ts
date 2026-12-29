@@ -1,6 +1,7 @@
 import { Router } from "express";
-import { getHeroImage, getHeroSettings, getHeroShowcaseImage, getHomepageAdVideo, getHomepageCategoryImage, getHomepagePromotionImage, getHomepageSettings, getMarketingSlotMedia, getPublicAnnouncement } from "../controllers/siteSettingsController";
+import { getHomepageSettings, getHeroSettings, getHeroImage, getHeroShowcaseImage, getHomepageAdVideo, getHomepageCategoryImage, getHomepagePromotionImage, getMarketingSlotMedia, getPublicAnnouncement } from "../controllers/siteSettingsController";
 import { getPublicDeals, getPublicFeatureFlags, getPublicPlatformConfig, getPublicProductDeals, postTrackDeal } from "../controllers/marketplaceExtensionsController";
+import { mutationLimiter } from "../middleware/rateLimiters";
 
 const router = Router();
 
@@ -10,7 +11,7 @@ router.get("/platform-config", getPublicPlatformConfig);
 router.get("/features", getPublicFeatureFlags);
 router.get("/deals", getPublicDeals);
 router.get("/product-deals", getPublicProductDeals);
-router.post("/deals/:dealId/track", postTrackDeal);
+router.post("/deals/:dealId/track", mutationLimiter, postTrackDeal);
 router.get("/hero", getHeroSettings);
 router.get("/hero-image", getHeroImage);
 router.get("/hero-showcase-images/:imageId", getHeroShowcaseImage);

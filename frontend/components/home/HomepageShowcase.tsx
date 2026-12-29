@@ -19,7 +19,13 @@ import {
 import { MenuItemCard } from "@/components/restaurant/MenuItemCard";
 import { CustomerStateBanner, SkeletonCardGrid } from "@/components/loading/CustomerSkeletons";
 import { ScrollReveal } from "@/components/ui/ScrollReveal";
+import { useAuth } from "@/components/auth/AuthProvider";
 import { apiAssetUrl } from "@/services/apiClient";
+import {
+  getCustomerPreferencesDashboard,
+  toggleFavoriteMenuItem,
+  toggleFavoriteRestaurant
+} from "@/services/customerDashboardService";
 import { trackDeal, type PromotionalDeal, type PublicProductDeal } from "@/services/marketplaceService";
 import { useCustomerLocation } from "@/context/CustomerLocationContext";
 import type { CommunityPost } from "@/types/community";
@@ -111,6 +117,7 @@ export function HomepageShowcase({
   onRetryCommunity,
   personalizedDishes = []
 }: HomepageShowcaseProps) {
+  const { user, loading: authLoading } = useAuth();
   const { confirmedLocation, openLocationModal } = useCustomerLocation();
   const [favorites, setFavorites] = useState<{ restaurants: string[]; dishes: string[] }>({
     restaurants: [],
@@ -118,8 +125,28 @@ export function HomepageShowcase({
   });
   const [favoritesReady, setFavoritesReady] = useState(false);
   const [favoriteNotice, setFavoriteNotice] = useState("");
+  const isSignedInCustomer = !authLoading && user?.role === "CUSTOMER";
 
   useEffect(() => {
+    if (authLoading) return;
+    if (isSignedInCustomer) {
+      let active = true;
+      getCustomerPreferencesDashboard()
+        .then((dashboard) => {
+          if (!active) return;
+          setFavorites({
+            restaurants: dashboard.favoriteRestaurantIds ?? [],
+            dishes: dashboard.favoriteMenuItemIds ?? []
+          });
+        })
+        .catch(() => {
+          if (active) setFavoriteNotice("Saved favourites could not be synced from your account.");
+        })
+        .finally(() => {
+          if (active) setFavoritesReady(true);
+        });
+      return () => { active = false; };
+    }
     try {
       const stored = window.localStorage.getItem("biteway-homepage-favorites");
       if (stored) {
@@ -137,16 +164,16 @@ export function HomepageShowcase({
     } finally {
       setFavoritesReady(true);
     }
-  }, []);
+  }, [authLoading, isSignedInCustomer, user?.id]);
 
   useEffect(() => {
-    if (!favoritesReady) return;
+    if (!favoritesReady || isSignedInCustomer) return;
     try {
       window.localStorage.setItem("biteway-homepage-favorites", JSON.stringify(favorites));
     } catch {
       setFavoriteNotice("Favourites are not being saved in this browser.");
     }
-  }, [favorites, favoritesReady]);
+  }, [favorites, favoritesReady, isSignedInCustomer]);
 
   const featuredRestaurants = useMemo(() => {
     const unique = new Map<string, Restaurant>();
@@ -182,8 +209,28 @@ export function HomepageShowcase({
     return list.slice(0, 8);
   }, [dishes, productDeals]);
 
-  function toggleFavorite(type: "restaurants" | "dishes", id: string) {
+  const popularDishes = useMemo(() => {
+    const dealDishIds = new Set(percentOffCards.map((entry) => entry.item.id));
+    const uniqueDishes = dishes.filter((entry) => !dealDishIds.has(entry.item.id));
+    return (uniqueDishes.length >= 4 ? uniqueDishes : dishes).slice(0, 8);
+  }, [dishes, percentOffCards]);
+
+  async function toggleFavorite(type: "restaurants" | "dishes", id: string) {
     setFavoriteNotice("");
+    if (isSignedInCustomer) {
+      try {
+        if (type === "restaurants") {
+          const res = await toggleFavoriteRestaurant(id);
+          setFavorites((current) => ({ ...current, restaurants: res.favoriteRestaurantIds }));
+        } else {
+          const res = await toggleFavoriteMenuItem(id);
+          setFavorites((current) => ({ ...current, dishes: res.favoriteMenuItemIds }));
+        }
+      } catch {
+        setFavoriteNotice("Unable to update your saved favourites right now.");
+      }
+      return;
+    }
     setFavorites((current) => {
       const ids = current[type];
       return {
@@ -230,7 +277,7 @@ export function HomepageShowcase({
               {image
                 ? <img src={apiAssetUrl(image)} alt="" loading="lazy" decoding="async" />
                 : <span className={styles.imageFallback}><ShoppingBag size={36} aria-hidden="true" /></span>}
-              <span className={`${styles.availability} ${restaurant.isAvailable ? styles.available : styles.unavailable}`}>
+              <span className={`${styles.availability}${restaurant.isAvailable ? "" : ` ${styles.unavailable}`}`}>
                 {restaurant.isAvailable ? "Open now" : "Currently unavailable"}
               </span>
             </Link>
@@ -287,7 +334,7 @@ export function HomepageShowcase({
           onRetry={onRetryProductDeals}
         />
       )}
-      {!productDealsLoading && percentOffCards.length === 0 && (
+      {!productDealsLoading && !productDealsError && percentOffCards.length === 0 && (
         <p className={styles.emptyState}>No % off product deals are active right now. Check back soon or apply a coupon code at checkout.</p>
       )}
       {percentOffCards.length > 0 && (
@@ -319,7 +366,7 @@ export function HomepageShowcase({
           onRetry={onRetryDeals}
         />
       )}
-      {!dealsLoading && visibleDeals.length === 0 && (
+      {!dealsLoading && !dealsError && visibleDeals.length === 0 && (
         <p className={styles.emptyState}>There are no active restaurant campaigns right now. Check back soon.</p>
       )}
       {!dealsLoading && !dealsError && visibleDeals.length > 0 && <div className={styles.offerGrid}>
@@ -374,7 +421,7 @@ export function HomepageShowcase({
       )}
       {!dishesLoading && !dishesError && dishes.length === 0 && <p className={styles.emptyState}>Available dishes will appear here when restaurants publish their menus.</p>}
       {!dishesLoading && dishes.length > 0 && <div className={styles.foodGrid}>
-        {dishes.slice(0, 8).map(({ menu, item }) => {
+        {popularDishes.map(({ menu, item }) => {
           const saved = favorites.dishes.includes(item.id);
           return <div className={styles.foodCard} key={`${menu.restaurant.id}-${item.id}`}>
             <button
@@ -480,7 +527,7 @@ export function HomepageShowcase({
     </ScrollReveal>
 
     <ScrollReveal delayMs={60}>
-    <section className={styles.communitySection} aria-labelledby="homepage-community-title">
+    <section className={styles.section} aria-labelledby="homepage-community-title">
       <div className={styles.heading}>
         <div>
           <span className={styles.eyebrow}>GOOD FOOD IS BETTER SHARED</span>

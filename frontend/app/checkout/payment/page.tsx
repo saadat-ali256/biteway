@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, Suspense, useEffect, useMemo, useState } from "react";
+import { FormEvent, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Elements, PaymentElement, useElements, useStripe } from "@stripe/react-stripe-js";
 import { loadStripe, type Stripe, type StripeElementsOptions } from "@stripe/stripe-js";
@@ -46,10 +46,12 @@ function StripePaymentForm({
   const stripe = useStripe();
   const elements = useElements();
   const [submitting, setSubmitting] = useState(false);
+  const submitLockRef = useRef(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!stripe || !elements || submitting) return;
+    if (!stripe || !elements || submitting || submitLockRef.current) return;
+    submitLockRef.current = true;
     setSubmitting(true);
     onError("");
     try {
@@ -61,14 +63,15 @@ function StripePaymentForm({
       });
       if (error) {
         onError(error.message || "Your card could not be charged. Please check your details and try again.");
-      } else if (paymentIntent?.status === "succeeded" || paymentIntent?.status === "processing") {
+      } else if (paymentIntent?.status === "succeeded" || paymentIntent?.status === "processing" || paymentIntent?.status === "requires_capture") {
         onSuccess();
       } else {
-        onSuccess();
+        onError(`Payment is ${paymentIntent?.status || "incomplete"}. Please complete verification or try again.`);
       }
     } catch (err) {
       onError(err instanceof Error ? err.message : "Unable to complete payment.");
     } finally {
+      submitLockRef.current = false;
       setSubmitting(false);
     }
   }
@@ -271,7 +274,7 @@ function CheckoutPaymentContent() {
                 {error && (
                   <div className="tracking-error checkout-payment-error" role="alert">
                     <p className="checkout-payment-error-message">{error}</p>
-                    <button type="button" className="checkout-back-link" onClick={() => void initPayment(true)}>
+                    <button type="button" className="checkout-back-link" onClick={() => void initPayment(!clientSecret)}>
                       <RefreshCw className="checkout-icon-spaced-small" size={14} aria-hidden="true" />
                       Try again
                     </button>
@@ -314,7 +317,7 @@ function CheckoutPaymentContent() {
                     <div className="bw-payment-unavailable">
                       <p>
                         Stripe publishable key is not configured for embedded card entry in this environment.
-                        You can still review your order or switch to Cash on Delivery at checkout.
+                        You can view your order details or start a new Cash on Delivery order at checkout.
                       </p>
                       <div className="checkout-payment-fallback-actions">
                         {order && (

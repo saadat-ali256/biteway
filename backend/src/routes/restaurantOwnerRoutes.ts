@@ -52,17 +52,20 @@ import {
   postOwnedReviewReply,
   postOwnedStaffMember
 } from "../controllers/marketplaceExtensionsController";
-import {
-  getOwnedMarketing,
-  getOwnedMarketingSlot,
-  patchOwnedMarketing,
-  postOwnedMarketing,
-  postOwnedMarketingPay
-} from "../controllers/marketingSlotController";
+import { getOwnedMarketing, getOwnedMarketingSlot, patchOwnedMarketing, postOwnedMarketing, postOwnedMarketingPay } from "../controllers/marketingSlotController";
+import { uploadLimiter } from "../middleware/rateLimiters";
 
+const ALLOWED_MARKETING_UPLOAD_MIMES = new Set(["image/jpeg", "image/png", "image/webp", "video/mp4", "video/webm"]);
 const marketingUpload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 25 * 1024 * 1024 }
+  limits: { fileSize: 25 * 1024 * 1024 },
+  fileFilter: (_req, file, callback) => {
+    if (!ALLOWED_MARKETING_UPLOAD_MIMES.has(file.mimetype)) {
+      callback(new Error("Upload a valid JPEG, PNG, WebP image or MP4/WebM video."));
+      return;
+    }
+    callback(null, true);
+  }
 });
 
 const router = Router();
@@ -125,7 +128,7 @@ router.post("/product-deals", authorizePermission("restaurant.profile.manage"), 
 router.patch("/coupons/:couponId", authorizePermission("restaurant.profile.manage"), requireCsrfToken, patchOwnedCoupon);
 router.get("/marketing", authorizePermission("restaurant.profile.manage"), getOwnedMarketing);
 router.get("/marketing/:slotId", authorizePermission("restaurant.profile.manage"), getOwnedMarketingSlot);
-router.post("/marketing", authorizePermission("restaurant.profile.manage"), requireCsrfToken, marketingUpload.single("file"), postOwnedMarketing);
+router.post("/marketing", authorizePermission("restaurant.profile.manage"), uploadLimiter, requireCsrfToken, marketingUpload.single("file"), postOwnedMarketing);
 router.post("/marketing/:slotId/pay", authorizePermission("restaurant.profile.manage"), requireCsrfToken, postOwnedMarketingPay);
 router.patch("/marketing/:slotId", authorizePermission("restaurant.profile.manage"), requireCsrfToken, patchOwnedMarketing);
 

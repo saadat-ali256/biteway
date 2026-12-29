@@ -670,6 +670,13 @@ export function LiveChatWorkspace({
       {error && (
         <div className="commerce-empty csp-inline-c01657e2558f" role="alert" >
           <p className="commerce-error csp-inline-eeaf79207963" >{error}</p>
+          <button
+            type="button"
+            className="commerce-action secondary"
+            onClick={() => void loadConversations()}
+          >
+            Retry
+          </button>
         </div>
       )}
       {notice && (
@@ -814,6 +821,9 @@ export function LiveChatWorkspace({
             )}
 
             <div className="bw-chat-thread-list">
+              {loadingList && conversations.length === 0 && (
+                <p className="csp-inline-d9ac128b68af" role="status">Loading conversations…</p>
+              )}
               {!loadingList && conversations.length === 0 && (
                 <p className="csp-inline-d9ac128b68af">No conversations yet.</p>
               )}
@@ -1030,7 +1040,17 @@ export function LiveChatWorkspace({
                     </label>
                     {attachmentFile && (
                       <small className="csp-inline-b37147b36fe0">
-                        {attachmentFile.name}
+                        {attachmentFile.name}{" "}
+                        <button
+                          type="button"
+                          aria-label="Remove attachment"
+                          onClick={() => {
+                            setAttachmentFile(null);
+                            if (fileInputRef.current) fileInputRef.current.value = "";
+                          }}
+                        >
+                          ×
+                        </button>
                       </small>
                     )}
                     <textarea

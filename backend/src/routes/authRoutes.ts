@@ -107,7 +107,7 @@ router.post("/verify-email", verificationAttemptRateLimit, requireCsrfToken, ver
 router.post("/restaurant-owner/verify-email", verificationAttemptRateLimit, requireCsrfToken, verifyRestaurantOwnerEmailCode);
 router.post("/rider/verify-email", verificationAttemptRateLimit, requireCsrfToken, verifyRiderEmailCode);
 router.post("/resend-otp", otpRequestRateLimit, requireCsrfToken, resendEmailCode);
-router.post("/login", loginRateLimit, loginAccountRateLimit, requireCsrfToken, loginUser);
+router.post("/login", loginRateLimit, requireCsrfToken, loginAccountRateLimit, loginUser);
 router.post("/forgot-password", otpRequestRateLimit, requireCsrfToken, requestPasswordResetCode);
 router.post("/reset-password", resetAttemptRateLimit, requireCsrfToken, resetPasswordWithCode);
 router.get("/me", authenticate, getMe);

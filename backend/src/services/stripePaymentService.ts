@@ -415,6 +415,9 @@ async function finishPaidSession(session: Stripe.Checkout.Session): Promise<void
     return;
   }
 
+  if (order.paymentStatus === PAYMENT_STATUS.REFUNDED || order.paymentStatus === PAYMENT_STATUS.PARTIALLY_REFUNDED) {
+    return;
+  }
   const previousStatus = order.paymentStatus ?? PAYMENT_STATUS.PENDING;
   const updated = await Order.updateOne(
     {
@@ -581,6 +584,9 @@ export async function createStripeCheckoutSession(customerId: string, orderId: s
 }
 
 async function finalizePaidOrder(order: any, referenceId: string, eventKey: string): Promise<void> {
+  if (order.paymentStatus === PAYMENT_STATUS.REFUNDED || order.paymentStatus === PAYMENT_STATUS.PARTIALLY_REFUNDED) {
+    return;
+  }
   const previousStatus = order.paymentStatus ?? PAYMENT_STATUS.PENDING;
   const updated = await Order.updateOne(
     {
@@ -656,10 +662,16 @@ async function finishPaidPaymentIntent(intent: Stripe.PaymentIntent, prefetchedO
       idempotencyKey: `stripe-payment-refunded-${intent.id}`,
       providerReference: refund.id
     });
-    await Order.updateOne(
-      { _id: order._id, paymentMethod: PAYMENT_METHOD.STRIPE },
-      { $set: { paymentStatus: PAYMENT_STATUS.REFUNDED } }
-    );
+    if (order.status === "CANCELLED" || order.stripePaymentIntentId === intent.id) {
+      await Order.updateOne(
+        {
+          _id: order._id,
+          paymentMethod: PAYMENT_METHOD.STRIPE,
+          ...(order.status === "CANCELLED" ? { status: "CANCELLED" } : { stripePaymentIntentId: intent.id })
+        },
+        { $set: { paymentStatus: PAYMENT_STATUS.REFUNDED } }
+      );
+    }
     return;
   }
   await finalizePaidOrder(order, intent.id, intent.id);
@@ -895,7 +907,27 @@ export async function handleStripeWebhookEvent(event: Stripe.Event): Promise<voi
     case "checkout.session.completed":
     case "checkout.session.async_payment_succeeded": {
       const session = event.data.object as Stripe.Checkout.Session;
-      if (session.payment_status === "paid") await finishPaidSession(session);
+      if (session.payment_status === "paid") {
+        if (!session.metadata?.orderId && session.metadata?.dealId) {
+          const dealId = session.metadata.dealId;
+          const restaurantId = session.metadata.restaurantId;
+          if (mongoose.Types.ObjectId.isValid(dealId) && restaurantId && mongoose.Types.ObjectId.isValid(restaurantId)) {
+            const { PromotionalDeal } = await import("../models/PromotionalDeal");
+            const deal = await PromotionalDeal.findOne({ _id: dealId, restaurantId, stripeCheckoutSessionId: session.id }).lean();
+            if (deal && deal.paymentStatus !== "PAID" && session.currency === "usd" && session.amount_total === deal.budgetCents) {
+              const now = new Date();
+              const weeks = Math.max(1, Number(deal.durationWeeks ?? 1));
+              const endsAt = new Date(now.getTime() + weeks * 7 * 24 * 60 * 60 * 1000);
+              await PromotionalDeal.updateOne(
+                { _id: deal._id, restaurantId, paymentStatus: "UNPAID" },
+                { $set: { paymentStatus: "PAID", status: "ACTIVE", startsAt: now, endsAt } }
+              );
+            }
+          }
+          return;
+        }
+        await finishPaidSession(session);
+      }
       return;
     }
     case "checkout.session.expired":

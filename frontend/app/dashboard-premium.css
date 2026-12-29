@@ -285,18 +285,19 @@
 .owner-content[data-rider-view="active-order"] > :not(.owner-heading):not(.owner-status-card):not(#rider-active-order):not(#rider-active-order-empty):not(.rider-completed-order-summary) { display: none; }
 
 /* Each Rider sidebar destination is its own focused screen. */
-.owner-content[data-rider-view="overview"] > :not(.owner-heading):not(.owner-status-card):not(.rider-today-overview):not(.rider-activity-preview) { display: none; }
-.owner-content[data-rider-view="requests"] > :not(.owner-heading):not(.owner-status-card):not(#rider-delivery-requests) { display: none; }
-.owner-content[data-rider-view="active-order"] > :not(.owner-heading):not(.owner-status-card):not(#rider-active-order):not(#rider-active-order-empty):not(.rider-completed-order-summary) { display: none; }
-.owner-content[data-rider-view="history"] > :not(.owner-heading):not(.owner-status-card):not(#rider-delivery-history) { display: none; }
-.owner-content[data-rider-view="earnings"] > :not(.owner-heading):not(.owner-status-card):not(#rider-earnings) { display: none; }
-.owner-content[data-rider-view="cash-ledger"] > :not(.owner-heading):not(.owner-status-card):not(#rider-cash-ledger) { display: none; }
-.owner-content[data-rider-view="profile"] > :not(.owner-heading):not(.owner-status-card):not(#rider-profile):not(#rider-profile-editor) { display: none; }
-.owner-content[data-rider-view="documents"] > :not(.owner-heading):not(.owner-status-card):not(#rider-documents) { display: none; }
-.owner-content[data-rider-view="support"] > :not(.owner-heading):not(.owner-status-card):not(#rider-support) { display: none; }
+.owner-content[data-rider-view="overview"] > :not(.owner-heading):not(.owner-status-card):not(.bw-loc-badge-row):not(.rider-today-overview):not(.rider-activity-preview) { display: none; }
+.owner-content[data-rider-view="requests"] > :not(.owner-heading):not(.owner-status-card):not(.bw-loc-badge-row):not(#rider-delivery-requests) { display: none; }
+.owner-content[data-rider-view="active-order"] > :not(.owner-heading):not(.owner-status-card):not(.bw-loc-badge-row):not(#rider-active-order):not(#rider-active-order-empty):not(.rider-completed-order-summary) { display: none; }
+.owner-content[data-rider-view="history"] > :not(.owner-heading):not(.owner-status-card):not(.bw-loc-badge-row):not(#rider-delivery-history) { display: none; }
+.owner-content[data-rider-view="earnings"] > :not(.owner-heading):not(.owner-status-card):not(.bw-loc-badge-row):not(#rider-earnings) { display: none; }
+.owner-content[data-rider-view="cash-ledger"] > :not(.owner-heading):not(.owner-status-card):not(.bw-loc-badge-row):not(#rider-cash-ledger) { display: none; }
+.owner-content[data-rider-view="profile"] > :not(.owner-heading):not(.owner-status-card):not(.bw-loc-badge-row):not(#rider-profile):not(#rider-profile-editor) { display: none; }
+.owner-content[data-rider-view="documents"] > :not(.owner-heading):not(.owner-status-card):not(.bw-loc-badge-row):not(#rider-documents) { display: none; }
+.owner-content[data-rider-view="support"] > :not(.owner-heading):not(.owner-status-card):not(.bw-loc-badge-row):not(#rider-support) { display: none; }
 /* Rider settings rule fixed above #rider-settings selector */
 .owner-content[data-rider-view="overview"] > #rider-overview { display: grid; }
-.owner-content[data-rider-view="settings"] > :not(.owner-heading):not(.owner-status-card):not(#rider-settings) { display: none; }
+.owner-content[data-rider-view="settings"] > :not(.owner-heading):not(.owner-status-card):not(.bw-loc-badge-row):not(#rider-settings) { display: none; }
+.bw-document-iframe { width: 100%; min-height: 440px; border: 1px solid #d5e2df; border-radius: 12px; background: #ffffff; }
 
 /* Keep the restaurant overview focused; financial tools live in Earnings. */
 .owner-analytics[data-restaurant-analytics-view="overview"] .owner-range-switch,
