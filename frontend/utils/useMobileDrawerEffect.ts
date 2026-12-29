@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { acquireBodyScrollLock } from "@/utils/bodyScrollLock";
 
 /**
  * Locks document vertical scrolling on mobile when a slide-over drawer is open,
@@ -15,10 +16,9 @@ export function useMobileDrawerEffect(
   useEffect(() => {
     if (!open) return;
 
-    const scrollY = window.scrollY;
+    const releaseScrollLock = acquireBodyScrollLock();
     document.documentElement.classList.add("mobile-menu-open");
     document.body.classList.add("mobile-menu-open");
-    document.body.style.top = `-${scrollY}px`;
 
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
@@ -28,9 +28,8 @@ export function useMobileDrawerEffect(
     return () => {
       document.documentElement.classList.remove("mobile-menu-open");
       document.body.classList.remove("mobile-menu-open");
-      document.body.style.top = "";
-      window.scrollTo(0, scrollY);
       window.removeEventListener("keydown", closeOnEscape);
+      releaseScrollLock();
     };
   }, [open, onClose]);
 

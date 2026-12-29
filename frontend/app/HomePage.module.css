@@ -865,14 +865,16 @@
 
 .productRail :global(.menu-product-image) {
   position: relative;
-  display: grid;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
   aspect-ratio: 1.38 / 1;
-  place-items: center;
   overflow: hidden;
-  padding: 0;
+  padding: 10px;
+  box-sizing: border-box;
   border: 0;
-  background: #eaf3ed;
+  background: linear-gradient(145deg, #f8fbfa, #edf4f1);
   color: var(--bw-primary);
   cursor: pointer;
 }
@@ -904,7 +906,11 @@
 .productRail :global(.menu-product-image img) {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 10px;
+  object-fit: contain;
+  object-position: center;
   transition: transform 260ms ease;
 }
 

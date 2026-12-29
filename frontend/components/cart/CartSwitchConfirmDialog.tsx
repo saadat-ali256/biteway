@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeftRight } from "lucide-react";
+import { useBodyScrollLock } from "@/utils/bodyScrollLock";
 import styles from "./CartSwitchConfirmDialog.module.css";
 
 type CartSwitchRequest = {
@@ -57,6 +58,8 @@ export function CartSwitchConfirmDialog({
   const wasOpenRef = useRef(false);
   const titleId = useId();
   const descriptionId = useId();
+
+  useBodyScrollLock(Boolean(request));
 
   useEffect(() => {
     const dialog = topDialogRef.current;

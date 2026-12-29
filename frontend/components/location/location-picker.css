@@ -94,39 +94,48 @@
 .bw-loc-modal-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 950;
+  z-index: 1250;
   background: rgba(15, 23, 42, 0.62);
   backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px;
+  padding: max(16px, env(safe-area-inset-top, 16px)) 16px max(16px, env(safe-area-inset-bottom, 16px));
+  overscroll-behavior: none;
+  touch-action: none;
 }
 
 .bw-loc-modal-card {
   width: min(760px, 100%);
-  max-height: 92vh;
-  overflow-y: auto;
+  max-height: min(92dvh, calc(var(--bw-modal-vvh, 100dvh) - 32px));
+  overflow: hidden;
   border-radius: 22px;
   background: #ffffff;
   color: #0f172a;
+  font-family: "DM Sans", sans-serif;
   box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
   border: 1px solid #dbe8e4;
-  display: grid;
-  gap: 14px;
-  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  touch-action: auto;
 }
 
 .bw-loc-conflict-card {
   width: min(560px, 100%);
+  max-height: min(90dvh, calc(var(--bw-modal-vvh, 100dvh) - 32px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
   border-radius: 22px;
   background: #ffffff;
   color: #0f172a;
+  font-family: "DM Sans", sans-serif;
   box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
   border: 1px solid #dbe8e4;
   display: grid;
   gap: 16px;
-  padding: 22px 24px;
+  padding: 22px 24px calc(22px + env(safe-area-inset-bottom, 0px));
+  touch-action: pan-y;
 }
 
 .bw-loc-conflict-body {
@@ -145,14 +154,38 @@
 }
 
 .bw-loc-modal-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  flex: none;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
+  padding: 18px 20px 14px;
+  background: #ffffff;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.bw-loc-modal-header-copy {
+  min-width: 0;
+}
+
+.bw-loc-modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  display: grid;
+  gap: 14px;
+  padding: 16px 20px;
 }
 
 .bw-loc-modal-header h2 {
   margin: 0;
+  font-family: "Manrope", "DM Sans", sans-serif;
   font-size: 20px;
   font-weight: 800;
   color: #0f172a;
@@ -165,11 +198,15 @@
 }
 
 .bw-loc-close-btn {
+  box-sizing: border-box;
+  padding: 0;
   border: 1px solid #cbd5e1;
   background: #ffffff;
   color: #334155;
-  width: 34px;
-  height: 34px;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
   border-radius: 999px;
   display: inline-flex;
   align-items: center;
@@ -410,11 +447,18 @@
 }
 
 .bw-loc-modal-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  flex: none;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   justify-content: flex-end;
   gap: 10px;
-  padding-top: 6px;
+  padding: 12px 20px calc(14px + env(safe-area-inset-bottom, 0px));
+  background: #ffffff;
+  border-top: 1px solid #e2e8f0;
+  box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.06);
 }
 
 .bw-loc-btn-secondary {
@@ -424,6 +468,7 @@
   color: #334155;
   font-size: 14px;
   font-weight: 700;
+  min-height: 44px;
   padding: 10px 16px;
   cursor: pointer;
 }
@@ -435,6 +480,7 @@
   color: #ffffff;
   font-size: 14px;
   font-weight: 700;
+  min-height: 44px;
   padding: 11px 20px;
   cursor: pointer;
 }
@@ -537,20 +583,68 @@
 
 @media (max-width: 640px) {
   .bw-loc-modal-backdrop {
-    padding: 0;
+    padding: env(safe-area-inset-top, 0px) 0 0 0;
     align-items: flex-end;
   }
   .bw-loc-modal-card {
+    width: 100%;
     border-radius: 20px 20px 0 0;
-    max-height: 94vh;
-    padding: 16px;
+    border-bottom: 0;
+    max-height: min(94dvh, calc(var(--bw-modal-vvh, 100dvh) - env(safe-area-inset-top, 0px) - 6px));
+  }
+  .bw-loc-modal-header {
+    padding: 12px 14px 10px;
+  }
+  .bw-loc-modal-header h2 {
+    font-size: 17px;
+  }
+  .bw-loc-modal-subtitle {
+    font-size: 12px;
+    line-height: 1.35;
+  }
+  .bw-loc-modal-body {
+    padding: 12px 14px 16px;
+    gap: 12px;
+  }
+  .bw-map-canvas-el {
+    height: clamp(170px, 28dvh, 220px);
+  }
+  .bw-map-canvas-el.compact {
+    height: clamp(150px, 24dvh, 190px);
+  }
+  .bw-map-search-input,
+  .bw-loc-input {
+    font-size: 16px;
+  }
+  .bw-loc-modal-actions {
+    padding: 10px 14px calc(12px + env(safe-area-inset-bottom, 0px));
+    gap: 8px;
+  }
+  .bw-loc-modal-actions .bw-loc-btn-secondary {
+    flex: 0 0 auto;
+    padding: 10px 14px;
+    font-size: 13px;
+  }
+  .bw-loc-modal-actions .bw-loc-btn-primary {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 10px 14px;
+    font-size: 13.5px;
   }
   .bw-loc-conflict-card {
     border-radius: 20px 20px 0 0;
-    padding: 18px 16px;
+    padding: 0;
+    overflow: hidden;
+  }
+  .bw-loc-conflict-card .bw-loc-modal-header {
+    padding: 14px 16px 12px;
+  }
+  .bw-loc-conflict-body {
+    padding: 0 16px;
   }
   .bw-loc-conflict-actions {
     flex-direction: column-reverse;
+    padding: 8px 16px calc(16px + env(safe-area-inset-bottom, 0px));
   }
   .bw-loc-conflict-actions button {
     width: 100%;

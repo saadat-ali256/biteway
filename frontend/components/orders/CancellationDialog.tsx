@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { useBodyScrollLock } from "@/utils/bodyScrollLock";
 import "./cancellation-dialog.css";
 
 interface CancellationDialogProps {
@@ -28,6 +29,8 @@ export function CancellationDialog({
 }: CancellationDialogProps) {
   const [reason, setReason] = useState("");
   const [confirmed, setConfirmed] = useState(false);
+
+  useBodyScrollLock(open);
 
   useEffect(() => {
     if (open) {

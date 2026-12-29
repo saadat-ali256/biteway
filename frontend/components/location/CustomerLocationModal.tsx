@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
 import { MapPin, X } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
@@ -8,6 +9,7 @@ import { useCustomerLocation } from "@/context/CustomerLocationContext";
 import { InteractiveLocationMap, type SelectedMapPoint } from "@/components/location/InteractiveLocationMap";
 import { syncCartWithLocation } from "@/services/cartService";
 import type { ConfirmedCustomerLocation } from "@/services/locationService";
+import { useBodyScrollLock } from "@/utils/bodyScrollLock";
 
 type CartDistanceConflict = {
   restaurantName: string;
@@ -32,12 +34,17 @@ export function CustomerLocationModal() {
   const [deliveryInstructions, setDeliveryInstructions] = useState("");
   const [error, setError] = useState("");
   const [confirming, setConfirming] = useState(false);
+  const confirmInFlightRef = useRef(false);
   const [cartConflict, setCartConflict] = useState<CartDistanceConflict | null>(null);
+  const isOpen = modalOpen || Boolean(cartConflict);
+
+  useBodyScrollLock(isOpen);
 
   useEffect(() => {
     if (!modalOpen) return;
     setError("");
     setCartConflict(null);
+    confirmInFlightRef.current = false;
     if (confirmedLocation) {
       setPin({ latitude: confirmedLocation.latitude, longitude: confirmedLocation.longitude });
       setPinSource(confirmedLocation.source);
@@ -53,7 +60,22 @@ export function CustomerLocationModal() {
     }
   }, [modalOpen, confirmedLocation]);
 
-  if (!modalOpen && !cartConflict) return null;
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (cartConflict) {
+        setCartConflict(null);
+        closeLocationModal();
+      } else if (!confirmInFlightRef.current) {
+        closeLocationModal();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, cartConflict, closeLocationModal]);
+
+  if (!isOpen || typeof document === "undefined") return null;
 
   function handleMapChange(next: SelectedMapPoint) {
     setError("");
@@ -70,10 +92,11 @@ export function CustomerLocationModal() {
   }
 
   async function handleConfirm() {
-    if (!pin || confirming) {
+    if (!pin || confirming || confirmInFlightRef.current) {
       if (!pin) setError("Please tap the map, drag the pin, search an address, or use GPS first.");
       return;
     }
+    confirmInFlightRef.current = true;
     const cleanStreet = streetAddress.trim();
     const resolvedDisplay =
       [houseNumber.trim(), cleanStreet || displayAddress.trim(), area.trim(), city.trim()]
@@ -112,7 +135,10 @@ export function CustomerLocationModal() {
         // Proceed cleanly and let CustomerLocationProvider reconcile in background.
       } finally {
         setConfirming(false);
+        confirmInFlightRef.current = false;
       }
+    } else {
+      confirmInFlightRef.current = false;
     }
 
     confirmLocation(nextLocation);
@@ -134,7 +160,7 @@ export function CustomerLocationModal() {
   }
 
   if (cartConflict) {
-    return (
+    return createPortal(
       <div
         className="bw-loc-modal-backdrop"
         role="dialog"
@@ -166,21 +192,24 @@ export function CustomerLocationModal() {
             </button>
           </div>
         </div>
-      </div>
+      </div>,
+      document.body
     );
   }
 
-  return (
+  return createPortal(
     <div
       className="bw-loc-modal-backdrop"
       role="dialog"
       aria-modal="true"
       aria-labelledby="bw-customer-location-modal-title"
-      onClick={closeLocationModal}
+      onClick={() => {
+        if (!confirming) closeLocationModal();
+      }}
     >
       <div className="bw-loc-modal-card" onClick={(event) => event.stopPropagation()}>
         <div className="bw-loc-modal-header">
-          <div>
+          <div className="bw-loc-modal-header-copy">
             <h2 id="bw-customer-location-modal-title">Select delivery location</h2>
             <p className="bw-loc-modal-subtitle">
               Search, detect via GPS, or drag the pin to your exact doorstep. Only restaurants within 5 km will be shown.
@@ -196,98 +225,100 @@ export function CustomerLocationModal() {
           </button>
         </div>
 
-        <InteractiveLocationMap
-          value={pin}
-          onChange={handleMapChange}
-          pinHint="Click anywhere on the map or drag the pin. You can move it as many times as needed before confirming."
-        />
+        <div className="bw-loc-modal-body">
+          <InteractiveLocationMap
+            value={pin}
+            onChange={handleMapChange}
+            pinHint="Click anywhere on the map or drag the pin. You can move it as many times as needed before confirming."
+          />
 
-        <div className="bw-loc-details-grid">
-          <label className="bw-loc-field">
-            <span>House / Building No.</span>
-            <input
-              type="text"
-              className="bw-loc-input"
-              value={houseNumber}
-              onChange={(e) => setHouseNumber(e.target.value)}
-              placeholder="e.g. House 42-B"
-              maxLength={80}
-            />
-          </label>
-          <label className="bw-loc-field">
-            <span>Apartment / Floor</span>
-            <input
-              type="text"
-              className="bw-loc-input"
-              value={apartment}
-              onChange={(e) => setApartment(e.target.value)}
-              placeholder="e.g. Apt 3A, 2nd Floor"
-              maxLength={80}
-            />
-          </label>
-          <label className="bw-loc-field full">
-            <span>Street / Road</span>
-            <input
-              type="text"
-              className="bw-loc-input"
-              value={streetAddress}
-              onChange={(e) => setStreetAddress(e.target.value)}
-              placeholder="Street name or landmark"
-              maxLength={240}
-            />
-          </label>
-          <label className="bw-loc-field">
-            <span>Area / Neighborhood</span>
-            <input
-              type="text"
-              className="bw-loc-input"
-              value={area}
-              onChange={(e) => setArea(e.target.value)}
-              placeholder="Neighborhood or block"
-              maxLength={100}
-            />
-          </label>
-          <label className="bw-loc-field">
-            <span>City</span>
-            <input
-              type="text"
-              className="bw-loc-input"
-              value={city}
-              onChange={(e) => setCity(e.target.value)}
-              placeholder="City"
-              maxLength={80}
-            />
-          </label>
-          <label className="bw-loc-field full">
-            <span>Delivery instructions for rider</span>
-            <input
-              type="text"
-              className="bw-loc-input"
-              value={deliveryInstructions}
-              onChange={(e) => setDeliveryInstructions(e.target.value)}
-              placeholder="e.g. Call on arrival, leave with security guard"
-              maxLength={300}
-            />
-          </label>
+          <div className="bw-loc-details-grid">
+            <label className="bw-loc-field">
+              <span>House / Building No.</span>
+              <input
+                type="text"
+                className="bw-loc-input"
+                value={houseNumber}
+                onChange={(e) => setHouseNumber(e.target.value)}
+                placeholder="e.g. House 42-B"
+                maxLength={80}
+              />
+            </label>
+            <label className="bw-loc-field">
+              <span>Apartment / Floor</span>
+              <input
+                type="text"
+                className="bw-loc-input"
+                value={apartment}
+                onChange={(e) => setApartment(e.target.value)}
+                placeholder="e.g. Apt 3A, 2nd Floor"
+                maxLength={80}
+              />
+            </label>
+            <label className="bw-loc-field full">
+              <span>Street / Road</span>
+              <input
+                type="text"
+                className="bw-loc-input"
+                value={streetAddress}
+                onChange={(e) => setStreetAddress(e.target.value)}
+                placeholder="Street name or landmark"
+                maxLength={240}
+              />
+            </label>
+            <label className="bw-loc-field">
+              <span>Area / Neighborhood</span>
+              <input
+                type="text"
+                className="bw-loc-input"
+                value={area}
+                onChange={(e) => setArea(e.target.value)}
+                placeholder="Neighborhood or block"
+                maxLength={100}
+              />
+            </label>
+            <label className="bw-loc-field">
+              <span>City</span>
+              <input
+                type="text"
+                className="bw-loc-input"
+                value={city}
+                onChange={(e) => setCity(e.target.value)}
+                placeholder="City"
+                maxLength={80}
+              />
+            </label>
+            <label className="bw-loc-field full">
+              <span>Delivery instructions for rider</span>
+              <input
+                type="text"
+                className="bw-loc-input"
+                value={deliveryInstructions}
+                onChange={(e) => setDeliveryInstructions(e.target.value)}
+                placeholder="e.g. Call on arrival, leave with security guard"
+                maxLength={300}
+              />
+            </label>
+          </div>
+
+          {pin && (
+            <div className="bw-map-pin-readout">
+              <span>
+                <MapPin size={14} aria-hidden="true" />{" "}
+                <strong>Confirmed pin:</strong>{" "}
+                {[houseNumber.trim(), streetAddress.trim() || displayAddress.trim(), area.trim(), city.trim()]
+                  .filter(Boolean)
+                  .join(", ") || `${pin.latitude.toFixed(5)}, ${pin.longitude.toFixed(5)}`}
+              </span>
+            </div>
+          )}
+
+          {error && (
+            <div className="bw-map-alert error" role="alert">
+              {error}
+            </div>
+          )}
         </div>
-
-        {pin && (
-          <div className="bw-map-pin-readout">
-            <span>
-              <MapPin size={14} aria-hidden="true" />{" "}
-              <strong>Confirmed pin:</strong>{" "}
-              {[houseNumber.trim(), streetAddress.trim() || displayAddress.trim(), area.trim(), city.trim()]
-                .filter(Boolean)
-                .join(", ") || `${pin.latitude.toFixed(5)}, ${pin.longitude.toFixed(5)}`}
-            </span>
-          </div>
-        )}
-
-        {error && (
-          <div className="bw-map-alert error" role="alert">
-            {error}
-          </div>
-        )}
 
         <div className="bw-loc-modal-actions">
           <button type="button" className="bw-loc-btn-secondary" onClick={closeLocationModal}>
@@ -298,6 +329,7 @@ export function CustomerLocationModal() {
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

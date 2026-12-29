@@ -510,8 +510,9 @@
   width: 100%;
   aspect-ratio: 16 / 10;
   height: auto;
-  padding: 0;
-  background: #f4f8f7;
+  padding: 10px;
+  box-sizing: border-box;
+  background: linear-gradient(145deg, #f8fbfa, #edf4f1);
 }
 
 .foodCard :global(.menu-product-image img) {
@@ -519,10 +520,10 @@
   width: 100%;
   height: 100%;
   max-width: 100%;
-  max-height: none;
+  max-height: 100%;
   padding: 0;
-  border-radius: 0;
-  object-fit: cover;
+  border-radius: 10px;
+  object-fit: contain;
   object-position: center;
 }
 

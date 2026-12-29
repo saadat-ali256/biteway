@@ -9,6 +9,7 @@ import { CartSwitchConfirmDialog, useCartSwitchConfirmation } from "@/components
 import { BiteWayLoading } from "@/components/loading/BiteWayLoading";
 import { addCartItemFromRestaurant, updateCartItem } from "@/services/cartService";
 import { apiAssetUrl } from "@/services/apiClient";
+import { useBodyScrollLock } from "@/utils/bodyScrollLock";
 import type {
   CartCustomizationSelectionInput,
   CustomerCart,
@@ -122,6 +123,8 @@ export function RestaurantMenuItemDialog({
       if (dialog.open) dialog.close();
     };
   }, []);
+
+  useBodyScrollLock(true);
 
   const validationIssues = useMemo(() => {
     const issues: Record<string, string> = {};
@@ -281,10 +284,18 @@ export function RestaurantMenuItemDialog({
       }}
     >
       <div className="bw-custom-shell">
-        <div className="bw-custom-drag-pill" aria-hidden="true" />
-        <button className="bw-custom-close" type="button" aria-label="Close customization modal" autoFocus onClick={onClose}>
-          <X size={17} strokeWidth={2.2} aria-hidden="true" />
-        </button>
+        <div className="bw-custom-topbar">
+          <div className="bw-custom-drag-pill" aria-hidden="true" />
+          <div className="bw-custom-topbar-row">
+            <div className="bw-custom-topbar-meta">
+              <span className="bw-custom-topbar-category">{item.category || "Menu"}{mode === "preview" ? " · PREVIEW" : ""}</span>
+              <span className="bw-custom-topbar-title">{item.name}</span>
+            </div>
+            <button className="bw-custom-close" type="button" aria-label="Close customization modal" autoFocus onClick={onClose}>
+              <X size={18} strokeWidth={2.2} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
 
         <div className="bw-custom-split">
           <div className={`bw-custom-hero${productImageUrl && !failedImage ? " has-image" : ""}`}>
