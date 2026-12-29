@@ -6,7 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Bike, Check, MessageCircle, Share2, Store, WifiOff } from "lucide-react";
 import { Header } from "@/components/layout/Header";
-import { CustomerPageLoading } from "@/components/loading/CustomerPageLoading";
+import { CustomerStateBanner, SkeletonTwoColumnLayout } from "@/components/loading/CustomerSkeletons";
 import { OrderReviewPrompt } from "@/components/orders/OrderReviewPrompt";
 import { useAuth } from "@/components/auth/AuthProvider";
 import {
@@ -137,6 +137,7 @@ export default function CustomerOrderTrackingPage() {
   const { user, loading: sessionLoading } = useAuth();
   const [tracking, setTracking] = useState<CustomerOrderTracking | null>(null);
   const [loading, setLoading] = useState(true);
+  const [retryCount, setRetryCount] = useState(0);
   const [error, setError] = useState("");
   const [refreshError, setRefreshError] = useState("");
   const [socketStatus, setSocketStatus] = useState<"live" | "reconnecting">("live");
@@ -158,6 +159,8 @@ export default function CustomerOrderTrackingPage() {
     if (sessionLoading) return;
     if (!user) { router.replace("/login"); return; }
     const controller = new AbortController();
+    setLoading(true);
+    setError("");
     loadTracking(controller.signal)
       .catch((requestError) => {
         if (requestError instanceof Error && requestError.name === "AbortError") return;
@@ -167,7 +170,7 @@ export default function CustomerOrderTrackingPage() {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [loadTracking, router, sessionLoading, user]);
+  }, [loadTracking, retryCount, router, sessionLoading, user]);
 
   useEffect(() => {
     const photoPath = tracking?.rider?.photoUrl;
@@ -367,23 +370,30 @@ export default function CustomerOrderTrackingPage() {
 
   if (sessionLoading || loading) {
     return (
-      <CustomerPageLoading
-        title="Loading live order tracking"
-        description="Fetching the latest status and rider location for your order."
-        backHref="/orders"
-        backLabel="Back to orders"
-      />
+      <main className="tracking-page bw-track-page" aria-busy="true">
+        <Header />
+        <section className="tracking-shell bw-track-shell">
+          <div className="tracking-content bw-track-content">
+            <div className="bw-skel-line bw-skel-line--short bw-shimmer" />
+            <SkeletonTwoColumnLayout />
+          </div>
+        </section>
+      </main>
     );
   }
   if (error) {
     return (
-      <main className="tracking-page bw-page-loading">
+      <main className="tracking-page bw-track-page">
         <Header />
-        <section className="bw-page-loading-content">
-          <Link className="checkout-back-link bw-page-loading-back" href="/orders">← Back to orders</Link>
-          <div className="bw-page-loading-card" role="alert">
-            <h1>Tracking unavailable</h1>
-            <p>{error}</p>
+        <section className="tracking-shell bw-track-shell">
+          <div className="tracking-content bw-track-content">
+            <Link className="checkout-back-link" href="/orders">← Back to orders</Link>
+            <CustomerStateBanner
+              title="Tracking unavailable"
+              message={error}
+              onRetry={() => setRetryCount((c) => c + 1)}
+              action={<Link className="commerce-action" href="/orders">Back to orders</Link>}
+            />
           </div>
         </section>
       </main>
@@ -423,6 +433,7 @@ export default function CustomerOrderTrackingPage() {
         <div className="tracking-content bw-track-content">
           <div className="bw-track-hero-row">
             <div className="bw-track-hero-copy">
+              <Link className="checkout-back-link bw-track-back-link" href="/orders">← Back to orders</Link>
               <span className="tracking-eyebrow">
                 {tracking.orderType === "PICKUP"
                   ? `LIVE PICKUP · #${tracking.orderReference}`

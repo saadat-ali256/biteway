@@ -7,6 +7,7 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { useCustomerLocation } from "@/context/CustomerLocationContext";
 import { formatConfirmedLocationSummary } from "@/services/locationService";
 import { AssetImage } from "@/components/common/AssetImage";
+import { CustomerStateBanner, SkeletonPillRow } from "@/components/loading/CustomerSkeletons";
 import { HomepageShowcase, type HomepageDish } from "@/components/home/HomepageShowcase";
 import { HeroProductShowcase } from "@/components/home/HeroProductShowcase";
 import { Header } from "@/components/layout/Header";
@@ -18,6 +19,7 @@ import { getCommunityFeed } from "@/services/communityService";
 import { getPlatformConfig, getPublicDeals, getPublicProductDeals, trackDeal, type PromotionalDeal, type PublicProductDeal } from "@/services/marketplaceService";
 import { getRestaurantMenuCatalog } from "@/services/menuCatalogService";
 import { listCustomerOrders, reorderCustomerOrder, type CustomerOrder } from "@/services/orderService";
+import { getCustomerPreferencesDashboard, type RecommendedDishSummary } from "@/services/customerDashboardService";
 import { getRestaurantHighlights, getRestaurantPage } from "@/services/restaurantService";
 import { getHomepageSettings, type HeroShowcaseSettings, type HeroShowcaseSlide, type HomepageAdVideo, type HomepageContent, type HomepagePromotion } from "@/services/siteSettingsService";
 import type { CommunityPost } from "@/types/community";
@@ -84,9 +86,6 @@ export default function HomePage() {
   const [homepageAdVideoEnabled, setHomepageAdVideoEnabled] = useState(false);
   const [promotions, setPromotions] = useState<HomepagePromotion[]>([]);
   const [homepageError, setHomepageError] = useState("");
-  const [locationQuery, setLocationQuery] = useState("");
-  const [locationOpen, setLocationOpen] = useState(false);
-  const locationContainerRef = useRef<HTMLDivElement>(null);
   const [deals, setDeals] = useState<PromotionalDeal[]>([]);
   const [dealsLoading, setDealsLoading] = useState(true);
   const [dealsError, setDealsError] = useState("");
@@ -100,6 +99,7 @@ export default function HomePage() {
   const [communityHighlights, setCommunityHighlights] = useState<CommunityPost[]>([]);
   const [communityLoading, setCommunityLoading] = useState(true);
   const [communityError, setCommunityError] = useState("");
+  const [personalizedDishes, setPersonalizedDishes] = useState<RecommendedDishSummary[]>([]);
   const [deliveryFeeCents, setDeliveryFeeCents] = useState<number | null>(null);
   const [deliveryFeeError, setDeliveryFeeError] = useState("");
   const trackedDealImpressions = useRef<Set<string>>(new Set());
@@ -135,21 +135,25 @@ export default function HomePage() {
   }, [authLoading, user]);
 
   useEffect(() => {
-    const onPointerDown = (event: MouseEvent) => {
-      if (locationContainerRef.current && !locationContainerRef.current.contains(event.target as Node)) {
-        setLocationOpen(false);
-      }
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setLocationOpen(false);
-    };
-    document.addEventListener("mousedown", onPointerDown);
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", onPointerDown);
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, []);
+    if (authLoading || user?.role !== "CUSTOMER") {
+      setPersonalizedDishes([]);
+      return;
+    }
+    let active = true;
+    getCustomerPreferencesDashboard()
+      .then((dashboard) => {
+        if (!active) return;
+        if (dashboard.privacySettings.allowPersonalizedRecommendations) {
+          setPersonalizedDishes(dashboard.recommendedDishes.slice(0, 4));
+        } else {
+          setPersonalizedDishes([]);
+        }
+      })
+      .catch(() => {
+        if (active) setPersonalizedDishes([]);
+      });
+    return () => { active = false; };
+  }, [authLoading, user?.id, user?.role]);
 
   const [carouselImageError, setCarouselImageError] = useState("");
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
@@ -171,16 +175,14 @@ export default function HomePage() {
       }
     }
     ["Lahore", "Gulberg", "DHA Lahore", "Johar Town", "Model Town", "Bahria Town"].forEach(addLocation);
-    const q = locationQuery.trim().toLowerCase();
-    const all = Array.from(seen.values());
-    if (!q) return all.slice(0, 8);
-    return all.filter((item) => item.toLowerCase().includes(q)).slice(0, 8);
-  }, [restaurants, locationQuery]);
+    return Array.from(seen.values()).slice(0, 6);
+  }, [restaurants]);
   const [menus, setMenus] = useState<RestaurantMenu[]>([]);
   const [menuLoading, setMenuLoading] = useState(true);
   const [menuError, setMenuError] = useState("");
   const [menuWarning, setMenuWarning] = useState("");
   const [menuRetry, setMenuRetry] = useState(0);
+  const [showcaseRetry, setShowcaseRetry] = useState(0);
   const [carouselPaused, setCarouselPaused] = useState(false);
   const categoryRail = useRef<HTMLDivElement>(null);
 
@@ -295,7 +297,7 @@ export default function HomePage() {
       });
 
     return () => controller.abort();
-  }, [confirmedLocation, hydrated, locationRevision]);
+  }, [confirmedLocation, hydrated, locationRevision, showcaseRetry]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -589,10 +591,11 @@ export default function HomePage() {
             buttonLabel={homepage.searchButtonLabel}
           />
           <div className={styles.heroActions}>
-            <Link className="bw-button bw-button-secondary" href="/restaurants">Browse restaurants</Link>
+            <Link className="bw-button bw-button-primary" href="/restaurants">Browse restaurants</Link>
+            <Link className="bw-button bw-button-secondary" href="/deals">Explore deals</Link>
             <p className={styles.heroNote}>{homepage.heroNote}</p>
           </div>
-          <div className="bw-global-search-wrap" ref={locationContainerRef}>
+          <div className="bw-global-search-wrap">
             <div className="bw-loc-badge-row" role="region" aria-label="Customer delivery location selector">
               <div>
                 <strong>
@@ -602,83 +605,29 @@ export default function HomePage() {
                 </strong>
                 <p className="bw-loc-modal-subtitle">
                   {confirmedLocation
-                    ? `Strictly showing restaurants within 5 km (${confirmedLocation.latitude.toFixed(4)}, ${confirmedLocation.longitude.toFixed(4)})`
-                    : "Pin your location on the map, search an address, or use GPS to see restaurants within 5 km."}
+                    ? `Showing restaurants delivering within range (${confirmedLocation.latitude.toFixed(4)}, ${confirmedLocation.longitude.toFixed(4)})`
+                    : "Pin your location on the map or use GPS to see deliverable restaurants."}
                 </p>
               </div>
               <div className="bw-loc-modal-actions">
                 <button type="button" className="bw-loc-btn-primary" onClick={openLocationModal}>
-                  {confirmedLocation ? "Change Location" : "Select Delivery Location"}
+                  {confirmedLocation ? "Change Location" : "Select Location"}
                 </button>
               </div>
             </div>
-            <form
-              className="bw-hero-location"
-              role="search"
-              aria-label="Location restaurant discovery"
-              onSubmit={(event) => {
-                event.preventDefault();
-                setLocationOpen(false);
-                const clean = locationQuery.trim();
-                router.push(clean ? `/restaurants?location=${encodeURIComponent(clean)}` : "/restaurants");
-              }}
-            >
-              <input
-                type="text"
-                value={locationQuery}
-                onFocus={() => setLocationOpen(true)}
-                onChange={(event) => {
-                  setLocationQuery(event.target.value);
-                  if (!locationOpen) setLocationOpen(true);
-                }}
-                maxLength={100}
-                placeholder="Find restaurants delivering to your area or city…"
-                aria-label="Delivery city or area"
-                aria-expanded={locationOpen}
-                aria-autocomplete="list"
-              />
-              <button type="submit" className="bw-button bw-button-secondary">Find nearby</button>
-            </form>
-            {locationOpen && (
-              <div className="bw-global-search-popover" role="listbox" aria-label="Area and city suggestions">
-                <div className="bw-search-popover-heading">
-                  {locationQuery.trim() ? "Matching areas & cities" : "Popular areas & cities"}
-                </div>
-                <div className="bw-search-suggestion-list">
-                  {locationSuggestions.map((area) => (
-                    <button
-                      key={area}
-                      type="button"
-                      role="option"
-                      aria-selected={false}
-                      className="bw-search-suggestion-item"
-                      onClick={() => {
-                        setLocationQuery(area);
-                        setLocationOpen(false);
-                        router.push(`/restaurants?location=${encodeURIComponent(area)}`);
-                      }}
-                    >
-                      <span><strong>{area}</strong></span>
-                      <span className="bw-search-suggestion-badge">AREA</span>
-                    </button>
-                  ))}
-                  {locationSuggestions.length === 0 && locationQuery.trim() && (
-                    <button
-                      type="button"
-                      role="option"
-                      aria-selected={false}
-                      className="bw-search-suggestion-item"
-                      onClick={() => {
-                        const clean = locationQuery.trim();
-                        setLocationOpen(false);
-                        router.push(`/restaurants?location=${encodeURIComponent(clean)}`);
-                      }}
-                    >
-                      <span>Find restaurants near <strong>“{locationQuery.trim()}”</strong></span>
-                      <span className="bw-search-suggestion-badge">SEARCH</span>
-                    </button>
-                  )}
-                </div>
+            {!confirmedLocation && locationSuggestions.length > 0 && (
+              <div className={styles.heroQuickAreas} aria-label="Quick area filters">
+                <span>Popular areas:</span>
+                {locationSuggestions.slice(0, 5).map((area) => (
+                  <button
+                    key={area}
+                    type="button"
+                    className={styles.heroQuickAreaChip}
+                    onClick={() => router.push(`/restaurants?location=${encodeURIComponent(area)}`)}
+                  >
+                    {area}
+                  </button>
+                ))}
               </div>
             )}
           </div>
@@ -710,11 +659,14 @@ export default function HomePage() {
             <button type="button" aria-label="Scroll categories right" onClick={() => scrollRail(categoryRail, 1)}>›</button>
           </div>
         </div>
-        {menuLoading && <p className={styles.statusMessage} role="status">Loading menu categories…</p>}
-        {menuError && <div className={styles.errorMessage} role="alert">
-          <span>{menuError}</span>
-          <button type="button" onClick={() => setMenuRetry((retry) => retry + 1)}>Try again</button>
-        </div>}
+        {menuLoading && <SkeletonPillRow count={7} />}
+        {menuError && (
+          <CustomerStateBanner
+            title="Categories could not be loaded"
+            message={menuError}
+            onRetry={() => setMenuRetry((retry) => retry + 1)}
+          />
+        )}
         {menuWarning && <p className={styles.warningMessage} role="status">{menuWarning}</p>}
         {homepage.categories.length > 0 && <div className={styles.categoryRail} ref={categoryRail}>
           {homepage.categories.map((category, index) => <Link
@@ -736,20 +688,32 @@ export default function HomePage() {
         restaurants={homepageRestaurants}
         restaurantsLoading={menuLoading || highlightsLoading}
         restaurantError={menuError || (featuredRestaurants.length === 0 ? highlightsError : "")}
+        onRetryRestaurants={() => {
+          setMenuRetry((r) => r + 1);
+          setShowcaseRetry((r) => r + 1);
+        }}
         dishes={popularDishes}
         dishesLoading={menuLoading || highlightsLoading}
         dishesError={menuError || (popularDishes.length === 0 ? highlightsError : "")}
+        onRetryDishes={() => {
+          setMenuRetry((r) => r + 1);
+          setShowcaseRetry((r) => r + 1);
+        }}
         deals={deals}
         dealsLoading={dealsLoading}
         dealsError={dealsError}
+        onRetryDeals={() => setShowcaseRetry((r) => r + 1)}
         productDeals={productDeals}
         productDealsLoading={productDealsLoading}
         productDealsError={productDealsError}
+        onRetryProductDeals={() => setShowcaseRetry((r) => r + 1)}
         deliveryFeeCents={deliveryFeeCents}
         deliveryFeeError={deliveryFeeError}
         communityPosts={communityHighlights}
         communityLoading={communityLoading}
         communityError={communityError}
+        onRetryCommunity={() => setShowcaseRetry((r) => r + 1)}
+        personalizedDishes={personalizedDishes}
       />
 
       <section id="promotions-highlights" className={styles.promotions} aria-labelledby="promotions-title">
@@ -812,7 +776,9 @@ export default function HomePage() {
             {lastCompletedOrder.items.slice(0, 2).map((item) => `${item.quantity} × ${item.itemName}`).join(", ")}
             {lastCompletedOrder.items.length > 2 ? ` +${lastCompletedOrder.items.length - 2} more` : ""}
           </p>}
-          {lastOrderLoading && <p className={styles.lastOrderSummary} role="status">Finding your last order…</p>}
+          {lastOrderLoading && (
+            <div className="bw-skel-line bw-skel-line--mid bw-shimmer" role="status" aria-label="Checking recent order" />
+          )}
           {lastOrderError && <p className={styles.lastOrderError} role="alert">{lastOrderError}</p>}
           {reorderLastOrderError && <p className={styles.lastOrderError} role="alert">{reorderLastOrderError}</p>}
         </div>

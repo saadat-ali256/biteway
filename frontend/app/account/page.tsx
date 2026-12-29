@@ -6,8 +6,10 @@ import { useEffect, useState } from "react";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { BiteWayLoading } from "@/components/loading/BiteWayLoading";
 import { Header } from "@/components/layout/Header";
+import { CustomerStateBanner, SkeletonOrderList } from "@/components/loading/CustomerSkeletons";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { CancellationDialog } from "@/components/orders/CancellationDialog";
+import { CustomerPreferencesSection } from "@/components/account/CustomerPreferencesSection";
 import { SavedCardsSection } from "@/components/account/SavedCardsSection";
 import { logout } from "@/services/authService";
 import { cancelCustomerOrder, canShowOrderTracking, getCustomerOrderSummary, needsStripePayment } from "@/services/orderService";
@@ -30,6 +32,7 @@ export default function AccountPage() {
   const [cancellationTarget, setCancellationTarget] = useState<CustomerOrder | null>(null);
   const [loyalty, setLoyalty] = useState<LoyaltySummary | null>(null);
   const [loyaltyLoading, setLoyaltyLoading] = useState(false);
+  const [loyaltyRetry, setLoyaltyRetry] = useState(0);
   const [loyaltyError, setLoyaltyError] = useState("");
   const [loyaltySuccess, setLoyaltySuccess] = useState("");
   const [referralCode, setReferralCode] = useState("");
@@ -67,7 +70,7 @@ export default function AccountPage() {
       })
       .catch((requestError) => setLoyaltyError(requestError instanceof Error ? requestError.message : "Unable to load rewards."))
       .finally(() => setLoyaltyLoading(false));
-  }, [loading, user]);
+  }, [loading, loyaltyRetry, user]);
 
   async function signOut() {
     setError("");
@@ -204,8 +207,20 @@ export default function AccountPage() {
         </section>
         <section className="account-rewards" aria-label="Loyalty rewards">
           <div className="account-orders-heading"><h2>Rewards</h2><span>{loyalty?.balance ?? 0} points</span></div>
-          {loyaltyLoading && <p className="account-order-empty" role="status">Loading rewards…</p>}
-          {loyaltyError && <p className="auth-message error" role="alert">{loyaltyError}</p>}
+          {loyaltyLoading && (
+            <div className="bw-skel-panel" role="status" aria-label="Loading rewards">
+              <div className="bw-skel-line bw-skel-line--mid bw-shimmer" />
+              <div className="bw-skel-line bw-shimmer" />
+              <div className="bw-skel-line bw-skel-line--short bw-shimmer" />
+            </div>
+          )}
+          {!loyaltyLoading && loyaltyError && (
+            <CustomerStateBanner
+              title="Rewards could not be loaded"
+              message={loyaltyError}
+              onRetry={() => setLoyaltyRetry((current) => current + 1)}
+            />
+          )}
           {loyaltySuccess && <p className="account-order-success" role="status">{loyaltySuccess}</p>}
           {loyalty && <>
             <div className="account-order-counts">
@@ -234,8 +249,14 @@ export default function AccountPage() {
         </section>
         <section className="account-orders">
       <div className="account-orders-heading"><h2>Your orders</h2><Link href="/orders">View all</Link></div>
-      {ordersLoading && <p className="account-order-empty" role="status">Loading order summary…</p>}
-      {ordersError && <p className="auth-message error" role="alert">{ordersError} <button type="button" className="auth-text-button" onClick={() => setOrdersRetry((current) => current + 1)}>Try again</button></p>}
+      {ordersLoading && <SkeletonOrderList count={2} />}
+      {!ordersLoading && ordersError && (
+        <CustomerStateBanner
+          title="Order summary could not be loaded"
+          message={ordersError}
+          onRetry={() => setOrdersRetry((current) => current + 1)}
+        />
+      )}
       {ordersSuccess && <p className="account-order-success" role="status">{ordersSuccess}</p>}
       {!ordersLoading && !ordersError && orderSummary && <>
         <div className="account-order-counts">
@@ -257,7 +278,12 @@ export default function AccountPage() {
       </>}
         </section>
       </div>
-      {user.role === "CUSTOMER" && <SavedCardsSection />}
+      {user.role === "CUSTOMER" && (
+        <>
+          <CustomerPreferencesSection />
+          <SavedCardsSection />
+        </>
+      )}
       <CancellationDialog
         open={Boolean(cancellationTarget)}
         title={cancellationTarget ? `Cancel order #${cancellationTarget.orderReference}?` : "Cancel order?"}

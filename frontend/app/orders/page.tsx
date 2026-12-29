@@ -4,12 +4,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Header } from "@/components/layout/Header";
+import { CustomerStateBanner, SkeletonOrderList } from "@/components/loading/CustomerSkeletons";
 import { CancellationDialog } from "@/components/orders/CancellationDialog";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { apiAssetUrl } from "@/services/apiClient";
 import { AssetImage } from "@/components/common/AssetImage";
 import { openLiveChatBox } from "@/services/floatingDockEvents";
-import { cancelCustomerOrder, canShowOrderTracking, listCustomerOrders, needsStripePayment } from "@/services/orderService";
+import { cancelCustomerOrder, canShowOrderTracking, listCustomerOrders, needsStripePayment, reorderCustomerOrder } from "@/services/orderService";
 import type { CustomerOrder, CustomerOrderHistory } from "@/services/orderService";
 import { formatConfiguredDiscountPercent, formatPercentOff } from "@/utils/discount";
 
@@ -23,7 +24,30 @@ function orderDate(value: string) {
   return new Date(value).toLocaleString();
 }
 
-function OrderCard({ order, onCancel, cancelling }: { order: CustomerOrder; onCancel: (order: CustomerOrder) => void; cancelling: boolean }) {
+const ORDER_STATUS_FILTERS = [
+  { value: "", label: "All orders" },
+  { value: "PLACED", label: "Placed" },
+  { value: "ACCEPTED", label: "Accepted" },
+  { value: "PREPARING", label: "Preparing" },
+  { value: "READY", label: "Ready" },
+  { value: "DELIVERED", label: "Delivered" },
+  { value: "COMPLETED", label: "Completed" },
+  { value: "CANCELLED", label: "Cancelled" }
+];
+
+function OrderCard({
+  order,
+  onCancel,
+  onReorder,
+  cancelling,
+  reordering
+}: {
+  order: CustomerOrder;
+  onCancel: (order: CustomerOrder) => void;
+  onReorder: (order: CustomerOrder) => void;
+  cancelling: boolean;
+  reordering: boolean;
+}) {
   const itemCount = order.items.reduce((total, item) => total + item.quantity, 0);
   const paymentPending = needsStripePayment(order);
   return <article className="customer-order-card">
@@ -53,6 +77,16 @@ function OrderCard({ order, onCancel, cancelling }: { order: CustomerOrder; onCa
       {paymentPending && <Link className="commerce-action" href={`/checkout?order_id=${encodeURIComponent(order.id)}`}>Resume payment</Link>}
       <Link className="commerce-action secondary" href={`/orders/${encodeURIComponent(order.id)}`}>View details</Link>
       {canShowOrderTracking(order) && <Link className="commerce-action" href={`/orders/${encodeURIComponent(order.id)}/track`}>{order.type === "PICKUP" ? "Track pickup" : "Track order"}</Link>}
+      {order.restaurant?.id && (
+        <button
+          className="commerce-action secondary"
+          type="button"
+          disabled={reordering}
+          onClick={() => onReorder(order)}
+        >
+          {reordering ? "Adding…" : "Reorder"}
+        </button>
+      )}
       {order.type === "DELIVERY" && canShowOrderTracking(order) && (
         <button
           className="commerce-action secondary"
@@ -84,11 +118,17 @@ export default function CustomerOrdersPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [cancellationMessage, setCancellationMessage] = useState("");
+  const [reorderMessage, setReorderMessage] = useState("");
+  const [reorderingId, setReorderingId] = useState("");
   const [cancellingId, setCancellingId] = useState("");
   const [cancellationTarget, setCancellationTarget] = useState<CustomerOrder | null>(null);
 
   useEffect(() => {
     if (sessionLoading) return;
+    if (sessionError) {
+      setLoading(false);
+      return;
+    }
     if (!user) { router.replace("/login"); return; }
     const controller = new AbortController();
     setLoading(true);
@@ -102,7 +142,7 @@ export default function CustomerOrdersPage() {
       })
       .finally(() => setLoading(false));
     return () => controller.abort();
-  }, [page, retry, router, sessionLoading, status, user]);
+  }, [page, retry, router, sessionError, sessionLoading, status, user]);
 
   async function cancelOrder(reason: string) {
     const order = cancellationTarget;
@@ -135,6 +175,29 @@ export default function CustomerOrdersPage() {
     }
   }
 
+  async function reorderOrder(order: CustomerOrder) {
+    setReorderingId(order.id);
+    setError("");
+    setReorderMessage("");
+    try {
+      const res = await reorderCustomerOrder(order.id);
+      if (res.addedItems.length === 0) {
+        setError("None of the items from this order are currently available to reorder.");
+        return;
+      }
+      const unavailable = res.unavailableItems.map((i) => i.itemName);
+      setReorderMessage(
+        unavailable.length > 0
+          ? `Added available items from #${order.orderReference} to your cart. Unavailable: ${unavailable.join(", ")}.`
+          : `Added items from #${order.orderReference} to your cart at today's prices.`
+      );
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Unable to reorder this order.");
+    } finally {
+      setReorderingId("");
+    }
+  }
+
   return <main className="commerce-page">
     <Header />
     <section className="commerce-shell customer-orders-shell">
@@ -143,24 +206,55 @@ export default function CustomerOrdersPage() {
       <h1>Order history</h1>
       <p>Review your orders, payment details, and delivery progress.</p>
       {cancellationMessage && <p className="commerce-success" role="status">{cancellationMessage}</p>}
+      {reorderMessage && (
+        <div className="bw-orders-toast" role="status">
+          <span>{reorderMessage}</span>
+          <Link className="commerce-action" href="/cart">Go to cart →</Link>
+        </div>
+      )}
       {sessionError && <p className="commerce-error" role="alert">{sessionError}</p>}
-      <label className="customer-orders-filter">Filter by status
-        <select value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}>
-          <option value="">All orders</option>
-          <option value="PLACED">Placed</option>
-          <option value="ACCEPTED">Accepted</option>
-          <option value="PREPARING">Preparing</option>
-          <option value="READY">Ready</option>
-          <option value="DELIVERED">Delivered</option>
-          <option value="COMPLETED">Completed</option>
-          <option value="CANCELLED">Cancelled</option>
-        </select>
-      </label>
-      {loading && <div className="commerce-empty" role="status">Loading your orders…</div>}
-      {!loading && error && <div className="commerce-empty"><p className="commerce-error" role="alert">{error}</p><button className="commerce-action" type="button" onClick={() => setRetry((current) => current + 1)}>Try again</button></div>}
-      {!loading && !error && result?.orders.length === 0 && <div className="commerce-empty"><h2>No orders found</h2><p>{status ? "No orders match this status." : "Your order history will appear here after your first order."}</p><Link className="commerce-action" href="/restaurants">Explore restaurants</Link></div>}
+      <nav className="menu-catalog-categories customer-orders-filter-pills" aria-label="Filter orders by status">
+        {ORDER_STATUS_FILTERS.map((opt) => (
+          <button
+            key={opt.value || "all"}
+            type="button"
+            className={status === opt.value ? "active" : ""}
+            aria-pressed={status === opt.value}
+            onClick={() => { setStatus(opt.value); setPage(1); }}
+          >
+            {opt.label}
+          </button>
+        ))}
+      </nav>
+      {loading && <SkeletonOrderList count={3} />}
+      {!loading && error && (
+        <CustomerStateBanner
+          title="Order history could not be loaded"
+          message={error}
+          onRetry={() => setRetry((current) => current + 1)}
+        />
+      )}
+      {!loading && !error && result?.orders.length === 0 && (
+        <div className="commerce-empty">
+          <h2>No orders found</h2>
+          <p>{status ? "No orders match this status. Try viewing all orders." : "Your order history will appear here after your first BiteWay order."}</p>
+          <div className="bw-orders-empty-actions">
+            {status && <button type="button" className="commerce-action secondary" onClick={() => { setStatus(""); setPage(1); }}>Show all orders</button>}
+            <Link className="commerce-action" href="/restaurants">Explore restaurants</Link>
+          </div>
+        </div>
+      )}
       {!loading && !error && Boolean(result?.orders.length) && <div className="customer-order-list">
-        {result?.orders.map((order) => <OrderCard key={order.id} order={order} onCancel={(item) => { setError(""); setCancellationTarget(item); }} cancelling={cancellingId === order.id} />)}
+        {result?.orders.map((order) => (
+          <OrderCard
+            key={order.id}
+            order={order}
+            onCancel={(item) => { setError(""); setCancellationTarget(item); }}
+            onReorder={(item) => void reorderOrder(item)}
+            cancelling={cancellingId === order.id}
+            reordering={reorderingId === order.id}
+          />
+        ))}
       </div>}
       {!loading && result && result.pagination.totalPages > 1 && <nav className="customer-order-pagination" aria-label="Order history pages">
         <button type="button" className="commerce-action secondary" disabled={!result.pagination.hasPreviousPage} onClick={() => setPage((current) => current - 1)}>Previous</button>

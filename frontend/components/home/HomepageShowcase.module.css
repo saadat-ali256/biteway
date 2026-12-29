@@ -3,8 +3,8 @@
   grid-template-columns: minmax(0, 1fr);
   width: 100%;
   min-width: 0;
-  gap: clamp(58px, 7vw, 92px);
-  padding: 8px 0 clamp(58px, 7vw, 88px);
+  gap: clamp(44px, 5vw, 68px);
+  padding: 8px 0 clamp(48px, 6vw, 72px);
   color: #172f2b;
 }
 
@@ -97,7 +97,8 @@
 .restaurantImageLink {
   position: relative;
   display: block;
-  height: 190px;
+  width: 100%;
+  aspect-ratio: 16 / 10;
   overflow: hidden;
   background: linear-gradient(140deg, #dcefeb, #f8f3e8);
 }
@@ -507,22 +508,113 @@
   align-items: center;
   justify-content: center;
   width: 100%;
-  height: 210px;
-  aspect-ratio: auto;
-  padding: 10px;
-  background: #f8fbfa;
+  aspect-ratio: 16 / 10;
+  height: auto;
+  padding: 0;
+  background: #f4f8f7;
 }
 
 .foodCard :global(.menu-product-image img) {
   display: block;
   width: 100%;
-  height: auto;
+  height: 100%;
   max-width: 100%;
-  max-height: 190px;
+  max-height: none;
   padding: 0;
-  border-radius: 10px;
-  object-fit: contain;
+  border-radius: 0;
+  object-fit: cover;
   object-position: center;
+}
+
+.recommendedCard {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid #e1ebe7;
+  border-radius: 20px;
+  background: #fff;
+  color: #0f172a;
+  text-decoration: none;
+  box-shadow: 0 8px 24px rgb(16 57 50 / 6%);
+  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+}
+
+.recommendedCard:hover {
+  transform: translateY(-4px);
+  border-color: #a7dbd6;
+  box-shadow: 0 17px 38px rgb(16 57 50 / 12%);
+}
+
+.recommendedImage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: #f4f8f7;
+}
+
+.recommendedImage img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.recommendedBadge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: #0d9488;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.recommendedBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 5px;
+  padding: 15px 16px;
+}
+
+.recommendedBody h3 {
+  margin: 0;
+  color: #173c36;
+  font: 800 15px/1.3 Manrope, sans-serif;
+}
+
+.recommendedBody small {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.recommendedPriceRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: auto;
+  padding-top: 10px;
+  font-size: 13px;
+}
+
+.recommendedPriceRow strong {
+  color: #075e59;
+  font-weight: 850;
+}
+
+.recommendedPriceRow s {
+  color: #94a3b8;
+  font-weight: 500;
+  margin-right: 5px;
+}
+
+.recommendedPriceRow span {
+  color: #0d9488;
+  font-size: 12px;
+  font-weight: 800;
 }
 
 .foodCard :global(.menu-product-card:hover .menu-product-image img) {
@@ -1237,7 +1329,8 @@
   .foodCard :global(.menu-product-card),
   .communityCard,
   .communityMedia img,
-  .primaryButton {
+  .primaryButton,
+  .recommendedCard {
     transition: none;
   }
 }

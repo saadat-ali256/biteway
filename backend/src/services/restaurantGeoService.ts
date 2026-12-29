@@ -28,7 +28,7 @@ export async function findEligibleRestaurantsNearPoint(
     : { $or: buildMongoGeoWithinOrClause(point) };
 
   const selectFields = [
-    "_id name description address status cuisineCategory operatingHours deliveryCoverageKm deliveryArea defaultPrepMinutes isAvailable catalogPreviewEnabled location branches createdAt logo.documentId logo.mimeType coverImage.documentId coverImage.mimeType catalogPreviewImage.documentId catalogPreviewImage.mimeType catalogPreviewImageSourceType catalogPreviewImageSourceUrl catalogPreviewImageLicense",
+    "_id name description address status cuisineCategory operatingHours operatingSchedule deliveryCoverageKm deliveryArea defaultPrepMinutes isAvailable catalogPreviewEnabled location branches createdAt logo.documentId logo.mimeType coverImage.documentId coverImage.mimeType catalogPreviewImage.documentId catalogPreviewImage.mimeType catalogPreviewImageSourceType catalogPreviewImageSourceUrl catalogPreviewImageLicense",
     extraSelectFields
   ]
     .filter(Boolean)

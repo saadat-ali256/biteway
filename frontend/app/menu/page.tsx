@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { Header } from "@/components/layout/Header";
+import { CustomerStateBanner, SkeletonCardGrid, SkeletonPillRow } from "@/components/loading/CustomerSkeletons";
 import { MenuItemCard } from "@/components/restaurant/MenuItemCard";
 import { useCustomerLocation } from "@/context/CustomerLocationContext";
 import { formatConfirmedLocationSummary } from "@/services/locationService";
@@ -21,6 +22,7 @@ export default function MenuPage() {
   const [appliedSearch, setAppliedSearch] = useState("");
   const [category, setCategory] = useState("");
   const [sort, setSort] = useState<CatalogSort>("popular");
+  const [availableOnly, setAvailableOnly] = useState(false);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalItems, setTotalItems] = useState(0);
@@ -107,22 +109,42 @@ export default function MenuPage() {
       </div>
       <form className="menu-catalog-toolbar" role="search" onSubmit={applySearch}>
         <label className="menu-catalog-search"><span aria-hidden="true">⌕</span><input aria-label="Search dishes and restaurants" value={search} onChange={(event) => setSearch(event.target.value)} maxLength={100} placeholder="Search dishes or restaurants" /><button className="commerce-action" type="submit">Search</button></label>
-        <label className="menu-catalog-sort">Sort by<select value={sort} onChange={(event) => { setSort(event.target.value as CatalogSort); setPage(1); }}><option value="popular">Popular</option><option value="name">Name</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option></select></label>
+        <div className="menu-catalog-toolbar-right">
+          <button
+            type="button"
+            className={`commerce-action ${availableOnly ? "" : "secondary"}`}
+            aria-pressed={availableOnly}
+            onClick={() => setAvailableOnly((prev) => !prev)}
+          >
+            Available only
+          </button>
+          <label className="menu-catalog-sort">Sort by<select value={sort} onChange={(event) => { setSort(event.target.value as CatalogSort); setPage(1); }}><option value="popular">Popular</option><option value="name">Name</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option></select></label>
+        </div>
       </form>
       <nav className="menu-catalog-categories" aria-label="Filter menu categories">
-        <button type="button" className={!category ? "active" : ""} aria-pressed={!category} onClick={() => { setCategory(""); setPage(1); updateUrl(appliedSearch, ""); }}>All dishes</button>
-        {categories.map((itemCategory) => <button key={itemCategory} type="button" className={category === itemCategory ? "active" : ""} aria-pressed={category === itemCategory} onClick={() => { setCategory(itemCategory); setPage(1); updateUrl(appliedSearch, itemCategory); }}>{itemCategory}</button>)}
+        {loading && categories.length === 0
+          ? <SkeletonPillRow count={6} />
+          : <>
+            <button type="button" className={!category ? "active" : ""} aria-pressed={!category} onClick={() => { setCategory(""); setPage(1); updateUrl(appliedSearch, ""); }}>All dishes</button>
+            {categories.map((itemCategory) => <button key={itemCategory} type="button" className={category === itemCategory ? "active" : ""} aria-pressed={category === itemCategory} onClick={() => { setCategory(itemCategory); setPage(1); updateUrl(appliedSearch, itemCategory); }}>{itemCategory}</button>)}
+          </>}
       </nav>
-      {error && <div className="commerce-empty" role="alert"><p className="commerce-error">{error}</p><button className="commerce-action" type="button" onClick={() => setRetry((current) => current + 1)}>Try again</button></div>}
-      {loading && <p className="menu-catalog-state" role="status">Loading menus…</p>}
+      {error && (
+        <CustomerStateBanner
+          title="Menus could not be loaded"
+          message={error}
+          onRetry={() => setRetry((current) => current + 1)}
+        />
+      )}
+      {loading && <SkeletonCardGrid count={8} columns={3} />}
       {!loading && !error && items.length === 0 && (
         confirmedLocation
           ? <div className="commerce-empty"><h2>No restaurants deliver to this location yet.</h2><p>Try moving your delivery pin or changing your search filter.</p><button className="commerce-action" type="button" onClick={openLocationModal}>Change Location</button></div>
           : <div className="commerce-empty"><h2>No dishes found</h2><p>{appliedSearch || category ? "Try changing the search or category filter." : "Approved restaurants have not published menu items yet."}</p></div>
       )}
       {!loading && !error && items.length > 0 && <>
-        <div className="menu-catalog-results-heading"><h2>{category || "All dishes"}</h2><span>{totalItems} matching dishes</span></div>
-        <div className="menu-product-grid">{items.map(({ restaurant, item }) => {
+        <div className="menu-catalog-results-heading"><h2>{category || "All dishes"}</h2><span>{availableOnly ? items.filter((e) => e.item.isAvailable && e.restaurant.isAvailable).length : totalItems} matching dishes</span></div>
+        <div className="menu-product-grid">{(availableOnly ? items.filter((e) => e.item.isAvailable && e.restaurant.isAvailable) : items).map(({ restaurant, item }) => {
           const restaurantId = restaurant.id || restaurant._id || "";
           const menu: RestaurantMenu = {
             restaurant: {

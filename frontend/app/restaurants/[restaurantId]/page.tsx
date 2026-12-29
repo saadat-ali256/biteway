@@ -3,20 +3,28 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ArrowDownWideNarrow, Bike, Clock3, Eye, Heart, MapPin, Search, Sparkles, Star, UtensilsCrossed } from "lucide-react";
+import { ArrowDownWideNarrow, ArrowRight, Bike, Clock3, Eye, Heart, MapPin, Minus, Plus, Search, ShoppingBag, Sparkles, Star, Trash2, UtensilsCrossed } from "lucide-react";
 import "@/components/restaurant/customization-ui.css";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { useCustomerLocation } from "@/context/CustomerLocationContext";
 import { Header } from "@/components/layout/Header";
-import { CustomerPageLoading } from "@/components/loading/CustomerPageLoading";
+import { CustomerStateBanner, SkeletonCardGrid } from "@/components/loading/CustomerSkeletons";
 import { RestaurantMenuItemDialog } from "@/components/restaurant/RestaurantMenuItemDialog";
 import { calculateMenuPriceBreakdown } from "@/utils/discount";
+import { formatEstimatedDeliveryWindow, getRestaurantOpenStatus } from "@/utils/restaurantHours";
 import { ReviewSection } from "@/components/restaurant/ReviewSection";
 import { checkRestaurantDeliveryEligibility, type DeliveryEligibilityResult } from "@/services/locationService";
+import {
+  CUSTOMER_CART_UPDATED_EVENT,
+  getCachedCartSnapshot,
+  getCart,
+  removeCartItem,
+  updateCartItem
+} from "@/services/cartService";
 import { getRestaurantMenu } from "@/services/restaurantService";
 import { apiAssetUrl } from "@/services/apiClient";
-import type { RestaurantMenu, RestaurantMenuItem } from "@/types/api";
-import { getOrderReview, getRestaurantReviews, submitOrderReview, type CustomerReview, type RestaurantReviewsResult } from "@/services/marketplaceService";
+import type { CustomerCart, RestaurantMenu, RestaurantMenuItem } from "@/types/api";
+import { getOrderReview, getPlatformConfig, getRestaurantReviews, submitOrderReview, type CustomerReview, type RestaurantReviewsResult } from "@/services/marketplaceService";
 import { listCustomerOrders } from "@/services/orderService";
 import { getCustomerPreferencesDashboard, recordRecentlyViewed, toggleFavoriteMenuItem, toggleFavoriteRestaurant } from "@/services/customerDashboardService";
 
@@ -37,6 +45,7 @@ export default function RestaurantMenuPage() {
   const [deliveryEligibility, setDeliveryEligibility] = useState<DeliveryEligibilityResult | null>(null);
   const [menu, setMenu] = useState<RestaurantMenu | null>(null);
   const [loading, setLoading] = useState(true);
+  const [retryCount, setRetryCount] = useState(0);
   const [error, setError] = useState("");
   const [failedCoverSrc, setFailedCoverSrc] = useState<string | null>(null);
   const [failedLogoSrc, setFailedLogoSrc] = useState<string | null>(null);
@@ -45,6 +54,10 @@ export default function RestaurantMenuPage() {
   const [failedItemImages, setFailedItemImages] = useState<Set<string>>(() => new Set());
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<MenuSort>("popular");
+  const [availableOnly, setAvailableOnly] = useState(false);
+  const [deliveryFeeCents, setDeliveryFeeCents] = useState<number | null>(null);
+  const [cart, setCart] = useState<CustomerCart | null>(() => getCachedCartSnapshot());
+  const [cartBusyLineId, setCartBusyLineId] = useState("");
   const [reviewsData, setReviewsData] = useState<RestaurantReviewsResult | null>(null);
   const [reviewsError, setReviewsError] = useState("");
   const [eligibleReviewOrderId, setEligibleReviewOrderId] = useState<string | null>(null);
@@ -67,7 +80,11 @@ export default function RestaurantMenuPage() {
     setFailedItemImages(new Set());
     setReviewsData(null);
     setReviewsError("");
-    getRestaurantMenu(restaurantId, controller.signal)
+    getRestaurantMenu(
+      restaurantId,
+      confirmedLocation ? { latitude: confirmedLocation.latitude, longitude: confirmedLocation.longitude } : null,
+      controller.signal
+    )
       .then((loadedMenu) => {
         setMenu(loadedMenu);
         if (typeof window !== "undefined") {
@@ -94,7 +111,41 @@ export default function RestaurantMenuPage() {
         }
       });
     return () => controller.abort();
-  }, [restaurantId]);
+  }, [confirmedLocation, restaurantId, retryCount]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getPlatformConfig(controller.signal)
+      .then((cfg) => {
+        if (!controller.signal.aborted) setDeliveryFeeCents(cfg.deliveryFeeCents);
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    if (!user || user.role !== "CUSTOMER") {
+      setCart(null);
+      return;
+    }
+    const controller = new AbortController();
+    const cached = getCachedCartSnapshot();
+    if (cached) setCart(cached);
+    getCart(controller.signal)
+      .then((nextCart) => {
+        if (!controller.signal.aborted) setCart(nextCart);
+      })
+      .catch(() => undefined);
+    const onCartUpdated = (event: Event) => {
+      const updated = (event as CustomEvent<CustomerCart>).detail;
+      if (updated && Array.isArray(updated.items)) setCart(updated);
+    };
+    window.addEventListener(CUSTOMER_CART_UPDATED_EVENT, onCartUpdated);
+    return () => {
+      controller.abort();
+      window.removeEventListener(CUSTOMER_CART_UPDATED_EVENT, onCartUpdated);
+    };
+  }, [user]);
 
   useEffect(() => {
     if (!confirmedLocation || !restaurantId) {
@@ -117,8 +168,11 @@ export default function RestaurantMenuPage() {
     return () => controller.abort();
   }, [confirmedLocation, restaurantId]);
 
+  const userId = user?.id;
+  const userRole = user?.role;
+
   useEffect(() => {
-    if (!user || user.role !== "CUSTOMER" || !restaurantId) return;
+    if (!userId || userRole !== "CUSTOMER" || !restaurantId) return;
     getCustomerPreferencesDashboard()
       .then((dashboard) => {
         setFavoriteRestaurantIds(dashboard.favoriteRestaurantIds);
@@ -126,7 +180,7 @@ export default function RestaurantMenuPage() {
       })
       .catch(() => undefined);
     void recordRecentlyViewed("RESTAURANT", restaurantId).catch(() => undefined);
-  }, [restaurantId, user]);
+  }, [restaurantId, userId, userRole]);
 
   const handleToggleFavoriteRestaurant = async () => {
     if (!user || user.role !== "CUSTOMER" || !restaurantId || favoriteBusy) return;
@@ -208,19 +262,47 @@ export default function RestaurantMenuPage() {
 
   if (loading) {
     return (
-      <CustomerPageLoading
-        title="Loading restaurant"
-        description="Getting the restaurant menu and availability."
-        backHref="/restaurants"
-        backLabel="Back to restaurants"
-      />
+      <main className="commerce-page restaurant-menu-page" aria-busy="true">
+        <Header />
+        <section className="commerce-shell restaurant-menu-shell">
+          <div className="bw-skel-panel">
+            <div className="bw-skel-thumb bw-shimmer" />
+            <div className="bw-skel-line bw-skel-line--title bw-shimmer" />
+            <div className="bw-skel-line bw-skel-line--mid bw-shimmer" />
+          </div>
+          <SkeletonCardGrid count={8} columns={4} />
+        </section>
+      </main>
     );
   }
-  if (!menu) return <main className="commerce-page restaurant-menu-page"><Header /><section className="commerce-shell restaurant-menu-shell"><p className="commerce-error" role="alert">{error || "Restaurant unavailable."}</p><Link className="commerce-back" href="/restaurants">Browse restaurants</Link></section></main>;
+  if (!menu) {
+    return (
+      <main className="commerce-page restaurant-menu-page">
+        <Header />
+        <section className="commerce-shell restaurant-menu-shell">
+          <CustomerStateBanner
+            title="Restaurant menu unavailable"
+            message={error || "This restaurant menu could not be loaded."}
+            onRetry={() => setRetryCount((c) => c + 1)}
+            action={<Link className="commerce-action" href="/restaurants">Browse restaurants</Link>}
+          />
+        </section>
+      </main>
+    );
+  }
   const categories = Array.from(new Set(menu.items.map((item) => item.category?.trim() || "Menu")));
+  const categoryCounts = categories.reduce<Record<string, number>>((acc, categoryName) => {
+    acc[categoryName] = menu.items.filter((item) => (item.category?.trim() || "Menu") === categoryName).length;
+    return acc;
+  }, {});
   const normalizedSearch = search.trim().toLocaleLowerCase();
+  const openState = getRestaurantOpenStatus(menu.restaurant);
+  const etaWindow = formatEstimatedDeliveryWindow(menu.restaurant.defaultPrepMinutes, menu.restaurant.distanceKm);
+  const isSameRestaurantCart = Boolean(cart && cart.items.length > 0 && cart.restaurant?.id === menu.restaurant.id);
+  const isOtherRestaurantCart = Boolean(cart && cart.items.length > 0 && cart.restaurant?.id !== menu.restaurant.id);
   const visibleItems = menu.items
     .filter((item) => selectedCategory === null || (item.category?.trim() || "Menu") === selectedCategory)
+    .filter((item) => !availableOnly || item.isAvailable)
     .filter((item) => !normalizedSearch || `${item.name} ${item.description ?? ""}`.toLocaleLowerCase().includes(normalizedSearch))
     .sort((first, second) => {
       if (sort === "name") return first.name.localeCompare(second.name);
@@ -304,11 +386,12 @@ export default function RestaurantMenuPage() {
           <h1>{menu.restaurant.name}</h1>
           <div className="restaurant-profile-highlights">
             {reviewsData?.averageRating !== null && reviewsData?.averageRating !== undefined && <span><Star size={15} fill="currentColor" aria-hidden="true" />{reviewsData.averageRating.toFixed(1)} ({reviewsData.reviewCount})</span>}
-            <span><Bike size={16} aria-hidden="true" />{menu.restaurant.catalogPreview ? "Catalog preview — ordering disabled" : "Delivery or pickup at checkout"}</span>
+            <span><Clock3 size={15} aria-hidden="true" />{etaWindow}</span>
+            <span><Bike size={16} aria-hidden="true" />{menu.restaurant.catalogPreview ? "Catalog preview — ordering disabled" : deliveryFeeCents === null ? "Delivery or pickup at checkout" : deliveryFeeCents === 0 ? "Free delivery" : `${price(deliveryFeeCents)} delivery`}</span>
           </div>
         </div>
-        <span className={`restaurant-profile-availability${menu.restaurant.catalogPreview ? " preview" : menu.restaurant.isAvailable ? " available" : ""}`} role="status">
-          {menu.restaurant.catalogPreview ? "Preview only — orders not accepted" : menu.restaurant.isAvailable ? "Accepting orders" : "Currently unavailable"}
+        <span className={`restaurant-profile-availability${menu.restaurant.catalogPreview ? " preview" : openState.isOpen ? " available" : ""}`} role="status">
+          {openState.label}
         </span>
       </div>
     </section>
@@ -359,13 +442,43 @@ export default function RestaurantMenuPage() {
       <p>This restaurant hasn’t added any menu items. Please check back soon.</p>
       <Link href="/restaurants" className="bw-button bw-button-secondary">Explore other restaurants</Link>
     </section> : <>
-      <section className="restaurant-menu-section" aria-label="Restaurant menu">
+      <div className="restaurant-menu-workspace">
+        <aside className="restaurant-menu-sidebar" aria-label="Menu categories sidebar">
+          <div className="restaurant-menu-sidebar-card">
+            <h2>Categories</h2>
+            <nav className="restaurant-menu-sidebar-list">
+              <button
+                type="button"
+                className={selectedCategory === null ? "active" : ""}
+                aria-pressed={selectedCategory === null}
+                onClick={() => setSelectedCategory(null)}
+              >
+                <span>All dishes</span>
+                <small>{menu.items.length}</small>
+              </button>
+              {categories.map((category) => (
+                <button
+                  key={category}
+                  type="button"
+                  className={selectedCategory === category ? "active" : ""}
+                  aria-pressed={selectedCategory === category}
+                  onClick={() => setSelectedCategory(category)}
+                >
+                  <span>{category}</span>
+                  <small>{categoryCounts[category] ?? 0}</small>
+                </button>
+              ))}
+            </nav>
+          </div>
+        </aside>
+
+        <section className="restaurant-menu-section" aria-label="Restaurant menu">
         <div className="restaurant-menu-heading">
           <div>
             <span className="restaurant-section-kicker">Made fresh for you</span>
             <h2>Explore the menu</h2>
           </div>
-          <span className="restaurant-menu-count">{menu.items.length} {menu.items.length === 1 ? "dish" : "dishes"}</span>
+          <span className="restaurant-menu-count">{visibleItems.length} of {menu.items.length} {menu.items.length === 1 ? "dish" : "dishes"}</span>
         </div>
         <nav className="restaurant-menu-categories" aria-label="Menu categories">
           <button type="button" className={selectedCategory === null ? "active" : ""} aria-pressed={selectedCategory === null} onClick={() => setSelectedCategory(null)}>All dishes</button>
@@ -377,6 +490,14 @@ export default function RestaurantMenuPage() {
             <span className="visually-hidden">Search menu</span>
             <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search dishes" />
           </label>
+          <button
+            type="button"
+            className={`commerce-action ${availableOnly ? "" : "secondary"}`}
+            aria-pressed={availableOnly}
+            onClick={() => setAvailableOnly((prev) => !prev)}
+          >
+            Available only
+          </button>
           <label className="restaurant-menu-sort">
             <ArrowDownWideNarrow size={16} aria-hidden="true" />
             <span className="visually-hidden">Sort menu</span>
@@ -392,7 +513,7 @@ export default function RestaurantMenuPage() {
           <Search size={23} aria-hidden="true" />
           <h3>No matching dishes</h3>
           <p>Try a different search or category.</p>
-          <button type="button" className="commerce-action secondary" onClick={() => { setSearch(""); setSelectedCategory(null); }}>Clear filters</button>
+          <button type="button" className="commerce-action secondary" onClick={() => { setSearch(""); setSelectedCategory(null); setAvailableOnly(false); }}>Clear filters</button>
         </div> : visibleCategories.map((category) => {
           const categoryItems = category === "All dishes"
             ? visibleItems
@@ -509,6 +630,109 @@ export default function RestaurantMenuPage() {
           </section>;
         })}
       </section>
+
+      <aside className="restaurant-menu-cart-aside" aria-label="Your order summary">
+        <div className="restaurant-menu-cart-card">
+          <div className="restaurant-menu-cart-head">
+            <div>
+              <span className="restaurant-section-kicker">YOUR CART</span>
+              <h2>{isSameRestaurantCart ? menu.restaurant.name : "Order bag"}</h2>
+            </div>
+            <ShoppingBag size={19} aria-hidden="true" />
+          </div>
+
+          {!user ? (
+            <div className="restaurant-menu-cart-empty">
+              <p>Sign in to add dishes from {menu.restaurant.name} to your BiteWay cart.</p>
+              <Link className="commerce-action" href={`/login?next=${encodeURIComponent(`/restaurants/${restaurantId}`)}`}>
+                Sign in to order
+              </Link>
+            </div>
+          ) : isOtherRestaurantCart && cart ? (
+            <div className="restaurant-menu-cart-empty">
+              <p>
+                Your cart currently has items from <strong>{cart.restaurant?.name || "another restaurant"}</strong>. Adding a dish here will let you switch restaurants.
+              </p>
+              <Link className="commerce-action secondary" href="/cart">View current cart</Link>
+            </div>
+          ) : isSameRestaurantCart && cart ? (
+            <>
+              <div className="restaurant-menu-cart-items">
+                {cart.items.map((line) => (
+                  <div className="restaurant-menu-cart-line" key={line.lineId}>
+                    <div className="restaurant-menu-cart-line-info">
+                      <strong>{line.name}</strong>
+                      {(line.selections?.length ?? 0) > 0 && (
+                        <small>{line.selections!.map((s) => s.optionName).join(", ")}</small>
+                      )}
+                      <span>{line.lineTotal !== null ? price(line.lineTotal) : "—"}</span>
+                    </div>
+                    <div className="restaurant-menu-cart-qty">
+                      <button
+                        type="button"
+                        aria-label={`Decrease ${line.name} quantity`}
+                        disabled={cartBusyLineId === line.lineId}
+                        onClick={async () => {
+                          setCartBusyLineId(line.lineId);
+                          try {
+                            const updated = line.quantity <= 1
+                              ? await removeCartItem(line.lineId)
+                              : await updateCartItem(line.lineId, line.quantity - 1);
+                            setCart(updated);
+                          } finally {
+                            setCartBusyLineId("");
+                          }
+                        }}
+                      >
+                        {line.quantity <= 1 ? <Trash2 size={12} aria-hidden="true" /> : <Minus size={12} aria-hidden="true" />}
+                      </button>
+                      <span>{line.quantity}</span>
+                      <button
+                        type="button"
+                        aria-label={`Increase ${line.name} quantity`}
+                        disabled={cartBusyLineId === line.lineId || line.quantity >= 100}
+                        onClick={async () => {
+                          setCartBusyLineId(line.lineId);
+                          try {
+                            const updated = await updateCartItem(line.lineId, line.quantity + 1);
+                            setCart(updated);
+                          } finally {
+                            setCartBusyLineId("");
+                          }
+                        }}
+                      >
+                        <Plus size={12} aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="restaurant-menu-cart-totals">
+                <div><span>Subtotal</span><strong>{price(cart.subtotal)}</strong></div>
+                {deliveryFeeCents !== null && (
+                  <div><span>Delivery fee</span><strong>{deliveryFeeCents === 0 ? "Free" : price(deliveryFeeCents)}</strong></div>
+                )}
+              </div>
+              <Link className="commerce-action restaurant-menu-cart-cta" href="/checkout">
+                Checkout <ArrowRight size={15} aria-hidden="true" />
+              </Link>
+              <Link className="restaurant-menu-cart-secondary" href="/cart">Review full cart</Link>
+            </>
+          ) : (
+            <div className="restaurant-menu-cart-empty">
+              <p>Your bag is empty. Select any dish from the menu to customize and add it.</p>
+              <span className="restaurant-menu-cart-meta">
+                {deliveryFeeCents === 0
+                  ? "Free delivery available"
+                  : deliveryFeeCents !== null
+                    ? `Delivery ${price(deliveryFeeCents)} · Est. ${etaWindow}`
+                    : `Est. ${etaWindow}`}
+              </span>
+            </div>
+          )}
+        </div>
+      </aside>
+      </div>
     </>}
     <ReviewSection
       title="Restaurant reviews"

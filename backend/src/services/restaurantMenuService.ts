@@ -56,6 +56,7 @@ function restaurantData(restaurant: any, eligibility?: EligibilityMatch | null) 
     address: restaurant.address,
     cuisineCategory: restaurant.cuisineCategory ?? null,
     operatingHours: restaurant.operatingHours ?? null,
+    operatingSchedule: restaurant.operatingSchedule ?? null,
     status: restaurant.status,
     isAvailable: restaurant.status === "PENDING" ? false : restaurant.isAvailable !== false,
     catalogPreview: isCatalogPreview,

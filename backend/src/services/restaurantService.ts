@@ -27,6 +27,7 @@ export interface PublicRestaurant {
   address: string;
   cuisineCategory?: string | null;
   operatingHours?: string | null;
+  operatingSchedule?: Record<string, { open: string; close: string; closed: boolean }> | null;
   deliveryCoverageKm?: number;
   configuredDeliveryCoverageKm?: number;
   effectiveDeliveryRadiusKm?: number;
@@ -140,7 +141,7 @@ export async function listRestaurants(query: RestaurantDiscoveryQuery): Promise<
     const sort: Record<string, 1 | -1> = { [sortField]: direction, _id: direction };
     [records, total] = await Promise.all([
       Restaurant.find(filter)
-        .select("_id name description address status cuisineCategory operatingHours deliveryCoverageKm deliveryArea defaultPrepMinutes isAvailable catalogPreviewEnabled location branches logo.documentId logo.mimeType coverImage.documentId coverImage.mimeType catalogPreviewImage.documentId catalogPreviewImage.mimeType catalogPreviewImageSourceType catalogPreviewImageSourceUrl catalogPreviewImageLicense")
+        .select("_id name description address status cuisineCategory operatingHours operatingSchedule deliveryCoverageKm deliveryArea defaultPrepMinutes isAvailable catalogPreviewEnabled location branches logo.documentId logo.mimeType coverImage.documentId coverImage.mimeType catalogPreviewImage.documentId catalogPreviewImage.mimeType catalogPreviewImageSourceType catalogPreviewImageSourceUrl catalogPreviewImageLicense")
         .sort(sort)
         .skip(skip)
         .limit(query.limit)
@@ -171,6 +172,7 @@ export async function listRestaurants(query: RestaurantDiscoveryQuery): Promise<
         address: restaurant.address,
         cuisineCategory: restaurant.cuisineCategory ?? null,
         operatingHours: restaurant.operatingHours ?? null,
+        operatingSchedule: restaurant.operatingSchedule ?? null,
         ...locationMeta,
         deliveryArea: restaurant.deliveryArea ?? "",
         defaultPrepMinutes: restaurant.defaultPrepMinutes ?? 25,
@@ -218,7 +220,7 @@ export async function getPublicMarketplaceHighlights(customerPoint?: LatLng | nu
     });
   } else {
     restaurants = await Restaurant.find({ status: { $in: ["APPROVED", "ACTIVE"] } })
-      .select("_id name description address status cuisineCategory operatingHours deliveryCoverageKm deliveryArea defaultPrepMinutes isAvailable location branches logo.documentId logo.mimeType coverImage.documentId coverImage.mimeType createdAt")
+      .select("_id name description address status cuisineCategory operatingHours operatingSchedule deliveryCoverageKm deliveryArea defaultPrepMinutes isAvailable location branches logo.documentId logo.mimeType coverImage.documentId coverImage.mimeType createdAt")
       .lean();
   }
 
@@ -274,6 +276,7 @@ export async function getPublicMarketplaceHighlights(customerPoint?: LatLng | nu
       address: restaurant.address,
       cuisineCategory: restaurant.cuisineCategory ?? null,
       operatingHours: restaurant.operatingHours ?? null,
+      operatingSchedule: restaurant.operatingSchedule ?? null,
       ...locationMeta,
       deliveryArea: restaurant.deliveryArea ?? "",
       defaultPrepMinutes: restaurant.defaultPrepMinutes ?? 25,

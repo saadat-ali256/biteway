@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Header } from "@/components/layout/Header";
-import { CustomerPageLoading } from "@/components/loading/CustomerPageLoading";
+import { CustomerStateBanner, SkeletonTwoColumnLayout } from "@/components/loading/CustomerSkeletons";
 import { CancellationDialog } from "@/components/orders/CancellationDialog";
 import { OrderItemSnapshotBreakdown } from "@/components/orders/OrderItemSnapshotBreakdown";
 import { OrderReviewPrompt } from "@/components/orders/OrderReviewPrompt";
@@ -47,6 +47,7 @@ export default function OrderDetailsPage() {
   const [paymentLoading, setPaymentLoading] = useState(true);
   const [paymentError, setPaymentError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [retryCount, setRetryCount] = useState(0);
   const [error, setError] = useState("");
   const [reordering, setReordering] = useState(false);
   const [reorderMessage, setReorderMessage] = useState("");
@@ -130,7 +131,7 @@ export default function OrderDetailsPage() {
       socket.off("order:status", onOrderStatus);
       releaseSharedSocket();
     };
-  }, [orderId, router, sessionLoading, user]);
+  }, [orderId, retryCount, router, sessionLoading, user]);
 
   async function reorder() {
     if (!order) return;
@@ -203,15 +204,31 @@ export default function OrderDetailsPage() {
 
   if (sessionLoading || loading) {
     return (
-      <CustomerPageLoading
-        title="Loading order details"
-        description="Getting your receipt and delivery progress."
-        backHref="/orders"
-        backLabel="Back to orders"
-      />
+      <main className="commerce-page" aria-busy="true">
+        <Header />
+        <section className="commerce-shell customer-order-detail">
+          <div className="bw-skel-line bw-skel-line--short bw-shimmer" />
+          <SkeletonTwoColumnLayout />
+        </section>
+      </main>
     );
   }
-  if (!order) return <main className="commerce-page"><Header /><section className="commerce-shell"><h1>Order unavailable</h1><p className="commerce-error" role="alert">{error || "This order could not be found."}</p><Link className="commerce-action" href="/orders">Back to order history</Link></section></main>;
+  if (!order) {
+    return (
+      <main className="commerce-page">
+        <Header />
+        <section className="commerce-shell">
+          <h1>Order unavailable</h1>
+          <CustomerStateBanner
+            title="Could not load order details"
+            message={error || "This order could not be found."}
+            onRetry={() => setRetryCount((c) => c + 1)}
+            action={<Link className="commerce-action" href="/orders">Back to order history</Link>}
+          />
+        </section>
+      </main>
+    );
+  }
 
   const address = order.deliveryAddressSnapshot;
   const paymentPending = needsStripePayment(order);

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Header } from "@/components/layout/Header";
+import { CustomerStateBanner, SkeletonCardGrid } from "@/components/loading/CustomerSkeletons";
 import { MenuItemCard } from "@/components/restaurant/MenuItemCard";
 import { useCustomerLocation } from "@/context/CustomerLocationContext";
 import { formatConfirmedLocationSummary } from "@/services/locationService";
@@ -178,8 +179,14 @@ export default function DealsPage() {
         <label><span className="sr-only">Filter by category</span><select value={category} onChange={(event) => setCategory(event.target.value)}><option value="">All categories</option>{categories.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
       </div>
       <p className="deals-page-note">Only active, approved deals are shown. Any coupon discounts and final pricing are verified at checkout.</p>
-      {loading && <p className="menu-catalog-state" role="status">Loading current deals…</p>}
-      {error && <div className="commerce-empty" role="alert"><p className="commerce-error">{error}</p><button type="button" className="commerce-action" onClick={() => setRetry((current) => current + 1)}>Try again</button></div>}
+      {loading && <SkeletonCardGrid count={6} columns={3} />}
+      {error && (
+        <CustomerStateBanner
+          title="Deals could not be loaded"
+          message={error}
+          onRetry={() => setRetry((current) => current + 1)}
+        />
+      )}
       {!loading && !error && !hasAnyVisible && (
         confirmedLocation
           ? <div className="commerce-empty"><h2>No restaurants deliver to this location yet.</h2><p>No active deals deliver within 5 km of your selected location.</p><button type="button" className="commerce-action" onClick={openLocationModal}>Change Location</button></div>
@@ -212,8 +219,13 @@ export default function DealsPage() {
                 <Link className="menu-product-title" href={`/restaurants/${encodeURIComponent(deal.restaurantId)}`}>{deal.title}</Link>
                 <span className="menu-product-restaurant">{deal.restaurantName || "Featured restaurant"}</span>
                 {deal.description && <p>{deal.description}</p>}
+                <small className="menu-product-deal-expiry">
+                  {deal.endsAt
+                    ? `Valid until ${new Date(deal.endsAt).toLocaleDateString()}`
+                    : `Active since ${new Date(deal.startsAt).toLocaleDateString()}`}
+                </small>
                 <div className="menu-product-footer">
-                  <strong>{deal.badgeText || "PROMOTION"}</strong>
+                  <strong>{deal.discountPercent > 0 ? `${deal.discountPercent}% OFF` : (deal.badgeText || "PROMOTION")}</strong>
                   <Link
                     className="menu-product-add"
                     href={`/restaurants/${encodeURIComponent(deal.restaurantId)}`}
@@ -221,7 +233,7 @@ export default function DealsPage() {
                       trackDeal(deal.id, "click").catch(() => undefined);
                     }}
                   >
-                    Explore deal
+                    Explore deal →
                   </Link>
                 </div>
               </div>

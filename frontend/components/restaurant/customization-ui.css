@@ -949,7 +949,23 @@ dialog.bw-custom-dialog::backdrop {
   }
 
   .bw-sticky-cart-bar {
-    bottom: 72px;
+    bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (max-width: 700px) {
+  .bw-sticky-cart-bar {
+    left: 12px;
+    right: 78px;
+    width: auto;
+    transform: none;
+    bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .bw-sticky-cart-bar.is-bumping {
+    animation: none;
   }
 }
 

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { MapPin } from "lucide-react";
+import { MapPin, Search, ShoppingBag } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { useCustomerLocation } from "@/context/CustomerLocationContext";
 import { formatConfirmedLocationSummary } from "@/services/locationService";
@@ -65,11 +65,11 @@ export function Header({ showSearch = true }: { showSearch?: boolean }) {
   const closeMenu = useCallback(() => setMenuOpen(false), []);
   const customerNavigation = [
     { label: "Home", href: "/", icon: "home" as const, active: pathname === "/" },
-    { label: "Menu", href: "/menu", icon: "menu" as const, active: pathname === "/menu" || pathname.startsWith("/restaurants/") },
     { label: "Restaurants", href: "/restaurants", icon: "restaurant" as const, active: pathname === "/restaurants" },
+    { label: "Menu", href: "/menu", icon: "menu" as const, active: pathname === "/menu" || pathname.startsWith("/restaurants/") },
     { label: "Deals", href: "/deals", icon: "deals" as const, active: pathname === "/deals" },
     { label: "Community", href: "/community", icon: "community" as const, active: pathname === "/community" || pathname.startsWith("/community/") },
-    { label: "Track Order", href: "/orders", icon: "track" as const, active: pathname.startsWith("/orders") }
+    { label: "Orders", href: "/orders", icon: "track" as const, active: pathname.startsWith("/orders") }
   ];
 
   useMobileDrawerEffect(menuOpen, closeMenu, 921);
@@ -213,14 +213,34 @@ export function Header({ showSearch = true }: { showSearch?: boolean }) {
         {isCustomerRoute && (
           <button
             type="button"
-            className={`bw-header-loc-icon-btn${confirmedLocation ? " is-confirmed" : ""}`}
+            className={`bw-header-loc-icon-btn bw-header-loc-pill${confirmedLocation ? " is-confirmed" : ""}`}
             onClick={openLocationModal}
             title={confirmedLocation ? `Delivering to: ${formatConfirmedLocationSummary(confirmedLocation)}` : "Set delivery location"}
             aria-label={confirmedLocation ? `Change delivery location (${formatConfirmedLocationSummary(confirmedLocation)})` : "Set delivery location"}
           >
-            <MapPin size={16} aria-hidden="true" />
+            <MapPin size={15} aria-hidden="true" />
+            <span className="bw-header-loc-text">
+              {confirmedLocation
+                ? (confirmedLocation.area || confirmedLocation.city || formatConfirmedLocationSummary(confirmedLocation))
+                : "Set location"}
+            </span>
             {confirmedLocation && <span className="bw-header-loc-dot" aria-hidden="true" />}
           </button>
+        )}
+        {isCustomerRoute && (
+          <Link className="header-search" href="/search" aria-label="Search BiteWay">
+            <Search size={18} aria-hidden="true" />
+          </Link>
+        )}
+        {isCustomerRoute && (
+          <Link className="bag" href="/cart" aria-label={cartLabel}>
+            <ShoppingBag size={16} aria-hidden="true" />
+            <span>Cart</span>
+            {cartCount !== null && cartCount > 0 && (
+              <span className="cart-count">{cartCount > 99 ? "99+" : cartCount}</span>
+            )}
+            {cartCountError && <span className="cart-count error" title="Cart count unavailable">!</span>}
+          </Link>
         )}
         {!loading && !user && (
           <>

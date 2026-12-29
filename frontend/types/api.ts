@@ -188,6 +188,7 @@ export interface RestaurantMenu {
     previewImageSourceUrl?: string | null;
     previewImageLicense?: string | null;
     deliveryCoverageKm?: number | null;
+    distanceKm?: number | null;
     deliveryArea?: string;
     defaultPrepMinutes?: number | null;
     galleryImages?: Array<{ documentId: string; url: string; originalName?: string }>;

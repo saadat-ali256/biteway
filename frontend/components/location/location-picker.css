@@ -6,17 +6,57 @@
   align-items: center;
   justify-content: center;
   flex: none;
-  width: 40px;
+  gap: 7px;
+  width: auto;
+  max-width: 190px;
   height: 40px;
   min-width: 40px;
   min-height: 40px;
-  padding: 0;
+  padding: 0 13px;
   border-radius: 999px;
   border: 1px solid #d5e4e1;
   background: #ffffff;
   color: #0f172a;
+  font-size: 12px;
+  font-weight: 700;
   cursor: pointer;
   transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, color 0.16s ease;
+}
+
+.bw-header-loc-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 1180px) {
+  .header .headerActions .bw-header-loc-icon-btn {
+    width: 40px;
+    padding: 0;
+  }
+
+  .bw-header-loc-text {
+    display: none;
+  }
+}
+
+@media (max-width: 420px) {
+  .header .headerActions .bw-header-loc-icon-btn {
+    width: 36px;
+    min-width: 36px;
+    height: 36px;
+    min-height: 36px;
+  }
+
+  .bw-header-loc-dot {
+    top: 4px;
+    right: 5px;
+  }
+}
+
+.header .headerActions .bw-header-loc-icon-btn:focus-visible {
+  outline: 2px solid #0d9488;
+  outline-offset: 2px;
 }
 
 .header .headerActions .bw-header-loc-icon-btn:hover {
@@ -34,13 +74,21 @@
 
 .bw-header-loc-dot {
   position: absolute;
-  top: 7px;
+  top: 6px;
   right: 7px;
   width: 7px;
   height: 7px;
   border-radius: 50%;
   background: #0d9488;
   border: 1.5px solid #ffffff;
+}
+
+@media (min-width: 1181px) {
+  .bw-header-loc-dot {
+    position: static;
+    flex: none;
+    border: 0;
+  }
 }
 
 .bw-loc-modal-backdrop {

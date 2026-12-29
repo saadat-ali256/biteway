@@ -21,6 +21,7 @@ const MAX_FAVORITE_RESTAURANTS = 50;
 const MAX_FAVORITE_MENU_ITEMS = 100;
 const MAX_RECENTLY_VIEWED = 20;
 const MAX_PREFERRED_CUISINES = 10;
+const APPROVED_RESTAURANT_STATUS = { $in: ["APPROVED", "ACTIVE"] } as const;
 
 function assertValidCustomerId(customerId: string): mongoose.Types.ObjectId {
   if (!mongoose.Types.ObjectId.isValid(customerId)) {
@@ -79,7 +80,7 @@ export async function getCustomerPreferencesDashboard(customerId: string) {
 
   const [favRestaurants, favItems, recentRestaurants, recentItems] = await Promise.all([
     favRestIds.length > 0
-      ? Restaurant.find({ _id: { $in: favRestIds }, status: "APPROVED" })
+      ? Restaurant.find({ _id: { $in: favRestIds }, status: APPROVED_RESTAURANT_STATUS })
           .select("name cuisineCategory deliveryArea defaultPrepMinutes")
           .lean()
       : Promise.resolve([]),
@@ -89,7 +90,7 @@ export async function getCustomerPreferencesDashboard(customerId: string) {
           .lean()
       : Promise.resolve([]),
     recentRestIds.length > 0
-      ? Restaurant.find({ _id: { $in: recentRestIds }, status: "APPROVED" })
+      ? Restaurant.find({ _id: { $in: recentRestIds }, status: APPROVED_RESTAURANT_STATUS })
           .select("name cuisineCategory")
           .lean()
       : Promise.resolve([]),
@@ -105,7 +106,7 @@ export async function getCustomerPreferencesDashboard(customerId: string) {
     ...recentItems.map((i) => i.restaurantId)
   ];
   const itemRestDocs = itemRestIds.length > 0
-    ? await Restaurant.find({ _id: { $in: itemRestIds }, status: "APPROVED" }).select("name").lean()
+    ? await Restaurant.find({ _id: { $in: itemRestIds }, status: APPROVED_RESTAURANT_STATUS }).select("name").lean()
     : [];
   const restNameMap = new Map(itemRestDocs.map((r) => [r._id.toString(), r.name]));
 
@@ -156,7 +157,7 @@ export async function getCustomerPreferencesDashboard(customerId: string) {
   }> = [];
 
   if (privacySettings.allowPersonalizedRecommendations) {
-    const approvedRestaurants = await Restaurant.find({ status: "APPROVED" })
+    const approvedRestaurants = await Restaurant.find({ status: APPROVED_RESTAURANT_STATUS })
       .select("_id name cuisineCategory")
       .limit(100)
       .lean();
@@ -253,7 +254,7 @@ export async function getCustomerPreferencesDashboard(customerId: string) {
 export async function toggleFavoriteRestaurant(customerId: string, restaurantId: string) {
   const customerObjectId = assertValidCustomerId(customerId);
   const restObjectId = assertValidEntityId(restaurantId, "Restaurant");
-  const restaurant = await Restaurant.findOne({ _id: restObjectId, status: "APPROVED" }).select("_id").lean();
+  const restaurant = await Restaurant.findOne({ _id: restObjectId, status: APPROVED_RESTAURANT_STATUS }).select("_id").lean();
   if (!restaurant) {
     throw new RiderError(404, "NOT_FOUND", "Restaurant not found.");
   }
@@ -283,7 +284,7 @@ export async function toggleFavoriteMenuItem(customerId: string, menuItemId: str
   if (!item) {
     throw new RiderError(404, "NOT_FOUND", "Menu item not found or unavailable.");
   }
-  const restaurant = await Restaurant.findOne({ _id: item.restaurantId, status: "APPROVED" }).select("_id").lean();
+  const restaurant = await Restaurant.findOne({ _id: item.restaurantId, status: APPROVED_RESTAURANT_STATUS }).select("_id").lean();
   if (!restaurant) {
     throw new RiderError(404, "NOT_FOUND", "Restaurant not found.");
   }
@@ -321,19 +322,29 @@ export async function recordRecentlyViewed(customerId: string, itemType: unknown
   }
 
   if (itemType === "RESTAURANT") {
-    const exists = await Restaurant.exists({ _id: targetId, status: "APPROVED" });
+    const exists = await Restaurant.exists({ _id: targetId, status: APPROVED_RESTAURANT_STATUS });
     if (!exists) throw new RiderError(404, "NOT_FOUND", "Restaurant not found.");
   } else {
     const exists = await MenuItem.exists({ _id: targetId, isAvailable: true });
     if (!exists) throw new RiderError(404, "NOT_FOUND", "Menu item not found.");
   }
 
-  const filtered = pref.recentlyViewed
-    .map((entry) => ({ itemType: entry.itemType, itemId: entry.itemId, viewedAt: entry.viewedAt }))
-    .filter((entry) => !(entry.itemType === itemType && entry.itemId.toString() === targetId.toString()));
-  filtered.unshift({ itemType, itemId: targetId, viewedAt: new Date() });
-  pref.set("recentlyViewed", filtered.slice(0, MAX_RECENTLY_VIEWED));
-  await pref.save();
+  await CustomerPreference.updateOne(
+    { customerId: customerObjectId },
+    { $pull: { recentlyViewed: { itemType, itemId: targetId } } }
+  );
+  await CustomerPreference.findOneAndUpdate(
+    { customerId: customerObjectId },
+    {
+      $push: {
+        recentlyViewed: {
+          $each: [{ itemType, itemId: targetId, viewedAt: new Date() }],
+          $position: 0,
+          $slice: MAX_RECENTLY_VIEWED
+        }
+      }
+    }
+  );
   return { recorded: true };
 }
 

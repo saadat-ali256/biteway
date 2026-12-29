@@ -1,10 +1,10 @@
 .cartPage.cartPage {
-  --cart-red: #13b8ac;
-  --cart-red-dark: #087f78;
-  --cart-ink: #20242b;
-  --cart-muted: #68737b;
-  --cart-cream: #f5faf9;
-  --cart-line: #e0e9e7;
+  --cart-red: #0d9488;
+  --cart-red-dark: #075e59;
+  --cart-ink: #0f172a;
+  --cart-muted: #64748b;
+  --cart-cream: #f8fafc;
+  --cart-line: #e2e8f0;
   min-height: 100vh;
   padding-left: 0;
   background: var(--cart-cream);
@@ -38,16 +38,17 @@
 .hero {
   position: relative;
   display: grid;
-  min-height: 270px;
+  min-height: 240px;
   grid-template-columns: minmax(0, 1.05fr) minmax(300px, .95fr);
   align-items: center;
   overflow: hidden;
-  padding: clamp(28px, 5vw, 54px);
-  border-radius: 24px;
+  padding: clamp(24px, 4vw, 44px);
+  border: 1px solid var(--cart-line);
+  border-radius: 22px;
   background:
-    radial-gradient(ellipse at 82% 18%, rgb(255 190 135 / 44%), transparent 34%),
-    linear-gradient(112deg, #fff 0%, #fff8f1 57%, #f7d8c6 100%);
-  box-shadow: 0 14px 38px rgb(81 42 23 / 8%);
+    radial-gradient(ellipse at 86% 18%, rgb(13 148 136 / 16%), transparent 42%),
+    linear-gradient(115deg, #ffffff 0%, #f4fbf9 58%, #e2f5f2 100%);
+  box-shadow: 0 10px 30px rgb(15 23 42 / 6%);
 }
 
 .heroCopy {
@@ -169,11 +170,11 @@
 }
 
 .emptyCart {
-  min-height: 390px;
+  min-height: 360px;
   overflow: hidden;
   background:
-    radial-gradient(ellipse at 50% 20%, #fff3ec, transparent 53%),
-    #fff;
+    radial-gradient(ellipse at 50% 20%, #e6f5f3, transparent 58%),
+    #ffffff;
 }
 
 .emptyCart > img {
@@ -200,10 +201,10 @@
   border: 0;
   border-radius: 9px;
   background: var(--cart-red);
-  box-shadow: 0 7px 17px rgb(228 0 43 / 18%);
+  box-shadow: 0 7px 17px rgb(13 148 136 / 20%);
   color: #fff;
   cursor: pointer;
-  font: 800 11px 'DM Sans', sans-serif;
+  font: 800 12px 'DM Sans', sans-serif;
   text-decoration: none;
   transition: transform 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
 }
@@ -212,7 +213,7 @@
 .secondaryButton:hover {
   transform: translateY(-2px);
   background: var(--cart-red-dark);
-  box-shadow: 0 10px 20px rgb(185 0 36 / 23%);
+  box-shadow: 0 10px 20px rgb(7 94 89 / 24%);
 }
 
 .secondaryButton {
@@ -223,8 +224,8 @@
 }
 
 .secondaryButton:hover {
-  border-color: #efb4b8;
-  background: #fff5f4;
+  border-color: #a7dbd6;
+  background: #e6f5f3;
   color: var(--cart-red-dark);
   box-shadow: none;
 }
@@ -337,8 +338,8 @@
   height: 116px;
   overflow: hidden;
   place-items: center;
-  border-radius: 11px;
-  background: #f8eee6;
+  border-radius: 12px;
+  background: #e6f5f3;
   color: var(--cart-red);
   font-size: 34px;
 }
@@ -410,12 +411,12 @@
 
 .quantity button {
   display: grid;
-  width: 27px;
-  height: 27px;
+  width: 28px;
+  height: 28px;
   place-items: center;
   border: 0;
   border-radius: 7px;
-  background: #fff0ed;
+  background: #e6f5f3;
   color: var(--cart-red-dark);
   cursor: pointer;
   font-size: 18px;
@@ -534,12 +535,12 @@
   justify-content: space-between;
   gap: 10px;
   margin-top: 10px;
-  padding: 0 16px;
-  border-radius: 9px;
+  padding: 0 18px;
+  border-radius: 10px;
   background: var(--cart-red);
-  box-shadow: 0 8px 18px rgb(228 0 43 / 20%);
+  box-shadow: 0 8px 18px rgb(13 148 136 / 22%);
   color: #fff;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 850;
   letter-spacing: .35px;
   text-decoration: none;
@@ -549,7 +550,7 @@
 .checkoutButton:hover:not(.disabled) {
   transform: translateY(-2px);
   background: var(--cart-red-dark);
-  box-shadow: 0 11px 22px rgb(185 0 36 / 25%);
+  box-shadow: 0 11px 22px rgb(7 94 89 / 26%);
 }
 
 .checkoutButton > span {

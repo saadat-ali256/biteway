@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Flame, Hash, Store } from "lucide-react";
 import { CommunityPostCard } from "@/components/community/CommunityPostCard";
 import { CommunityShell } from "@/components/community/CommunityShell";
+import { CustomerStateBanner, SkeletonOrderList } from "@/components/loading/CustomerSkeletons";
 import { getCommunityDiscovery } from "@/services/communityService";
 import type { CommunityHashtagItem, CommunityPost, CommunityProfile } from "@/types/community";
 
@@ -16,10 +17,13 @@ export default function CommunityHashtagsDiscoveryPage() {
     popularPosts: CommunityPost[];
   } | null>(null);
   const [loading, setLoading] = useState(true);
+  const [retryCount, setRetryCount] = useState(0);
   const [error, setError] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
+    setLoading(true);
+    setError("");
     getCommunityDiscovery(controller.signal)
       .then(setData)
       .catch((err) => {
@@ -30,7 +34,7 @@ export default function CommunityHashtagsDiscoveryPage() {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, []);
+  }, [retryCount]);
 
   return (
     <CommunityShell showRightSidebar={false}>
@@ -43,8 +47,14 @@ export default function CommunityHashtagsDiscoveryPage() {
           </p>
         </section>
 
-        {loading && <div className="community-card"><div className="community-skeleton csp-inline-05376cea89e6"  /></div>}
-        {error && <div className="community-card" role="alert">{error}</div>}
+        {loading && <SkeletonOrderList count={2} />}
+        {error && (
+          <CustomerStateBanner
+            title="Discovery could not be loaded"
+            message={error}
+            onRetry={() => setRetryCount((c) => c + 1)}
+          />
+        )}
 
         {!loading && data && (
           <>

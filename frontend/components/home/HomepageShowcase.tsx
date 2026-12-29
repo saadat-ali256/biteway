@@ -17,11 +17,13 @@ import {
   Truck
 } from "lucide-react";
 import { MenuItemCard } from "@/components/restaurant/MenuItemCard";
+import { CustomerStateBanner, SkeletonCardGrid } from "@/components/loading/CustomerSkeletons";
 import { ScrollReveal } from "@/components/ui/ScrollReveal";
 import { apiAssetUrl } from "@/services/apiClient";
 import { trackDeal, type PromotionalDeal, type PublicProductDeal } from "@/services/marketplaceService";
 import { useCustomerLocation } from "@/context/CustomerLocationContext";
 import type { CommunityPost } from "@/types/community";
+import type { RecommendedDishSummary } from "@/services/customerDashboardService";
 import type { Restaurant, RestaurantMenu, RestaurantMenuItem } from "@/types/api";
 import { productDealCardModel } from "@/components/restaurant/productDealCardModel";
 import styles from "./HomepageShowcase.module.css";
@@ -35,20 +37,26 @@ interface HomepageShowcaseProps {
   restaurants: Restaurant[];
   restaurantsLoading: boolean;
   restaurantError: string;
+  onRetryRestaurants?: () => void;
   dishes: HomepageDish[];
   dishesLoading: boolean;
   dishesError: string;
+  onRetryDishes?: () => void;
   deals: PromotionalDeal[];
   dealsLoading: boolean;
   dealsError: string;
+  onRetryDeals?: () => void;
   productDeals: PublicProductDeal[];
   productDealsLoading: boolean;
   productDealsError: string;
+  onRetryProductDeals?: () => void;
   deliveryFeeCents: number | null;
   deliveryFeeError: string;
   communityPosts: CommunityPost[];
   communityLoading: boolean;
   communityError: string;
+  onRetryCommunity?: () => void;
+  personalizedDishes?: RecommendedDishSummary[];
 }
 
 const STEPS = [
@@ -82,20 +90,26 @@ export function HomepageShowcase({
   restaurants,
   restaurantsLoading,
   restaurantError,
+  onRetryRestaurants,
   dishes,
   dishesLoading,
   dishesError,
+  onRetryDishes,
   deals,
   dealsLoading,
   dealsError,
+  onRetryDeals,
   productDeals,
   productDealsLoading,
   productDealsError,
+  onRetryProductDeals,
   deliveryFeeCents,
   deliveryFeeError,
   communityPosts,
   communityLoading,
-  communityError
+  communityError,
+  onRetryCommunity,
+  personalizedDishes = []
 }: HomepageShowcaseProps) {
   const { confirmedLocation, openLocationModal } = useCustomerLocation();
   const [favorites, setFavorites] = useState<{ restaurants: string[]; dishes: string[] }>({
@@ -188,8 +202,14 @@ export function HomepageShowcase({
         </div>
         <Link className={styles.textLink} href="/restaurants">Explore all <ArrowRight size={16} aria-hidden="true" /></Link>
       </div>
-      {restaurantsLoading && <div className={styles.loadingState} role="status">Finding approved restaurants…</div>}
-      {!restaurantsLoading && restaurantError && <p className={styles.errorState} role="alert">{restaurantError}</p>}
+      {restaurantsLoading && <SkeletonCardGrid count={4} columns={4} />}
+      {!restaurantsLoading && restaurantError && (
+        <CustomerStateBanner
+          title="Restaurants could not be loaded"
+          message={restaurantError}
+          onRetry={onRetryRestaurants}
+        />
+      )}
       {!restaurantsLoading && !restaurantError && featuredRestaurants.length === 0 && (
         confirmedLocation ? (
           <div className="bw-loc-empty-banner">
@@ -259,8 +279,14 @@ export function HomepageShowcase({
         </div>
         <Link className={styles.textLink} href="/deals">View all % off deals <ArrowRight size={16} aria-hidden="true" /></Link>
       </div>
-      {productDealsLoading && dishesLoading && <div className={styles.loadingState} role="status">Loading % off product deals…</div>}
-      {!productDealsLoading && productDealsError && <p className={styles.errorState} role="alert">{productDealsError}</p>}
+      {productDealsLoading && dishesLoading && <SkeletonCardGrid count={4} columns={4} />}
+      {!productDealsLoading && productDealsError && (
+        <CustomerStateBanner
+          title="Product deals could not be loaded"
+          message={productDealsError}
+          onRetry={onRetryProductDeals}
+        />
+      )}
       {!productDealsLoading && percentOffCards.length === 0 && (
         <p className={styles.emptyState}>No % off product deals are active right now. Check back soon or apply a coupon code at checkout.</p>
       )}
@@ -285,8 +311,14 @@ export function HomepageShowcase({
         </div>
         <Link className={styles.textLink} href="/deals">View all deals <ArrowRight size={16} aria-hidden="true" /></Link>
       </div>
-      {dealsLoading && visibleDeals.length === 0 && <div className={styles.loadingState} role="status">Checking restaurant campaigns…</div>}
-      {!dealsLoading && dealsError && <p className={styles.errorState} role="alert">{dealsError}</p>}
+      {dealsLoading && visibleDeals.length === 0 && <SkeletonCardGrid count={3} columns={3} />}
+      {!dealsLoading && dealsError && (
+        <CustomerStateBanner
+          title="Restaurant campaigns could not be loaded"
+          message={dealsError}
+          onRetry={onRetryDeals}
+        />
+      )}
       {!dealsLoading && visibleDeals.length === 0 && (
         <p className={styles.emptyState}>There are no active restaurant campaigns right now. Check back soon.</p>
       )}
@@ -332,8 +364,14 @@ export function HomepageShowcase({
         </div>
         <Link className={styles.textLink} href="/menu">Browse the menu <ArrowRight size={16} aria-hidden="true" /></Link>
       </div>
-      {dishesLoading && <div className={styles.loadingState} role="status">Loading available menu items…</div>}
-      {!dishesLoading && dishesError && <p className={styles.errorState} role="alert">{dishesError}</p>}
+      {dishesLoading && <SkeletonCardGrid count={4} columns={4} />}
+      {!dishesLoading && dishesError && (
+        <CustomerStateBanner
+          title="Popular dishes could not be loaded"
+          message={dishesError}
+          onRetry={onRetryDishes}
+        />
+      )}
       {!dishesLoading && !dishesError && dishes.length === 0 && <p className={styles.emptyState}>Available dishes will appear here when restaurants publish their menus.</p>}
       {!dishesLoading && dishes.length > 0 && <div className={styles.foodGrid}>
         {dishes.slice(0, 8).map(({ menu, item }) => {
@@ -356,6 +394,53 @@ export function HomepageShowcase({
       {favoriteNotice && <p className={styles.feedback} role="status">{favoriteNotice}</p>}
     </section>
     </ScrollReveal>
+
+    {personalizedDishes.length > 0 && (
+      <ScrollReveal delayMs={60}>
+      <section className={styles.section} aria-labelledby="homepage-recommended-title">
+        <div className={styles.heading}>
+          <div>
+            <span className={styles.eyebrow}>TAILORED TO YOUR TASTE</span>
+            <h2 id="homepage-recommended-title">Recommended for you</h2>
+          </div>
+          <Link className={styles.textLink} href="/account">Manage preferences <ArrowRight size={16} aria-hidden="true" /></Link>
+        </div>
+        <div className={styles.foodGrid}>
+          {personalizedDishes.slice(0, 4).map((dish) => {
+            const finalCents = dish.discountPercent > 0
+              ? Math.max(0, Math.round(dish.priceCents * (100 - dish.discountPercent) / 100))
+              : dish.priceCents;
+            return (
+              <Link
+                key={`rec-${dish.id}`}
+                href={`/restaurants/${encodeURIComponent(dish.restaurantId)}?item=${encodeURIComponent(dish.id)}`}
+                className={styles.recommendedCard}
+              >
+                <div className={styles.recommendedImage}>
+                  {dish.imageUrl
+                    ? <img src={apiAssetUrl(dish.imageUrl)} alt={dish.name} loading="lazy" decoding="async" />
+                    : <span className={styles.imageFallback}><ShoppingBag size={28} aria-hidden="true" /></span>}
+                  {dish.discountPercent > 0 && (
+                    <span className={styles.recommendedBadge}>{dish.discountPercent}% OFF</span>
+                  )}
+                </div>
+                <div className={styles.recommendedBody}>
+                  <h3>{dish.name}</h3>
+                  <small>{dish.restaurantName}</small>
+                  <div className={styles.recommendedPriceRow}>
+                    <strong>
+                      {dish.discountPercent > 0 ? <><s>{price(dish.priceCents)}</s> {price(finalCents)}</> : price(dish.priceCents)}
+                    </strong>
+                    <span>Order →</span>
+                  </div>
+                </div>
+              </Link>
+            );
+          })}
+        </div>
+      </section>
+      </ScrollReveal>
+    )}
 
     <ScrollReveal delayMs={60}>
     <section className={styles.howSection} aria-labelledby="homepage-how-title">
@@ -404,8 +489,14 @@ export function HomepageShowcase({
         <Link className={styles.textLink} href="/community">Join the community <ArrowRight size={16} aria-hidden="true" /></Link>
       </div>
       <p className={styles.sectionIntro}>Real food moments and conversations from BiteWay members.</p>
-      {communityLoading && <div className={styles.loadingState} role="status">Loading community posts…</div>}
-      {!communityLoading && communityError && <p className={styles.errorState} role="alert">{communityError}</p>}
+      {communityLoading && <SkeletonCardGrid count={3} columns={3} compact />}
+      {!communityLoading && communityError && (
+        <CustomerStateBanner
+          title="Community highlights could not be loaded"
+          message={communityError}
+          onRetry={onRetryCommunity}
+        />
+      )}
       {!communityLoading && !communityError && communityPosts.length === 0 && (
         <p className={styles.emptyState}>Fresh food stories will appear here when the community shares them.</p>
       )}

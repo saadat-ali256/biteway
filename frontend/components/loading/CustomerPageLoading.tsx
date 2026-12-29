@@ -21,7 +21,7 @@ export function CustomerPageLoading({
           ← {backLabel}
         </Link>
         <div className="bw-page-loading-card" role="status">
-          <BiteWayLoading variant="inline" className="bw-loading--dark" message="Loading your page" />
+          <BiteWayLoading variant="inline" message="Loading your page" />
           <h1>{title}</h1>
           <p>{description}</p>
         </div>

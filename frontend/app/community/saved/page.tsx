@@ -7,6 +7,7 @@ import { Bookmark } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { CommunityPostCard } from "@/components/community/CommunityPostCard";
 import { CommunityShell } from "@/components/community/CommunityShell";
+import { CustomerStateBanner, SkeletonOrderList } from "@/components/loading/CustomerSkeletons";
 import { getMySavedPosts } from "@/services/communityService";
 import type { CommunityPost } from "@/types/community";
 
@@ -15,6 +16,7 @@ export default function MySavedPostsPage() {
   const { user, loading: authLoading } = useAuth();
   const [posts, setPosts] = useState<CommunityPost[]>([]);
   const [loading, setLoading] = useState(true);
+  const [retryCount, setRetryCount] = useState(0);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -25,6 +27,7 @@ export default function MySavedPostsPage() {
     }
     const controller = new AbortController();
     setLoading(true);
+    setError("");
     getMySavedPosts(1, 20, controller.signal)
       .then((res) => setPosts(res.posts))
       .catch((err) => {
@@ -35,7 +38,7 @@ export default function MySavedPostsPage() {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [authLoading, user, router]);
+  }, [authLoading, retryCount, user, router]);
 
   return (
     <CommunityShell>
@@ -45,8 +48,14 @@ export default function MySavedPostsPage() {
         <p className="csp-inline-d5041c2380fb">Only you can view your saved community bookmarks.</p>
       </section>
 
-      {error && <div className="community-card" role="alert">{error}</div>}
-      {loading && <div className="community-card"><div className="community-skeleton csp-inline-16ae6890cd1a"  /></div>}
+      {error && (
+        <CustomerStateBanner
+          title="Saved posts could not be loaded"
+          message={error}
+          onRetry={() => setRetryCount((c) => c + 1)}
+        />
+      )}
+      {loading && <SkeletonOrderList count={2} />}
 
       {!loading && !error && posts.length === 0 && (
         <div className="community-card csp-inline-a9282fe37563" >

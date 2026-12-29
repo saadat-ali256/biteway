@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Header } from "@/components/layout/Header";
-import { CustomerPageLoading } from "@/components/loading/CustomerPageLoading";
+import { CustomerStateBanner, SkeletonCardGrid, SkeletonTwoColumnLayout } from "@/components/loading/CustomerSkeletons";
 import { MenuItemCard } from "@/components/restaurant/MenuItemCard";
 import { RestaurantMenuItemDialog } from "@/components/restaurant/RestaurantMenuItemDialog";
 import { OrderItemSnapshotBreakdown } from "@/components/orders/OrderItemSnapshotBreakdown";
@@ -277,12 +277,13 @@ export default function CartPage() {
 
   if (sessionLoading || loading) {
     return (
-      <CustomerPageLoading
-        title="Loading your cart"
-        description="Checking the latest items and prices in your cart."
-        backHref="/restaurants"
-        backLabel="Continue browsing"
-      />
+      <main className={`commerce-page ${styles.cartPage}`} aria-busy="true">
+        <Header showSearch />
+        <div className={styles.shell}>
+          <div className="bw-skel-line bw-skel-line--short bw-shimmer" />
+          <SkeletonTwoColumnLayout />
+        </div>
+      </main>
     );
   }
 
@@ -553,17 +554,18 @@ export default function CartPage() {
           </div>
           <Link href="/menu">Explore menu <span aria-hidden="true">→</span></Link>
         </div>
-        {recommendationsLoading && <p className={styles.recommendationStatus} role="status">Finding something delicious…</p>}
-        {recommendationsError && <p className={styles.recommendationError} role="status">{recommendationsError}</p>}
+        {recommendationsLoading && <SkeletonCardGrid count={4} columns={4} compact />}
+        {recommendationsError && (
+          <CustomerStateBanner
+            title="Recommendations could not be loaded"
+            message={recommendationsError}
+            onRetry={() => setRecommendationsRetry((retry) => retry + 1)}
+          />
+        )}
         {!recommendationsLoading && recommendations.length > 0 && <div className={styles.recommendationGrid}>
           {recommendations.map(({ menu, item }) => <MenuItemCard key={`${menu.restaurant.id}-${item.id}`} menu={menu} item={item} />)}
         </div>}
         {!recommendationsLoading && !recommendationsError && recommendations.length === 0 && <p className={styles.recommendationStatus}>No recommendations are available right now.</p>}
-        {recommendationsError && recommendations.length === 0 && <button
-          type="button"
-          className={styles.secondaryButton}
-          onClick={() => setRecommendationsRetry((retry) => retry + 1)}
-        >Try recommendations again</button>}
       </section>
 
     </div>

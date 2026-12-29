@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Header } from "@/components/layout/Header";
-import { CustomerPageLoading } from "@/components/loading/CustomerPageLoading";
+import { CustomerStateBanner, SkeletonTwoColumnLayout } from "@/components/loading/CustomerSkeletons";
 import { CheckoutProgress } from "@/components/checkout/CheckoutProgress";
 import { OrderItemSnapshotBreakdown } from "@/components/orders/OrderItemSnapshotBreakdown";
 import { BiteWayLoading } from "@/components/loading/BiteWayLoading";
@@ -12,7 +12,7 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { useCustomerLocation } from "@/context/CustomerLocationContext";
 import { formatConfirmedLocationSummary } from "@/services/locationService";
 import { createClientUuid } from "@/utils/uuid";
-import { confirmCartPrices, getCart } from "@/services/cartService";
+import { confirmCartPrices, CUSTOMER_CART_UPDATED_EVENT, getCart } from "@/services/cartService";
 import "@/components/restaurant/customization-ui.css";
 import type { CustomerCart } from "@/types/api";
 import {
@@ -153,7 +153,7 @@ function ResumedCheckout({ order }: { order: CustomerOrder }) {
 export default function CheckoutPage() {
   const router = useRouter();
   const { user, loading: sessionLoading } = useAuth();
-  const { confirmedLocation } = useCustomerLocation();
+  const { confirmedLocation, openLocationModal } = useCustomerLocation();
   const idempotencyKey = useRef("");
   const [resumeOrderId, setResumeOrderId] = useState("");
   const [resumeOrder, setResumeOrder] = useState<CustomerOrder | null>(null);
@@ -168,6 +168,7 @@ export default function CheckoutPage() {
     ? { latitude: confirmedLocation.latitude, longitude: confirmedLocation.longitude }
     : null;
   const [loading, setLoading] = useState(true);
+  const [retryCount, setRetryCount] = useState(0);
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [submitError, setSubmitError] = useState("");
@@ -235,7 +236,18 @@ export default function CheckoutPage() {
       })
       .finally(() => setLoading(false));
     return () => controller.abort();
-  }, [router, sessionLoading, user]);
+  }, [retryCount, router, sessionLoading, user]);
+
+  useEffect(() => {
+    const onCartUpdated = (event: Event) => {
+      const updated = (event as CustomEvent<CustomerCart>).detail;
+      if (updated && Array.isArray(updated.items)) {
+        setCart(updated);
+      }
+    };
+    window.addEventListener(CUSTOMER_CART_UPDATED_EVENT, onCartUpdated);
+    return () => window.removeEventListener(CUSTOMER_CART_UPDATED_EVENT, onCartUpdated);
+  }, []);
 
   useEffect(() => {
     idempotencyKey.current = "";
@@ -336,15 +348,35 @@ export default function CheckoutPage() {
 
   if (sessionLoading || loading) {
     return (
-      <CustomerPageLoading
-        title={resumeOrderId ? "Resuming your order" : "Loading checkout"}
-        description={resumeOrderId ? "Loading the items and total from your saved order." : "Getting your delivery details and order total ready."}
-        backHref={resumeOrderId ? `/checkout/payment?order_id=${encodeURIComponent(resumeOrderId)}` : "/cart"}
-        backLabel={resumeOrderId ? "Back to payment" : "Back to cart"}
-      />
+      <main className="tracking-page" aria-busy="true">
+        <Header />
+        <section className="tracking-shell">
+          <div className="tracking-content checkout-content">
+            <div className="bw-skel-line bw-skel-line--short bw-shimmer" />
+            <SkeletonTwoColumnLayout />
+          </div>
+        </section>
+      </main>
     );
   }
-  if (loadError) return <main className="tracking-page"><Header /><section className="tracking-shell"><div className="tracking-content checkout-content"><h1>{resumeOrderId ? "Unable to resume payment" : "Unable to load checkout"}</h1><p className="tracking-error" role="alert">{loadError}</p><Link className="commerce-action" href={resumeOrderId ? "/orders" : "/cart"}>{resumeOrderId ? "Back to order history" : "Return to cart"}</Link></div></section></main>;
+  if (loadError) {
+    return (
+      <main className="tracking-page">
+        <Header />
+        <section className="tracking-shell">
+          <div className="tracking-content checkout-content">
+            <h1>{resumeOrderId ? "Unable to resume payment" : "Unable to load checkout"}</h1>
+            <CustomerStateBanner
+              title="Checkout details could not be loaded"
+              message={loadError}
+              onRetry={() => setRetryCount((c) => c + 1)}
+              action={<Link className="commerce-action" href={resumeOrderId ? "/orders" : "/cart"}>{resumeOrderId ? "Back to order history" : "Return to cart"}</Link>}
+            />
+          </div>
+        </section>
+      </main>
+    );
+  }
   if (resumeOrder) return <ResumedCheckout order={resumeOrder} />;
   if (!cart?.items.length) return <main className="tracking-page"><Header /><section className="tracking-shell"><div className="tracking-content checkout-content"><h1>Your cart is empty</h1><p className="checkout-note">Add items from a restaurant menu before checking out.</p><Link className="commerce-action" href="/restaurants">Browse restaurants</Link></div></section></main>;
 
@@ -414,8 +446,10 @@ export default function CheckoutPage() {
             {orderType === "DELIVERY" && <section className="checkout-panel">
               <span className="tracking-eyebrow">02 · LOCKED DELIVERY DESTINATION</span>
               <div className="checkout-address-heading">
-                <h2>Confirmed delivery address (read-only)</h2>
-                <Link className="checkout-back-link" href="/">Change location on homepage</Link>
+                <h2>Confirmed delivery address</h2>
+                <button type="button" className="commerce-action secondary checkout-change-loc-btn" onClick={openLocationModal}>
+                  {confirmedLocation ? "Change location" : "Select location"}
+                </button>
               </div>
               <div className="bw-loc-badge-row" role="region" aria-label="Locked delivery destination">
                 <div>
@@ -481,7 +515,12 @@ export default function CheckoutPage() {
             {submitError && <p className="tracking-error" role="alert">{submitError}</p>}
             {orderType === "PICKUP" && platformConfig.stripeEnabled === false && <p className="tracking-error" role="alert">Pickup orders require advance card payment, which is currently unavailable.</p>}
             {!platformConfig.orderingEnabled && <p className="tracking-error" role="alert">{platformConfig.maintenanceMessage || "Ordering is temporarily paused."}</p>}
-            {orderType === "DELIVERY" && !lockedDeliveryCoords && <p className="tracking-error" role="alert">Please confirm your delivery location on the homepage to place your order.</p>}
+            {orderType === "DELIVERY" && !lockedDeliveryCoords && (
+              <p className="tracking-error" role="alert">
+                Please confirm your delivery location before placing your order.{" "}
+                <button type="button" className="commerce-link-button" onClick={openLocationModal}>Select location</button>
+              </p>
+            )}
             <button type="button" className="auth-submit checkout-submit" disabled={busy || !platformConfig.orderingEnabled || !cart.isValid || Boolean(cart.hasPriceChanges) || (orderType === "DELIVERY" && (!lockedDeliveryCoords || recipientName.trim().length < 2 || recipientPhone.replace(/\D/g, "").length < 7)) || (orderType === "PICKUP" && (paymentMethod !== "STRIPE" || platformConfig.stripeEnabled === false)) || (paymentMethod === "STRIPE" && platformConfig.stripeEnabled === false)} onClick={() => void submitOrder()}>{busy && <BiteWayLoading variant="button" message="Placing order" />}{busy ? "Preparing checkout…" : paymentMethod === "STRIPE" ? `Pay ${price(orderTotalCents)} securely` : "Place COD order"}</button>
           </div>
           <aside className="checkout-order-summary">
@@ -546,7 +585,7 @@ export default function CheckoutPage() {
               />
               <button
                 type="button"
-                className="checkout-back-link"
+                className="commerce-action secondary checkout-coupon-btn"
                 disabled={couponBusy || !couponInput.trim()}
                 onClick={async () => {
                   setCouponBusy(true);
@@ -566,7 +605,7 @@ export default function CheckoutPage() {
               {appliedCoupon && (
                 <button
                   type="button"
-                  className="checkout-back-link"
+                  className="commerce-action secondary checkout-coupon-btn"
                   onClick={() => {
                     setAppliedCoupon(null);
                     setCouponInput("");
