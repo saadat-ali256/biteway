@@ -4,16 +4,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { MapPin, Search, ShoppingBag } from "lucide-react";
+import { MapPin } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { useCustomerLocation } from "@/context/CustomerLocationContext";
 import { formatConfirmedLocationSummary } from "@/services/locationService";
 import { BrandLogo } from "@/components/layout/BrandLogo";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
-import { CUSTOMER_CART_UPDATED_EVENT, getCachedCartSnapshot, getCart } from "@/services/cartService";
 import { getPublicAnnouncement, type PlatformAnnouncement } from "@/services/marketplaceService";
 import { useMobileDrawerEffect } from "@/utils/useMobileDrawerEffect";
-import type { CustomerCart } from "@/types/api";
 
 type NavigationIconName = "home" | "search" | "menu" | "restaurant" | "deals" | "community" | "track" | "chat" | "account" | "cart";
 
@@ -34,7 +32,7 @@ function NavigationIcon({ name }: { name: NavigationIconName }) {
   return <svg className="navigation-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{icon}</svg>;
 }
 
-export function Header({ showSearch = true }: { showSearch?: boolean }) {
+export function Header({ showSearch: _showSearch = true }: { showSearch?: boolean }) {
   const { user, loading } = useAuth();
   const { confirmedLocation, openLocationModal } = useCustomerLocation();
   const pathname = usePathname();
@@ -44,8 +42,6 @@ export function Header({ showSearch = true }: { showSearch?: boolean }) {
   const isCustomerRoute = isHomePage || (pathname === "/notifications" && user?.role === "CUSTOMER") || ["/search", "/chat", "/menu", "/restaurants", "/deals", "/community", "/cart", "/checkout", "/orders", "/account", "/support", "/login", "/register", "/forgot-password", "/reset-password", "/verify-email"].some(
     (route) => pathname === route || pathname.startsWith(`${route}/`)
   );
-  const [cartCount, setCartCount] = useState<number | null>(null);
-  const [cartCountError, setCartCountError] = useState(false);
   const [announcement, setAnnouncement] = useState<PlatformAnnouncement | null>(null);
   const [announcementDismissed, setAnnouncementDismissed] = useState(false);
   const workspaceHref = user?.role === "SUPER_ADMIN" || user?.role === "ADMIN"
@@ -98,57 +94,8 @@ export function Header({ showSearch = true }: { showSearch?: boolean }) {
     closeMenu();
   }, [pathname]);
 
-  useEffect(() => {
-    if (loading) return;
-    if (!user) {
-      setCartCount(0);
-      setCartCountError(false);
-      return;
-    }
-
-    const controller = new AbortController();
-    let active = true;
-    let updatedSinceLoad = false;
-    const updateCount = (cart: CustomerCart) => {
-      setCartCount(cart.items.reduce((count, item) => count + item.quantity, 0));
-      setCartCountError(false);
-    };
-    const cachedCart = getCachedCartSnapshot();
-    if (cachedCart) {
-      updateCount(cachedCart);
-    } else {
-      setCartCount(null);
-      setCartCountError(false);
-    }
-    const onCartUpdated = (event: Event) => {
-      const cart = (event as CustomEvent<CustomerCart>).detail;
-      if (cart && Array.isArray(cart.items)) {
-        updatedSinceLoad = true;
-        updateCount(cart);
-      }
-    };
-
-    window.addEventListener(CUSTOMER_CART_UPDATED_EVENT, onCartUpdated);
-    getCart(controller.signal)
-      .then((cart) => {
-        if (active && !updatedSinceLoad) updateCount(cart);
-      })
-      .catch((requestError: unknown) => {
-        if (active && !(requestError instanceof Error && requestError.name === "AbortError")) {
-          setCartCountError(true);
-        }
-      });
-
-    return () => {
-      active = false;
-      controller.abort();
-      window.removeEventListener(CUSTOMER_CART_UPDATED_EVENT, onCartUpdated);
-    };
-  }, [loading, user?.email, user?.role]);
-
   const accountHref = user ? workspaceHref : "/login";
   const accountLabel = user ? workspaceLabel : "Account";
-  const cartLabel = cartCountError ? "Cart count unavailable" : `Cart${cartCount === null ? "" : `, ${cartCount} items`}`;
   const safeAnnouncementLink = announcement?.linkUrl && announcement.linkUrl.startsWith("/") && !announcement.linkUrl.startsWith("//")
     ? announcement.linkUrl
     : null;
@@ -226,21 +173,6 @@ export function Header({ showSearch = true }: { showSearch?: boolean }) {
             </span>
             {confirmedLocation && <span className="bw-header-loc-dot" aria-hidden="true" />}
           </button>
-        )}
-        {isCustomerRoute && (
-          <Link className="header-search" href="/search" aria-label="Search BiteWay">
-            <Search size={18} aria-hidden="true" />
-          </Link>
-        )}
-        {isCustomerRoute && (
-          <Link className="bag" href="/cart" aria-label={cartLabel}>
-            <ShoppingBag size={16} aria-hidden="true" />
-            <span>Cart</span>
-            {cartCount !== null && cartCount > 0 && (
-              <span className="cart-count">{cartCount > 99 ? "99+" : cartCount}</span>
-            )}
-            {cartCountError && <span className="cart-count error" title="Cart count unavailable">!</span>}
-          </Link>
         )}
         {!loading && !user && (
           <>
