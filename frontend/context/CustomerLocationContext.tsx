@@ -41,6 +41,22 @@ function isValidStoredLocation(value: unknown): value is ConfirmedCustomerLocati
   );
 }
 
+function readStoredBrowserLocation(): ConfirmedCustomerLocation | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (isValidStoredLocation(parsed)) {
+      return parsed;
+    }
+    window.localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // Ignore malformed storage entries
+  }
+  return null;
+}
+
 export function CustomerLocationProvider({ children }: { children: ReactNode }) {
   const { user, loading: authLoading } = useAuth();
   const [confirmedLocation, setConfirmedLocation] = useState<ConfirmedCustomerLocation | null>(null);
@@ -51,21 +67,11 @@ export function CustomerLocationProvider({ children }: { children: ReactNode }) 
   const serverHydratedUserIdRef = useRef<string | null>(null);
 
   useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (isValidStoredLocation(parsed)) {
-          setConfirmedLocation(parsed);
-        } else {
-          window.localStorage.removeItem(STORAGE_KEY);
-        }
-      }
-    } catch {
-      // Ignore malformed storage entries
-    } finally {
-      setHydrated(true);
+    const initial = readStoredBrowserLocation();
+    if (initial) {
+      setConfirmedLocation(initial);
     }
+    setHydrated(true);
 
     const handleStorage = (event: StorageEvent) => {
       if (event.key !== STORAGE_KEY) return;
@@ -105,33 +111,36 @@ export function CustomerLocationProvider({ children }: { children: ReactNode }) 
   }, [user?.role]);
 
   useEffect(() => {
-    if (!hydrated || authLoading || user?.role !== "CUSTOMER") return;
+    if (!hydrated || authLoading) return;
+    if (!user || user.role !== "CUSTOMER") {
+      serverHydratedUserIdRef.current = null;
+      return;
+    }
     if (serverHydratedUserIdRef.current === user.id) return;
     serverHydratedUserIdRef.current = user.id;
+
+    // Once a location is set in this browser, keep it pinned until the user changes it here.
+    const existingLocal = readStoredBrowserLocation();
+    if (existingLocal) {
+      void saveCustomerLocation(existingLocal).catch(() => undefined);
+      return;
+    }
 
     let active = true;
     const controller = new AbortController();
     void getSavedCustomerLocation(controller.signal)
       .then((serverLoc) => {
         if (!active) return;
-        const localLoc = confirmedLocation;
+        if (readStoredBrowserLocation()) return;
         if (serverLoc && isValidStoredLocation(serverLoc)) {
-          const localTime = localLoc?.confirmedAt ? Date.parse(localLoc.confirmedAt) : 0;
-          const serverTime = serverLoc.confirmedAt ? Date.parse(serverLoc.confirmedAt) : 0;
-          if (!localLoc || (Number.isFinite(serverTime) && serverTime > (Number.isFinite(localTime) ? localTime : 0))) {
-            setConfirmedLocation(serverLoc);
-            setLocationRevision((r) => r + 1);
-            try {
-              window.localStorage.setItem(STORAGE_KEY, JSON.stringify(serverLoc));
-            } catch {
-              // Ignore
-            }
-            window.dispatchEvent(new CustomEvent(CUSTOMER_LOCATION_CHANGED_EVENT, { detail: serverLoc }));
-            return;
+          setConfirmedLocation(serverLoc);
+          setLocationRevision((r) => r + 1);
+          try {
+            window.localStorage.setItem(STORAGE_KEY, JSON.stringify(serverLoc));
+          } catch {
+            // Ignore
           }
-        }
-        if (localLoc && isValidStoredLocation(localLoc)) {
-          void saveCustomerLocation(localLoc).catch(() => undefined);
+          window.dispatchEvent(new CustomEvent(CUSTOMER_LOCATION_CHANGED_EVENT, { detail: serverLoc }));
         }
       })
       .catch(() => undefined);
@@ -140,7 +149,7 @@ export function CustomerLocationProvider({ children }: { children: ReactNode }) 
       active = false;
       controller.abort();
     };
-  }, [authLoading, confirmedLocation, hydrated, user]);
+  }, [authLoading, hydrated, user]);
 
   const clearLocation = useCallback(() => {
     setConfirmedLocation(null);

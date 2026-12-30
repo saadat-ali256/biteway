@@ -9,7 +9,6 @@ import { Header } from "@/components/layout/Header";
 import { CustomerStateBanner, SkeletonOrderList } from "@/components/loading/CustomerSkeletons";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { CancellationDialog } from "@/components/orders/CancellationDialog";
-import { CustomerPreferencesSection } from "@/components/account/CustomerPreferencesSection";
 import { SavedAddressesSection } from "@/components/account/SavedAddressesSection";
 import { SavedCardsSection } from "@/components/account/SavedCardsSection";
 import { logout } from "@/services/authService";
@@ -326,7 +325,6 @@ export default function AccountPage() {
       {user.role === "CUSTOMER" && (
         <>
           <SavedAddressesSection />
-          <CustomerPreferencesSection />
           <SavedCardsSection />
         </>
       )}

@@ -134,7 +134,6 @@ export async function getCustomerOrderTracking(customerUserId: string, orderId: 
     && riderAccount.emailVerified === true
     && riderLocationPoint
     && locationUpdatedAt
-    && now.getTime() - locationUpdatedAt.getTime() <= 30 * 60 * 1000
     ? {
         longitude: riderLocationPoint.coordinates[0],
         latitude: riderLocationPoint.coordinates[1],

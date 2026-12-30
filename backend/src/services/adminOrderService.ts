@@ -325,8 +325,7 @@ export async function getAdminLiveMap() {
         riderUser?.status === "ACTIVE" &&
         riderUser.emailVerified === true &&
         locPoint?.coordinates?.length === 2 &&
-        locUpdatedAt &&
-        nowMs - locUpdatedAt.getTime() <= 10 * 60 * 1000
+        locUpdatedAt
       );
 
       return {

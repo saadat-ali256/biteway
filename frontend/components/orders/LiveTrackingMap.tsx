@@ -122,6 +122,7 @@ export function LiveTrackingMap({
   } | null>(null);
   const pendingRouteCoordsRef = useRef<Array<[number, number]>>([]);
   const trailCoordsRef = useRef<Array<[number, number]>>([]);
+  const lastKnownRiderPosRef = useRef<LatLngCoord | null>(null);
   const hasFittedInitialRef = useRef(false);
   const hasFittedRiderRef = useRef(false);
   const lastRoutedKeyRef = useRef<string>("");
@@ -364,10 +365,27 @@ export function LiveTrackingMap({
       customerMarkerRef.current = null;
     }
 
+    const hasAcceptedRider =
+      Boolean(riderName) ||
+      ["ACCEPTED", "PICKED_UP", "OUT_FOR_DELIVERY"].includes(deliveryStatus ?? "");
     if (riderLocation && !isTerminal) {
-      const target: LatLngCoord = { latitude: riderLocation.latitude, longitude: riderLocation.longitude };
+      lastKnownRiderPosRef.current = { latitude: riderLocation.latitude, longitude: riderLocation.longitude };
+    } else if (isTerminal || !hasAcceptedRider) {
+      lastKnownRiderPosRef.current = null;
+    }
+
+    const effectiveRiderPos: LatLngCoord | null =
+      !isTerminal && hasAcceptedRider
+        ? riderLocation ?? lastKnownRiderPosRef.current ?? restaurantLocation ?? deliveryLocation
+        : !isTerminal && riderLocation
+          ? riderLocation
+          : null;
+
+    if (effectiveRiderPos && !isTerminal) {
+      const target: LatLngCoord = { latitude: effectiveRiderPos.latitude, longitude: effectiveRiderPos.longitude };
       const riderLabel = riderName || "Rider";
-      const isLive = gpsFreshness.tone !== "stale";
+      const hasLiveGps = Boolean(riderLocation);
+      const isLive = hasLiveGps && gpsFreshness.tone !== "stale";
 
       if (!bikeMarkerRef.current) {
         const elements = createMapLibreBikeElement({
@@ -380,7 +398,7 @@ export function LiveTrackingMap({
         bikeMarkerRef.current = new maplibregl.Marker({ element: elements.root, anchor: "center" })
           .setLngLat([target.longitude, target.latitude])
           .addTo(map);
-        trailCoordsRef.current = [[target.longitude, target.latitude]];
+        trailCoordsRef.current = hasLiveGps ? [[target.longitude, target.latitude]] : [];
       } else {
         const els = bikeElementsRef.current;
         if (els) {
@@ -389,13 +407,15 @@ export function LiveTrackingMap({
           els.root.classList.toggle("bw-bike-stale", !isLive);
         }
 
-        const prevTrail = trailCoordsRef.current[trailCoordsRef.current.length - 1];
-        if (
-          !prevTrail ||
-          haversineDistanceMeters({ latitude: prevTrail[1], longitude: prevTrail[0] }, target) >= 5
-        ) {
-          trailCoordsRef.current = [...trailCoordsRef.current.slice(-45), [target.longitude, target.latitude]];
-          setGeoJsonLine(TRAIL_SOURCE_ID, trailCoordsRef.current);
+        if (hasLiveGps) {
+          const prevTrail = trailCoordsRef.current[trailCoordsRef.current.length - 1];
+          if (
+            !prevTrail ||
+            haversineDistanceMeters({ latitude: prevTrail[1], longitude: prevTrail[0] }, target) >= 5
+          ) {
+            trailCoordsRef.current = [...trailCoordsRef.current.slice(-45), [target.longitude, target.latitude]];
+            setGeoJsonLine(TRAIL_SOURCE_ID, trailCoordsRef.current);
+          }
         }
 
         if (bikeAnimRef.current.frameId !== null) {
@@ -437,11 +457,13 @@ export function LiveTrackingMap({
         }
       }
 
-      if (!hasFittedRiderRef.current && hasFittedInitialRef.current) {
-        hasFittedRiderRef.current = true;
-        fitAllMarkers(true);
-      } else if (followRider && hasFittedInitialRef.current) {
-        map.easeTo({ center: [target.longitude, target.latitude], duration: 700 });
+      if (hasLiveGps) {
+        if (!hasFittedRiderRef.current && hasFittedInitialRef.current) {
+          hasFittedRiderRef.current = true;
+          fitAllMarkers(true);
+        } else if (followRiderRef.current && hasFittedInitialRef.current) {
+          map.easeTo({ center: [target.longitude, target.latitude], duration: 700 });
+        }
       }
     } else {
       hasFittedRiderRef.current = false;
@@ -467,8 +489,8 @@ export function LiveTrackingMap({
     }
   }, [
     deliveryLocation,
+    deliveryStatus,
     fitAllMarkers,
-    followRider,
     gpsFreshness.tone,
     isTerminal,
     restaurantLocation,

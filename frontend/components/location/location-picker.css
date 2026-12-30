@@ -447,14 +447,19 @@
 }
 
 .bw-loc-modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.bw-loc-modal-card .bw-loc-modal-actions {
   position: sticky;
   bottom: 0;
   z-index: 10;
   flex: none;
-  display: flex;
   flex-wrap: nowrap;
-  justify-content: flex-end;
-  gap: 10px;
   padding: 12px 20px calc(14px + env(safe-area-inset-bottom, 0px));
   background: #ffffff;
   border-top: 1px solid #e2e8f0;
@@ -501,6 +506,16 @@
   background: #f0fdfa;
   border: 1px solid #99f6e4;
   margin-bottom: 14px;
+}
+
+.bw-loc-badge-row > div:first-child {
+  flex: 1 1 240px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.bw-loc-badge-row .bw-loc-modal-actions {
+  flex: none;
 }
 
 .bw-loc-empty-banner {
@@ -616,16 +631,16 @@
   .bw-loc-input {
     font-size: 16px;
   }
-  .bw-loc-modal-actions {
+  .bw-loc-modal-card .bw-loc-modal-actions {
     padding: 10px 14px calc(12px + env(safe-area-inset-bottom, 0px));
     gap: 8px;
   }
-  .bw-loc-modal-actions .bw-loc-btn-secondary {
+  .bw-loc-modal-card .bw-loc-modal-actions .bw-loc-btn-secondary {
     flex: 0 0 auto;
     padding: 10px 14px;
     font-size: 13px;
   }
-  .bw-loc-modal-actions .bw-loc-btn-primary {
+  .bw-loc-modal-card .bw-loc-modal-actions .bw-loc-btn-primary {
     flex: 1 1 auto;
     min-width: 0;
     padding: 10px 14px;

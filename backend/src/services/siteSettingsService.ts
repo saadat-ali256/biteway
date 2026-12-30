@@ -711,6 +711,42 @@ export async function readPublicHomepageCategoryImage(imageId: string): Promise<
   return { buffer, mimeType: categoryImage.mimeType, size: buffer.length };
 }
 
+async function pushBoundedSiteAsset<T>(
+  field: "categoryImages" | "heroShowcaseImages" | "promotions",
+  entry: T,
+  maxCount: number,
+  limitMessage: string
+): Promise<void> {
+  await SiteSettings.findOneAndUpdate(
+    { key: SETTINGS_KEY },
+    { $setOnInsert: { key: SETTINGS_KEY } },
+    { upsert: true, new: true, setDefaultsOnInsert: true }
+  ).exec();
+
+  const existing = await SiteSettings.findOne({ key: SETTINGS_KEY }).select(field).lean();
+  const currentList = (existing as Record<string, unknown> | null)?.[field];
+  if (!Array.isArray(currentList)) {
+    const initialized = await SiteSettings.findOneAndUpdate(
+      { key: SETTINGS_KEY, [field]: { $not: { $type: "array" } } },
+      { $set: { [field]: [entry] } },
+      { new: true, runValidators: true }
+    ).exec();
+    if (initialized) return;
+  }
+
+  const updated = await SiteSettings.findOneAndUpdate(
+    {
+      key: SETTINGS_KEY,
+      [`${field}.${maxCount - 1}`]: { $exists: false }
+    },
+    { $push: { [field]: entry } },
+    { new: true, runValidators: true }
+  ).exec();
+  if (!updated) {
+    throw new RiderError(400, "VALIDATION_ERROR", limitMessage, [field]);
+  }
+}
+
 export async function addHomepageCategoryImage(input: unknown): Promise<{ imageUrl: string }> {
   const file = validateHomepageCategoryImageInput(input);
   const buffer = decodePrivateDocument(file.base64);
@@ -732,22 +768,12 @@ export async function addHomepageCategoryImage(input: unknown): Promise<{ imageU
     }
   };
   try {
-    await SiteSettings.findOneAndUpdate(
-      { key: SETTINGS_KEY },
-      { $setOnInsert: { key: SETTINGS_KEY } },
-      { upsert: true, new: true, setDefaultsOnInsert: true }
-    ).exec();
-    const updated = await SiteSettings.findOneAndUpdate(
-      {
-        key: SETTINGS_KEY,
-        $expr: { $lt: [{ $size: { $ifNull: ["$categoryImages", []] } }, MAX_HOMEPAGE_CATEGORY_IMAGES] }
-      },
-      { $push: { categoryImages: categoryImage } },
-      { new: true, runValidators: true }
-    ).exec();
-    if (!updated) {
-      throw new RiderError(400, "VALIDATION_ERROR", `The homepage can have at most ${MAX_HOMEPAGE_CATEGORY_IMAGES} pending or active category images.`, ["categoryImages"]);
-    }
+    await pushBoundedSiteAsset(
+      "categoryImages",
+      categoryImage,
+      MAX_HOMEPAGE_CATEGORY_IMAGES,
+      `The homepage can have at most ${MAX_HOMEPAGE_CATEGORY_IMAGES} pending or active category images.`
+    );
   } catch (error) {
     try {
       await storage.delete(PLATFORM_ASSETS, storagePath);
@@ -787,22 +813,12 @@ export async function addHomepagePromotion(input: unknown): Promise<HomepageProm
   };
 
   try {
-    await SiteSettings.findOneAndUpdate(
-      { key: SETTINGS_KEY },
-      { $setOnInsert: { key: SETTINGS_KEY } },
-      { upsert: true, new: true, setDefaultsOnInsert: true }
-    ).exec();
-    const updated = await SiteSettings.findOneAndUpdate(
-      {
-        key: SETTINGS_KEY,
-        $expr: { $lt: [{ $size: { $ifNull: ["$promotions", []] } }, MAX_HOMEPAGE_PROMOTIONS] }
-      },
-      { $push: { promotions: promotion } },
-      { new: true, runValidators: true }
-    ).exec();
-    if (!updated) {
-      throw new RiderError(400, "VALIDATION_ERROR", `The homepage can have at most ${MAX_HOMEPAGE_PROMOTIONS} promotional images.`, ["promotions"]);
-    }
+    await pushBoundedSiteAsset(
+      "promotions",
+      promotion,
+      MAX_HOMEPAGE_PROMOTIONS,
+      `The homepage can have at most ${MAX_HOMEPAGE_PROMOTIONS} promotional images.`
+    );
   } catch (error) {
     try {
       await storage.delete(PLATFORM_ASSETS, storagePath);
@@ -1460,22 +1476,12 @@ export async function addHeroShowcaseImage(input: unknown): Promise<{ imageUrl: 
     }
   };
   try {
-    await SiteSettings.findOneAndUpdate(
-      { key: SETTINGS_KEY },
-      { $setOnInsert: { key: SETTINGS_KEY } },
-      { upsert: true, new: true, setDefaultsOnInsert: true }
-    ).exec();
-    const updated = await SiteSettings.findOneAndUpdate(
-      {
-        key: SETTINGS_KEY,
-        $expr: { $lt: [{ $size: { $ifNull: ["$heroShowcaseImages", []] } }, MAX_HERO_SHOWCASE_IMAGES] }
-      },
-      { $push: { heroShowcaseImages: showcaseImage } },
-      { new: true, runValidators: true }
-    ).exec();
-    if (!updated) {
-      throw new RiderError(400, "VALIDATION_ERROR", `At most ${MAX_HERO_SHOWCASE_IMAGES} hero showcase images can be stored.`, ["heroShowcaseImages"]);
-    }
+    await pushBoundedSiteAsset(
+      "heroShowcaseImages",
+      showcaseImage,
+      MAX_HERO_SHOWCASE_IMAGES,
+      `At most ${MAX_HERO_SHOWCASE_IMAGES} hero showcase images can be stored.`
+    );
   } catch (error) {
     try {
       await storage.delete(PLATFORM_ASSETS, storagePath);

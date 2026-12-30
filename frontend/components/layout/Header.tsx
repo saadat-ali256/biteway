@@ -182,9 +182,13 @@ export function Header({ showSearch: _showSearch = true }: { showSearch?: boolea
         )}
         {!loading && user && (
           <>
-            <Link className="plain header-account" href={accountHref} aria-label={accountLabel}>
+            <Link
+              className="plain header-account header-account-icon"
+              href={accountHref}
+              aria-label={accountLabel}
+              title={accountLabel}
+            >
               <NavigationIcon name="account" />
-              <span>{accountLabel}</span>
             </Link>
             <NotificationBell />
           </>

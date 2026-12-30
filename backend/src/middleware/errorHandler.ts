@@ -36,6 +36,10 @@ function isMalformedJson(error: unknown): boolean {
     error.type === "entity.parse.failed";
 }
 
+function isPayloadTooLarge(error: unknown): boolean {
+  return isRecord(error) && (error.type === "entity.too.large" || error.status === 413);
+}
+
 function sendError(
   res: Response,
   status: number,
@@ -189,6 +193,11 @@ export function errorHandler(error: unknown, req: Request, res: Response, next: 
     return;
   }
 
+  if (isPayloadTooLarge(error)) {
+    sendError(res, 413, "VALIDATION_ERROR", "Uploaded payload exceeds the maximum allowed size.");
+    return;
+  }
+
   if (error instanceof multer.MulterError) {
     const msg = error.code === "LIMIT_FILE_SIZE"
       ? "Uploaded file exceeds the maximum allowed size."
@@ -197,16 +206,20 @@ export function errorHandler(error: unknown, req: Request, res: Response, next: 
     return;
   }
 
+  const diagnosticMessage = error instanceof Error
+    ? sanitizeLogFields({ summary: error.message }).summary
+    : undefined;
   logger.error("api.unhandled_error", {
     requestId: res.locals.requestId,
     route: typeof req.route?.path === "string" ? req.route.path : "unmatched",
-    errorName: error instanceof Error ? error.name : "UnknownError"
+    errorName: error instanceof Error ? error.name : "UnknownError",
+    ...(typeof diagnosticMessage === "string" ? { summary: diagnosticMessage } : {})
   });
-  const diagnosticMessage = error instanceof Error
+  const devStack = error instanceof Error
     ? sanitizeLogFields({ errorMessage: error.stack ?? error.message }).errorMessage
     : undefined;
-  const message = process.env.NODE_ENV === "development" && typeof diagnosticMessage === "string"
-    ? `An unexpected server error occurred: ${diagnosticMessage}`
+  const message = process.env.NODE_ENV === "development" && typeof devStack === "string"
+    ? `An unexpected server error occurred: ${devStack}`
     : "An unexpected server error occurred.";
   sendError(res, 500, "INTERNAL_SERVER_ERROR", message);
 }

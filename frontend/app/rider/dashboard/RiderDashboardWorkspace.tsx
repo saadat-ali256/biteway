@@ -83,18 +83,23 @@ function getCachedBrowserLocation(maxAgeMs = 120_000) {
   };
 }
 
-async function captureQuickBrowserLocation(timeoutMs = 1200) {
-  const cached = getCachedBrowserLocation();
+async function captureQuickBrowserLocation(timeoutMs = 2500) {
+  const cached = getCachedBrowserLocation(300_000);
   if (cached) return cached;
   if (typeof window === "undefined" || !window.isSecureContext || !navigator.geolocation) return null;
-  if (typeof navigator.permissions?.query !== "function") return null;
   try {
-    const permission = await navigator.permissions.query({ name: "geolocation" });
-    if (permission.state !== "granted") return null;
+    if (typeof navigator.permissions?.query === "function") {
+      try {
+        const permission = await navigator.permissions.query({ name: "geolocation" });
+        if (permission.state === "denied") return null;
+      } catch {
+        // Permissions API unsupported; fall back directly to getCurrentPosition.
+      }
+    }
     const position = await new Promise<GeolocationPosition>((resolve, reject) => {
       navigator.geolocation.getCurrentPosition(resolve, reject, {
         enableHighAccuracy: false,
-        maximumAge: 60_000,
+        maximumAge: 180_000,
         timeout: timeoutMs
       });
     });
@@ -695,8 +700,9 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
     );
     const heartbeatTimer = window.setInterval(() => {
       if (!active) return;
-      if (latestLocation && Date.now() - lastAttemptAt >= 12000) {
-        pushLocation(latestLocation, true);
+      const fallbackLoc = latestLocation ?? getCachedBrowserLocation(600_000);
+      if (fallbackLoc && Date.now() - lastAttemptAt >= 12000) {
+        pushLocation(fallbackLoc, true);
       }
       if (lastSuccessfulAt > 0 && Date.now() - lastSuccessfulAt > 60000) {
         setGpsState("stale");
@@ -891,6 +897,7 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
       setGpsState("live");
       setLocationSharingError("");
     } catch (locationError) {
+      autoStartedDeliveryGpsRef.current.delete(delivery.deliveryId);
       setGpsState(getGpsFailureState(locationError));
       setLocationSharingError(
         getLocationErrorMessage(

@@ -288,6 +288,7 @@
 
 .bw-bike-marker-wrap {
   position: relative;
+  z-index: 6;
   width: 56px;
   height: 56px;
   display: grid;

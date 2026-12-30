@@ -667,7 +667,6 @@ export async function getOwnedRestaurantLiveMap(ownerId: string) {
   const customerLocByOrder = new Map(customerLocations.map((c) => [c.orderId.toString(), c]));
   const riderById = new Map(riders.map((r) => [r._id.toString(), r]));
   const userById = new Map(riderUsers.map((u) => [u._id.toString(), u]));
-  const nowMs = now.getTime();
 
   return {
     restaurant: {
@@ -716,8 +715,7 @@ export async function getOwnedRestaurantLiveMap(ownerId: string) {
         riderUser?.status === "ACTIVE" &&
         riderUser.emailVerified === true &&
         locPoint?.coordinates?.length === 2 &&
-        locUpdatedAt &&
-        nowMs - locUpdatedAt.getTime() <= 10 * 60 * 1000
+        locUpdatedAt
       );
 
       return {

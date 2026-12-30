@@ -54,7 +54,25 @@ export function OwnerLiveMapPanel({ enabled = true }: { enabled?: boolean }) {
   const loadLiveMap = useCallback(async (signal?: AbortSignal) => {
     try {
       const next = await getOwnedRestaurantLiveMap(signal);
-      setData(next);
+      setData((current) => {
+        if (!current) return next;
+        const prevByOrderId = new Map(current.activeOrders.map((o) => [o.orderId, o]));
+        return {
+          ...next,
+          activeOrders: next.activeOrders.map((order) => {
+            if (order.assignmentStatus !== "ACCEPTED") return order;
+            const prev = prevByOrderId.get(order.orderId);
+            if (!prev?.riderLocation) return order;
+            if (!order.riderLocation) return { ...order, riderLocation: prev.riderLocation };
+            const prevMs = Date.parse(prev.riderLocation.updatedAt);
+            const nextMs = Date.parse(order.riderLocation.updatedAt);
+            if (!Number.isNaN(prevMs) && (Number.isNaN(nextMs) || prevMs > nextMs)) {
+              return { ...order, riderLocation: prev.riderLocation };
+            }
+            return order;
+          })
+        };
+      });
       setError("");
       setSelectedOrderId((current) => {
         if (current && next.activeOrders.some((o) => o.orderId === current)) return current;
@@ -266,17 +284,23 @@ export function OwnerLiveMapPanel({ enabled = true }: { enabled?: boolean }) {
     }
 
     for (const order of data.activeOrders) {
-      if (!order.riderLocation) continue;
+      const fallbackPos =
+        order.assignmentStatus === "ACCEPTED" || Boolean(order.rider)
+          ? order.branchLocation ?? data.restaurant.location ?? order.deliveryLocation ?? null
+          : null;
+      const bikePos = order.riderLocation ?? fallbackPos;
+      if (!bikePos) continue;
       activeBikeOrderIds.add(order.orderId);
-      boundsPts.push([order.riderLocation.latitude, order.riderLocation.longitude]);
-      const target = { latitude: order.riderLocation.latitude, longitude: order.riderLocation.longitude };
+      boundsPts.push([bikePos.latitude, bikePos.longitude]);
+      const target = { latitude: bikePos.latitude, longitude: bikePos.longitude };
       const label = `${order.rider?.name ?? "Rider"} · #${order.orderReference}`;
+      const isLive = Boolean(order.riderLocation);
       const existing = bikeMarkersRef.current.get(order.orderId);
 
       if (!existing) {
         const marker = leaflet
           .marker([target.latitude, target.longitude], {
-            icon: createAnimatedBikeIcon(leaflet, { headingDeg: 0, label, live: true }),
+            icon: createAnimatedBikeIcon(leaflet, { headingDeg: 0, label, live: isLive }),
             zIndexOffset: order.orderId === selectedOrder?.orderId ? 950 : 750
           })
           .addTo(map);
@@ -288,6 +312,9 @@ export function OwnerLiveMapPanel({ enabled = true }: { enabled?: boolean }) {
           frameId: null
         });
       } else {
+        const wrapEl = existing.marker.getElement()?.querySelector<HTMLElement>(".bw-bike-marker-wrap");
+        wrapEl?.classList.toggle("bw-bike-live", isLive);
+        wrapEl?.classList.toggle("bw-bike-stale", !isLive);
         animateBikeMarker(existing.marker, target, existing, 1000);
         existing.marker.setZIndexOffset(order.orderId === selectedOrder?.orderId ? 950 : 750);
       }

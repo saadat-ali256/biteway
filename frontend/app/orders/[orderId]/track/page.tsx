@@ -131,6 +131,34 @@ function riderBannerSubtitle(
   return [prefix, vehicleLabel, freshnessLabel].filter(Boolean).join(" · ");
 }
 
+function isTerminalTrackingData(data: CustomerOrderTracking): boolean {
+  return (
+    ["CANCELLED", "DELIVERED", "COMPLETED"].includes(data.orderStatus) ||
+    ["DELIVERED", "FAILED", "CANCELLED"].includes(data.deliveryStatus ?? "")
+  );
+}
+
+function mergeTrackingSnapshot(
+  current: CustomerOrderTracking | null,
+  updated: CustomerOrderTracking,
+  clearedAtMs: number
+): CustomerOrderTracking {
+  if (isTerminalTrackingData(updated) || updated.assignmentStatus !== "ACCEPTED") {
+    return updated;
+  }
+  if (!current || current.orderId !== updated.orderId || !current.riderLocation) {
+    return updated;
+  }
+  const currentUpdatedMs = Date.parse(current.riderLocation.updatedAt);
+  if (Number.isNaN(currentUpdatedMs) || currentUpdatedMs <= clearedAtMs) {
+    return updated;
+  }
+  if (!updated.riderLocation || !isNewerRiderLocation(current.riderLocation.updatedAt, updated.riderLocation.updatedAt)) {
+    return { ...updated, riderLocation: current.riderLocation };
+  }
+  return updated;
+}
+
 export default function CustomerOrderTrackingPage() {
   const params = useParams<{ orderId: string }>();
   const router = useRouter();
@@ -151,7 +179,7 @@ export default function CustomerOrderTrackingPage() {
   const loadTracking = useCallback(async (signal?: AbortSignal) => {
     if (!orderIdParam) return;
     const data = await getCustomerOrderTracking(orderIdParam, signal);
-    setTracking(data);
+    setTracking((current) => mergeTrackingSnapshot(current, data, clearedLocationAt.current.get(data.orderId) ?? 0));
     setRefreshError("");
   }, [orderIdParam]);
 
@@ -214,11 +242,7 @@ export default function CustomerOrderTrackingPage() {
     return () => window.clearInterval(timer);
   }, [hasRiderLocation]);
 
-  const isTerminalTracking = Boolean(
-    tracking &&
-      (["CANCELLED", "DELIVERED", "COMPLETED"].includes(tracking.orderStatus) ||
-        ["DELIVERED", "FAILED", "CANCELLED"].includes(tracking.deliveryStatus ?? ""))
-  );
+  const isTerminalTracking = Boolean(tracking && isTerminalTrackingData(tracking));
 
   useEffect(() => {
     if (!user || !tracking) return;
@@ -231,7 +255,7 @@ export default function CustomerOrderTrackingPage() {
     const refreshTracking = () => {
       void getCustomerOrderTracking(orderId)
         .then((updated) => {
-          setTracking(updated);
+          setTracking((current) => mergeTrackingSnapshot(current, updated, clearedLocationAt.current.get(orderId) ?? 0));
           setRefreshError("");
         })
         .catch((requestError) => {

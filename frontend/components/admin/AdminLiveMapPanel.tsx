@@ -50,7 +50,25 @@ export function AdminLiveMapPanel() {
   const loadLiveMap = useCallback(async (signal?: AbortSignal) => {
     try {
       const next = await getAdminLiveMap(signal);
-      setData(next);
+      setData((current) => {
+        if (!current) return next;
+        const prevByDeliveryId = new Map(current.activeDeliveries.map((d) => [d.deliveryId, d]));
+        return {
+          ...next,
+          activeDeliveries: next.activeDeliveries.map((d) => {
+            if (d.assignmentStatus !== "ACCEPTED") return d;
+            const prev = prevByDeliveryId.get(d.deliveryId);
+            if (!prev?.riderLocation) return d;
+            if (!d.riderLocation) return { ...d, riderLocation: prev.riderLocation };
+            const prevMs = Date.parse(prev.riderLocation.updatedAt);
+            const nextMs = Date.parse(d.riderLocation.updatedAt);
+            if (!Number.isNaN(prevMs) && (Number.isNaN(nextMs) || prevMs > nextMs)) {
+              return { ...d, riderLocation: prev.riderLocation };
+            }
+            return d;
+          })
+        };
+      });
       setError("");
       setSelectedDeliveryId((current) => {
         if (current && next.activeDeliveries.some((d) => d.deliveryId === current)) return current;
@@ -265,17 +283,23 @@ export function AdminLiveMapPanel() {
     }
 
     for (const del of data.activeDeliveries) {
-      if (!del.riderLocation) continue;
+      const fallbackPos =
+        del.assignmentStatus === "ACCEPTED" || Boolean(del.rider)
+          ? del.restaurant?.location ?? del.deliveryLocation ?? null
+          : null;
+      const bikePos = del.riderLocation ?? fallbackPos;
+      if (!bikePos) continue;
       const key = `del:${del.deliveryId}`;
       activeKeys.add(key);
-      boundsPts.push([del.riderLocation.latitude, del.riderLocation.longitude]);
-      const target = { latitude: del.riderLocation.latitude, longitude: del.riderLocation.longitude };
+      boundsPts.push([bikePos.latitude, bikePos.longitude]);
+      const target = { latitude: bikePos.latitude, longitude: bikePos.longitude };
       const label = `${del.rider?.name ?? "Rider"} · #${del.orderReference}`;
+      const isLive = Boolean(del.riderLocation);
       const existing = bikeMarkersRef.current.get(key);
       if (!existing) {
         const marker = leaflet
           .marker([target.latitude, target.longitude], {
-            icon: createAnimatedBikeIcon(leaflet, { headingDeg: 0, label, live: true }),
+            icon: createAnimatedBikeIcon(leaflet, { headingDeg: 0, label, live: isLive }),
             zIndexOffset: del.deliveryId === selectedDelivery?.deliveryId ? 950 : 750
           })
           .addTo(map);
@@ -287,6 +311,9 @@ export function AdminLiveMapPanel() {
           frameId: null
         });
       } else {
+        const wrapEl = existing.marker.getElement()?.querySelector<HTMLElement>(".bw-bike-marker-wrap");
+        wrapEl?.classList.toggle("bw-bike-live", isLive);
+        wrapEl?.classList.toggle("bw-bike-stale", !isLive);
         animateBikeMarker(existing.marker, target, existing, 1000);
         existing.marker.setZIndexOffset(del.deliveryId === selectedDelivery?.deliveryId ? 950 : 750);
       }
