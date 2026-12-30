@@ -184,25 +184,32 @@ export function createMapLibreBikeElement(options: {
   const svg = createSvgElement("svg", {
     class: "bw-bike-svg",
     viewBox: "0 0 64 64",
-    width: "48",
-    height: "48",
+    width: "52",
+    height: "52",
     "aria-hidden": "true"
   });
 
-  svg.appendChild(createSvgElement("ellipse", { cx: "32", cy: "34", rx: "15", ry: "23", fill: "rgba(15, 23, 42, 0.22)" }));
-  svg.appendChild(createSvgElement("rect", { x: "29", y: "6", width: "6", height: "12", rx: "3", fill: "#0f172a" }));
-  svg.appendChild(createSvgElement("rect", { x: "29", y: "45", width: "6", height: "13", rx: "3", fill: "#0f172a" }));
-  svg.appendChild(createSvgElement("path", { d: "M17 19 C22 14, 42 14, 47 19", stroke: "#1e293b", "stroke-width": "3.8", "stroke-linecap": "round", fill: "none" }));
-  svg.appendChild(createSvgElement("circle", { cx: "16.5", cy: "19", r: "2.3", fill: "#10b981" }));
-  svg.appendChild(createSvgElement("circle", { cx: "47.5", cy: "19", r: "2.3", fill: "#10b981" }));
-  svg.appendChild(createSvgElement("path", { d: "M27 11 Q32 7 37 11 L35 16 H29 Z", fill: "#fef08a", opacity: "0.95" }));
-  svg.appendChild(createSvgElement("rect", { x: "25", y: "16", width: "14", height: "22", rx: "7", fill: "#0f766e", stroke: "#ffffff", "stroke-width": "2.2" }));
-  svg.appendChild(createSvgElement("rect", { x: "22.5", y: "34", width: "19", height: "14", rx: "4.5", fill: "#16a34a", stroke: "#ffffff", "stroke-width": "2" }));
-  svg.appendChild(createSvgElement("rect", { x: "27", y: "37", width: "10", height: "4", rx: "1.5", fill: "#dcfce7" }));
-  svg.appendChild(createSvgElement("circle", { cx: "32", cy: "24", r: "7", fill: "#0f172a", stroke: "#ffffff", "stroke-width": "2" }));
-  svg.appendChild(createSvgElement("path", { d: "M28 21 Q32 18 36 21", stroke: "#38bdf8", "stroke-width": "2.2", "stroke-linecap": "round", fill: "none" }));
+  svg.appendChild(createSvgElement("ellipse", { cx: "32", cy: "33", rx: "16", ry: "24", fill: "rgba(15, 23, 42, 0.22)" }));
+  svg.appendChild(createSvgElement("rect", { x: "29", y: "4", width: "6", height: "11", rx: "3", fill: "#0f172a" }));
+  svg.appendChild(createSvgElement("rect", { x: "29", y: "48", width: "6", height: "11", rx: "3", fill: "#0f172a" }));
+  svg.appendChild(createSvgElement("path", { d: "M17 16 C22 11, 42 11, 47 16", stroke: "#1e293b", "stroke-width": "3.8", "stroke-linecap": "round", fill: "none" }));
+  svg.appendChild(createSvgElement("circle", { cx: "16.5", cy: "16", r: "2.3", fill: "#10b981" }));
+  svg.appendChild(createSvgElement("circle", { cx: "47.5", cy: "16", r: "2.3", fill: "#10b981" }));
+  svg.appendChild(createSvgElement("path", { d: "M27 8 Q32 4 37 8 L35 13 H29 Z", fill: "#fef08a", opacity: "0.95" }));
+  svg.appendChild(createSvgElement("rect", { x: "25", y: "13", width: "14", height: "19", rx: "7", fill: "#0f766e", stroke: "#ffffff", "stroke-width": "2.2" }));
+  svg.appendChild(createSvgElement("rect", { x: "16", y: "31", width: "32", height: "23", rx: "6", fill: "#ffffff", stroke: "#0f766e", "stroke-width": "2" }));
+  svg.appendChild(createSvgElement("circle", { cx: "32", cy: "21", r: "6.5", fill: "#0f172a", stroke: "#ffffff", "stroke-width": "2" }));
+  svg.appendChild(createSvgElement("path", { d: "M28 18 Q32 15 36 18", stroke: "#38bdf8", "stroke-width": "2.2", "stroke-linecap": "round", fill: "none" }));
 
   rotor.appendChild(svg);
+
+  const backLogo = document.createElement("img");
+  backLogo.src = "/images/biteway-logo.webp";
+  backLogo.alt = "";
+  backLogo.className = "bw-bike-back-logo";
+  backLogo.setAttribute("aria-hidden", "true");
+  rotor.appendChild(backLogo);
+
   root.appendChild(rotor);
 
   const tag = document.createElement("div");
@@ -287,20 +294,20 @@ export function createAnimatedBikeIcon(
     <div class="bw-bike-marker-wrap${pulseClass}${movingClass}">
       <span class="bw-bike-pulse" aria-hidden="true"></span>
       <div class="bw-bike-rotor" style="transform: rotate(${heading.toFixed(1)}deg)">
-        <svg class="bw-bike-svg" viewBox="0 0 64 64" width="46" height="46" aria-hidden="true">
-          <ellipse cx="32" cy="34" rx="14" ry="22" fill="rgba(15, 23, 42, 0.22)"/>
-          <rect x="29" y="6" width="6" height="12" rx="3" fill="#0f172a"/>
-          <rect x="29" y="45" width="6" height="13" rx="3" fill="#0f172a"/>
-          <path d="M18 19 C22 15, 42 15, 46 19" stroke="#1e293b" stroke-width="3.6" stroke-linecap="round" fill="none"/>
-          <circle cx="17" cy="19" r="2.2" fill="#0f766e"/>
-          <circle cx="47" cy="19" r="2.2" fill="#0f766e"/>
-          <path d="M27 11 Q32 7 37 11 L35 16 H29 Z" fill="#fef08a" opacity="0.9"/>
-          <rect x="25" y="16" width="14" height="22" rx="7" fill="#0f766e" stroke="#ffffff" stroke-width="2"/>
-          <rect x="23" y="34" width="18" height="14" rx="4" fill="#ea580c" stroke="#ffffff" stroke-width="1.8"/>
-          <rect x="27" y="37" width="10" height="4" rx="1.5" fill="#fed7aa"/>
-          <circle cx="32" cy="24" r="6.8" fill="#0f172a" stroke="#ffffff" stroke-width="2"/>
-          <path d="M28 21 Q32 18 36 21" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+        <svg class="bw-bike-svg" viewBox="0 0 64 64" width="52" height="52" aria-hidden="true">
+          <ellipse cx="32" cy="33" rx="16" ry="24" fill="rgba(15, 23, 42, 0.22)"/>
+          <rect x="29" y="4" width="6" height="11" rx="3" fill="#0f172a"/>
+          <rect x="29" y="48" width="6" height="11" rx="3" fill="#0f172a"/>
+          <path d="M17 16 C22 11, 42 11, 47 16" stroke="#1e293b" stroke-width="3.8" stroke-linecap="round" fill="none"/>
+          <circle cx="16.5" cy="16" r="2.3" fill="#0f766e"/>
+          <circle cx="47.5" cy="16" r="2.3" fill="#0f766e"/>
+          <path d="M27 8 Q32 4 37 8 L35 13 H29 Z" fill="#fef08a" opacity="0.9"/>
+          <rect x="25" y="13" width="14" height="19" rx="7" fill="#0f766e" stroke="#ffffff" stroke-width="2.2"/>
+          <rect x="16" y="31" width="32" height="23" rx="6" fill="#ffffff" stroke="#0f766e" stroke-width="2"/>
+          <circle cx="32" cy="21" r="6.5" fill="#0f172a" stroke="#ffffff" stroke-width="2"/>
+          <path d="M28 18 Q32 15 36 18" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round" fill="none"/>
         </svg>
+        <img src="/images/biteway-logo.webp" alt="" class="bw-bike-back-logo" aria-hidden="true" />
       </div>
       <div class="bw-bike-tag">
         <span class="bw-bike-tag-dot"></span>
@@ -311,8 +318,8 @@ export function createAnimatedBikeIcon(
   return leaflet.divIcon({
     className: "bw-leaflet-bike-icon",
     html,
-    iconSize: [56, 56],
-    iconAnchor: [28, 28]
+    iconSize: [58, 58],
+    iconAnchor: [29, 29]
   });
 }
 
