@@ -200,16 +200,16 @@ export function createMapLibreBikeElement(options: {
   svg.appendChild(createSvgElement("rect", { x: "16", y: "31", width: "32", height: "23", rx: "6", fill: "#ffffff", stroke: "#0f766e", "stroke-width": "2" }));
   svg.appendChild(createSvgElement("circle", { cx: "32", cy: "21", r: "6.5", fill: "#0f172a", stroke: "#ffffff", "stroke-width": "2" }));
   svg.appendChild(createSvgElement("path", { d: "M28 18 Q32 15 36 18", stroke: "#38bdf8", "stroke-width": "2.2", "stroke-linecap": "round", fill: "none" }));
+  svg.appendChild(createSvgElement("image", {
+    href: "/images/biteway-login-bear.png",
+    x: "18",
+    y: "32",
+    width: "28",
+    height: "21",
+    preserveAspectRatio: "xMidYMid meet"
+  }));
 
   rotor.appendChild(svg);
-
-  const backLogo = document.createElement("img");
-  backLogo.src = "/images/biteway-logo.webp";
-  backLogo.alt = "";
-  backLogo.className = "bw-bike-back-logo";
-  backLogo.setAttribute("aria-hidden", "true");
-  rotor.appendChild(backLogo);
-
   root.appendChild(rotor);
 
   const tag = document.createElement("div");
@@ -293,7 +293,7 @@ export function createAnimatedBikeIcon(
   const html = `
     <div class="bw-bike-marker-wrap${pulseClass}${movingClass}">
       <span class="bw-bike-pulse" aria-hidden="true"></span>
-      <div class="bw-bike-rotor" style="transform: rotate(${heading.toFixed(1)}deg)">
+      <div class="bw-bike-rotor">
         <svg class="bw-bike-svg" viewBox="0 0 64 64" width="52" height="52" aria-hidden="true">
           <ellipse cx="32" cy="33" rx="16" ry="24" fill="rgba(15, 23, 42, 0.22)"/>
           <rect x="29" y="4" width="6" height="11" rx="3" fill="#0f172a"/>
@@ -306,8 +306,8 @@ export function createAnimatedBikeIcon(
           <rect x="16" y="31" width="32" height="23" rx="6" fill="#ffffff" stroke="#0f766e" stroke-width="2"/>
           <circle cx="32" cy="21" r="6.5" fill="#0f172a" stroke="#ffffff" stroke-width="2"/>
           <path d="M28 18 Q32 15 36 18" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+          <image href="/images/biteway-login-bear.png" x="18" y="32" width="28" height="21" preserveAspectRatio="xMidYMid meet"/>
         </svg>
-        <img src="/images/biteway-logo.webp" alt="" class="bw-bike-back-logo" aria-hidden="true" />
       </div>
       <div class="bw-bike-tag">
         <span class="bw-bike-tag-dot"></span>
