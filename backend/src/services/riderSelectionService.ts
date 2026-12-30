@@ -2,7 +2,8 @@ import { AssignmentHistory } from "../models/AssignmentHistory";
 import { Delivery } from "../models/Delivery";
 import { RiderProfile } from "../models/RiderProfile";
 import { Restaurant } from "../models/Restaurant";
-import { getRiderEligibility } from "./riderEligibilityService";
+import { User } from "../models/User";
+import { ASSIGNMENT_STATUS } from "../constants/deliveryStatus";
 
 export interface RankedRider {
   profileId: string;
@@ -31,48 +32,91 @@ function distanceMeters(from: [number, number], to: [number, number]): number {
 }
 
 export async function selectEligibleRider(excludeProfileIds: string[] = [], restaurantId?: string): Promise<RankedRider | null> {
-  const restaurant = restaurantId ? await Restaurant.findById(restaurantId).select("location").lean() : null;
+  const [restaurant, profiles] = await Promise.all([
+    restaurantId ? Restaurant.findById(restaurantId).select("location").lean() : Promise.resolve(null),
+    RiderProfile.find({ status: "APPROVED", availabilityStatus: "ONLINE" })
+      .select("_id userId profilePhoto cnicFront cnicBack drivingLicenseImage vehicleRegistrationDocument licenseExpiryDate availabilityLocationSharingEnabled availabilityLocationConsentAt +availabilityLocation")
+      .sort({ _id: 1 })
+      .lean()
+  ]);
   const restaurantCoordinates = isPointCoordinates(restaurant?.location?.coordinates)
     ? restaurant.location.coordinates
     : null;
-  const profiles = await RiderProfile.find({ status: "APPROVED", availabilityStatus: "ONLINE" })
-    .select("_id availabilityLocationSharingEnabled availabilityLocationConsentAt +availabilityLocation")
-    .sort({ _id: 1 })
-    .lean();
-  const periodStart = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  const nowMs = Date.now();
+  const excludedSet = new Set(excludeProfileIds);
+  const prefilteredProfiles = profiles.filter((profile) => {
+    if (excludedSet.has(profile._id.toString())) return false;
+    if (!profile.profilePhoto || !profile.cnicFront || !profile.cnicBack || !profile.drivingLicenseImage || !profile.vehicleRegistrationDocument) {
+      return false;
+    }
+    return Boolean(profile.licenseExpiryDate && profile.licenseExpiryDate.getTime() > nowMs);
+  });
+  if (!prefilteredProfiles.length) return null;
+
+  const candidateProfileIds = prefilteredProfiles.map((profile) => profile._id);
+  const candidateUserIds = prefilteredProfiles.map((profile) => profile.userId);
+  const periodStart = new Date(nowMs - 24 * 60 * 60 * 1000);
+
+  const [activeUsers, activeDeliveries, assignmentStats] = await Promise.all([
+    User.find({ _id: { $in: candidateUserIds }, role: "RIDER", status: "ACTIVE", emailVerified: true })
+      .select("_id")
+      .lean(),
+    Delivery.find({ isActive: true, assignedRiderId: { $in: candidateProfileIds } })
+      .select("assignedRiderId")
+      .lean(),
+    AssignmentHistory.aggregate<{
+      _id: { toString(): string };
+      hasOffered: number;
+      assignmentCount: number;
+      lastAssignedAt: Date | null;
+    }>([
+      { $match: { riderId: { $in: candidateProfileIds } } },
+      {
+        $group: {
+          _id: "$riderId",
+          hasOffered: { $max: { $cond: [{ $eq: ["$status", ASSIGNMENT_STATUS.OFFERED] }, 1, 0] } },
+          assignmentCount: { $sum: { $cond: [{ $gte: ["$offeredAt", periodStart] }, 1, 0] } },
+          lastAssignedAt: { $max: "$offeredAt" }
+        }
+      }
+    ])
+  ]);
+
+  const activeUserIds = new Set(activeUsers.map((user) => user._id.toString()));
+  const activeDeliveryRiderIds = new Set(
+    activeDeliveries
+      .map((delivery) => delivery.assignedRiderId?.toString())
+      .filter((id): id is string => Boolean(id))
+  );
+  const statsByRiderId = new Map(assignmentStats.map((stat) => [stat._id.toString(), stat]));
   const candidates: RankedRider[] = [];
 
-  for (const profile of profiles) {
+  for (const profile of prefilteredProfiles) {
     const profileId = profile._id.toString();
-    if (excludeProfileIds.includes(profileId)) continue;
-    const eligibility = await getRiderEligibility(profileId);
-    if (!eligibility.eligible) continue;
+    if (!activeUserIds.has(profile.userId.toString())) continue;
+    if (activeDeliveryRiderIds.has(profileId)) continue;
+    const stats = statsByRiderId.get(profileId);
+    if (stats?.hasOffered) continue;
 
-    const [workload, assignmentCount, lastAssignment] = await Promise.all([
-      Delivery.countDocuments({ isActive: true, assignedRiderId: profile._id }),
-      AssignmentHistory.countDocuments({
-        riderId: profile._id,
-        offeredAt: { $gte: periodStart }
-      }),
-      AssignmentHistory.findOne({ riderId: profile._id })
-        .sort({ offeredAt: -1 })
-        .select("offeredAt")
-        .lean()
-    ]);
     const availabilityLocation = profile.availabilityLocation;
     const point = availabilityLocation?.coordinates;
     const riderCoordinates = profile.availabilityLocationSharingEnabled === true
       && profile.availabilityLocationConsentAt instanceof Date
       && availabilityLocation?.updatedAt instanceof Date
-      && Date.now() - availabilityLocation.updatedAt.getTime() <= 2 * 60 * 1000
+      && nowMs - availabilityLocation.updatedAt.getTime() <= 2 * 60 * 1000
       && isPointCoordinates(point)
       ? point
       : null;
+    const lastAssignedAt = stats?.lastAssignedAt instanceof Date
+      ? stats.lastAssignedAt
+      : stats?.lastAssignedAt
+        ? new Date(stats.lastAssignedAt)
+        : null;
     candidates.push({
       profileId,
-      workload,
-      assignmentCount,
-      lastAssignedAt: lastAssignment?.offeredAt ?? null,
+      workload: 0,
+      assignmentCount: stats?.assignmentCount ?? 0,
+      lastAssignedAt,
       distanceMeters: restaurantCoordinates && riderCoordinates
         ? distanceMeters(restaurantCoordinates, riderCoordinates)
         : null

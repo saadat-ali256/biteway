@@ -933,7 +933,7 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
     try {
       const initialLocation = riderMapLocation
         ? { latitude: riderMapLocation.latitude, longitude: riderMapLocation.longitude, recordedAt: new Date().toISOString() }
-        : await captureQuickBrowserLocation(1200);
+        : (getCachedBrowserLocation(300_000) ?? await captureQuickBrowserLocation(350));
       const accepted = await acceptRiderAssignment(assignment.assignmentId, initialLocation ?? undefined);
       setAssignment(accepted);
       setLastCompletedDelivery(null);
@@ -952,9 +952,9 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
       if (view !== "active-order") {
         router.push("/rider/dashboard/active-order");
       } else {
-        const [nextDelivery, nextAvailability] = await Promise.all([getCurrentDelivery(), getRiderAvailability()]);
+        const nextDelivery = await getCurrentDelivery();
         setCurrentDelivery(nextDelivery);
-        setAvailability(nextAvailability);
+        void getRiderAvailability().then(setAvailability).catch(() => {});
         if (nextDelivery && (!nextDelivery.riderLocationSharingEnabled || !initialLocation)) {
           void startAcceptedDeliveryGps(nextDelivery);
         }
@@ -977,7 +977,7 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
     try {
       const initialLocation = riderMapLocation
         ? { latitude: riderMapLocation.latitude, longitude: riderMapLocation.longitude, recordedAt: new Date().toISOString() }
-        : await captureQuickBrowserLocation(1200);
+        : (getCachedBrowserLocation(300_000) ?? await captureQuickBrowserLocation(350));
       const accepted = await claimRiderDeliveryRequest(request.deliveryId, initialLocation ?? undefined);
       setAssignment(accepted);
       setOpenDeliveryRequests((current) => current.filter((entry) => entry.deliveryId !== request.deliveryId));
@@ -996,9 +996,9 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
       if (view !== "active-order") {
         router.push("/rider/dashboard/active-order");
       } else {
-        const [nextDelivery, nextAvailability] = await Promise.all([getCurrentDelivery(), getRiderAvailability()]);
+        const nextDelivery = await getCurrentDelivery();
         setCurrentDelivery(nextDelivery);
-        setAvailability(nextAvailability);
+        void getRiderAvailability().then(setAvailability).catch(() => {});
         if (nextDelivery && (!nextDelivery.riderLocationSharingEnabled || !initialLocation)) {
           void startAcceptedDeliveryGps(nextDelivery);
         }
@@ -1210,22 +1210,41 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
     setDeliveryModeOpen(true);
     setDeliveryModeFitTick((t) => t + 1);
     try {
-      let working = currentDelivery;
-      if (!working.riderLocationSharingEnabled || !riderMapLocation) {
-        if (!window.isSecureContext || !navigator.geolocation) {
-          throw new Error("Live GPS requires HTTPS or localhost and browser location permission.");
-        }
-        const position = await new Promise<GeolocationPosition>((resolve, reject) => {
-          navigator.geolocation.getCurrentPosition(resolve, reject, {
-            enableHighAccuracy: true,
-            timeout: 20000,
-            maximumAge: 5000
+      const working = currentDelivery;
+      const startPromise = working.deliveryStatus === "PICKED_UP"
+        ? startDelivery(working.deliveryId).then((started) => {
+            setCurrentDelivery((current) => ({
+              ...started,
+              riderLocationSharingEnabled: Boolean(started.riderLocationSharingEnabled || current?.riderLocationSharingEnabled),
+              destinationLocation: current?.orderId === started.orderId ? current.destinationLocation : started.destinationLocation
+            }));
+          })
+        : Promise.resolve();
+
+      const gpsPromise = (async () => {
+        if (working.riderLocationSharingEnabled && riderMapLocation) return;
+        let coords = riderMapLocation
+          ? { latitude: riderMapLocation.latitude, longitude: riderMapLocation.longitude }
+          : (() => {
+              const cached = getCachedBrowserLocation(120_000);
+              return cached ? { latitude: cached.latitude, longitude: cached.longitude } : null;
+            })();
+        if (!coords) {
+          if (!window.isSecureContext || !navigator.geolocation) {
+            throw new Error("Live GPS requires HTTPS or localhost and browser location permission.");
+          }
+          const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+            navigator.geolocation.getCurrentPosition(resolve, reject, {
+              enableHighAccuracy: false,
+              timeout: 4000,
+              maximumAge: 60000
+            });
           });
-        });
-        const coords = { latitude: position.coords.latitude, longitude: position.coords.longitude };
+          coords = { latitude: position.coords.latitude, longitude: position.coords.longitude };
+        }
         if (!working.riderLocationSharingEnabled) {
           const consent = await setRiderDeliveryLocationConsent(working.deliveryId, true);
-          working = { ...working, ...consent };
+          deliveryConsentEnabledRef.current.add(working.deliveryId);
           setCurrentDelivery((current) => (current ? { ...current, ...consent } : current));
         }
         await updateRiderDeliveryLocation(working.deliveryId, coords);
@@ -1233,16 +1252,9 @@ export default function RiderDashboardWorkspace({ view = "overview" }: { view?: 
         setRiderLocationUpdatedAt(new Date().toISOString());
         setGpsState("live");
         setDeliveryModeFitTick((t) => t + 1);
-      }
+      })();
 
-      if (working.deliveryStatus === "PICKED_UP") {
-        const started = await startDelivery(working.deliveryId);
-        setCurrentDelivery((current) => ({
-          ...started,
-          destinationLocation: current?.orderId === started.orderId ? current.destinationLocation : started.destinationLocation
-        }));
-        void refreshCurrentDelivery(false);
-      }
+      await Promise.all([startPromise, gpsPromise]);
     } catch (modeError) {
       setGpsState(getGpsFailureState(modeError));
       setLocationSharingError(

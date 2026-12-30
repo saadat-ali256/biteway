@@ -117,7 +117,7 @@ export function LiveTrackingMap({
   const bikeMarkerRef = useRef<maplibregl.Marker | null>(null);
   const bikeElementsRef = useRef<{
     root: HTMLDivElement;
-    rotor: SVGGElement;
+    rotor: HTMLDivElement;
     tagText: HTMLSpanElement;
   } | null>(null);
   const pendingRouteCoordsRef = useRef<Array<[number, number]>>([]);
@@ -442,7 +442,9 @@ export function LiveTrackingMap({
             const heading = interpolateBearing(startHeading, nextHeading, eased);
 
             bikeMarkerRef.current?.setLngLat([lng, lat]);
-            bikeElementsRef.current?.rotor.setAttribute("transform", `rotate(${heading.toFixed(1)} 32 32)`);
+            if (bikeElementsRef.current?.rotor && Number.isFinite(heading)) {
+              bikeElementsRef.current.rotor.style.transform = `rotate(${heading.toFixed(1)}deg)`;
+            }
             bikeAnimRef.current.currentPos = { latitude: lat, longitude: lng };
             bikeAnimRef.current.currentHeading = heading;
 

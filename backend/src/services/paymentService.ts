@@ -170,18 +170,18 @@ export async function confirmCodCollection(riderUserId: string, deliveryId: stri
   const unsupported = Object.keys(body).filter((key) => key !== "collectedAmount");
   if (unsupported.length) throw new RiderError(400, "VALIDATION_ERROR", "Request contains unsupported fields.", unsupported);
 
-  const rider = await RiderProfile.findOne({ userId: riderUserId }).select("_id status").lean();
+  const [rider, delivery, user] = await Promise.all([
+    RiderProfile.findOne({ userId: riderUserId }).select("_id status").lean(),
+    Delivery.findById(deliveryId).lean(),
+    User.findById(riderUserId).select("role status").lean()
+  ]);
   if (!rider || rider.status !== "APPROVED") throw new RiderError(403, "FORBIDDEN", "An approved rider account is required.");
-  const delivery = await Delivery.findById(deliveryId).lean();
   if (!delivery) throw new RiderError(404, "NOT_FOUND", "Delivery was not found.");
   if (!delivery.assignedRiderId || delivery.assignedRiderId.toString() !== rider._id.toString()) {
     throw new RiderError(403, "FORBIDDEN", "This delivery is not assigned to you.");
   }
-  const [user, order] = await Promise.all([
-    User.findById(riderUserId).select("role status").lean(),
-    Order.findById(delivery.orderId).lean()
-  ]);
   if (!user || user.role !== "RIDER" || user.status !== "ACTIVE") throw new RiderError(403, "FORBIDDEN", "An active rider account is required.");
+  const order = await Order.findById(delivery.orderId).lean();
   if (!order || order.type !== "DELIVERY" || order.paymentMethod !== PAYMENT_METHOD.COD) {
     paymentConflict("Cash collection is available only for cash-on-delivery orders.");
   }
@@ -236,10 +236,12 @@ export async function confirmCodCollection(riderUserId: string, deliveryId: stri
       paymentConflict("A cash collection record already exists for this order.");
     }
   }
-  await setOrderPaid(order);
-  await notifySafely(`payment-collected:${order._id}:delivery`, () =>
-    notifyPaymentCollection(order._id, PAYMENT_EVENT_TYPE.COD_COLLECTION_CONFIRMED)
-  );
+  await Promise.all([
+    setOrderPaid(order),
+    notifySafely(`payment-collected:${order._id}:delivery`, () =>
+      notifyPaymentCollection(order._id, PAYMENT_EVENT_TYPE.COD_COLLECTION_CONFIRMED)
+    )
+  ]);
   return toCollectionResponse(event);
 }
 

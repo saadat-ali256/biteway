@@ -167,7 +167,7 @@ export function createMapLibreBikeElement(options: {
   headingDeg?: number;
   label?: string;
   live?: boolean;
-} = {}): { root: HTMLDivElement; rotor: SVGGElement; tagText: HTMLSpanElement; pulse: HTMLSpanElement } {
+} = {}): { root: HTMLDivElement; rotor: HTMLDivElement; tagText: HTMLSpanElement; pulse: HTMLSpanElement } {
   const heading = Number.isFinite(options.headingDeg) ? (options.headingDeg as number) : 0;
   const root = document.createElement("div");
   root.className = `bw-bike-marker-wrap${options.live !== false ? " bw-bike-live" : " bw-bike-stale"}`;
@@ -177,33 +177,33 @@ export function createMapLibreBikeElement(options: {
   pulse.setAttribute("aria-hidden", "true");
   root.appendChild(pulse);
 
+  const rotor = document.createElement("div");
+  rotor.className = "bw-bike-rotor";
+  rotor.style.transform = `rotate(${heading.toFixed(1)}deg)`;
+
   const svg = createSvgElement("svg", {
     class: "bw-bike-svg",
     viewBox: "0 0 64 64",
-    width: "50",
-    height: "50",
+    width: "48",
+    height: "48",
     "aria-hidden": "true"
   });
-  const rotor = createSvgElement("g", {
-    class: "bw-bike-rotor",
-    transform: `rotate(${heading.toFixed(1)} 32 32)`
-  });
 
-  rotor.appendChild(createSvgElement("ellipse", { cx: "32", cy: "34", rx: "15", ry: "23", fill: "rgba(15, 23, 42, 0.22)" }));
-  rotor.appendChild(createSvgElement("rect", { x: "29", y: "6", width: "6", height: "12", rx: "3", fill: "#0f172a" }));
-  rotor.appendChild(createSvgElement("rect", { x: "29", y: "45", width: "6", height: "13", rx: "3", fill: "#0f172a" }));
-  rotor.appendChild(createSvgElement("path", { d: "M17 19 C22 14, 42 14, 47 19", stroke: "#1e293b", "stroke-width": "3.8", "stroke-linecap": "round", fill: "none" }));
-  rotor.appendChild(createSvgElement("circle", { cx: "16.5", cy: "19", r: "2.3", fill: "#10b981" }));
-  rotor.appendChild(createSvgElement("circle", { cx: "47.5", cy: "19", r: "2.3", fill: "#10b981" }));
-  rotor.appendChild(createSvgElement("path", { d: "M27 11 Q32 7 37 11 L35 16 H29 Z", fill: "#fef08a", opacity: "0.95" }));
-  rotor.appendChild(createSvgElement("rect", { x: "25", y: "16", width: "14", height: "22", rx: "7", fill: "#0f766e", stroke: "#ffffff", "stroke-width": "2.2" }));
-  rotor.appendChild(createSvgElement("rect", { x: "22.5", y: "34", width: "19", height: "14", rx: "4.5", fill: "#16a34a", stroke: "#ffffff", "stroke-width": "2" }));
-  rotor.appendChild(createSvgElement("rect", { x: "27", y: "37", width: "10", height: "4", rx: "1.5", fill: "#dcfce7" }));
-  rotor.appendChild(createSvgElement("circle", { cx: "32", cy: "24", r: "7", fill: "#0f172a", stroke: "#ffffff", "stroke-width": "2" }));
-  rotor.appendChild(createSvgElement("path", { d: "M28 21 Q32 18 36 21", stroke: "#38bdf8", "stroke-width": "2.2", "stroke-linecap": "round", fill: "none" }));
+  svg.appendChild(createSvgElement("ellipse", { cx: "32", cy: "34", rx: "15", ry: "23", fill: "rgba(15, 23, 42, 0.22)" }));
+  svg.appendChild(createSvgElement("rect", { x: "29", y: "6", width: "6", height: "12", rx: "3", fill: "#0f172a" }));
+  svg.appendChild(createSvgElement("rect", { x: "29", y: "45", width: "6", height: "13", rx: "3", fill: "#0f172a" }));
+  svg.appendChild(createSvgElement("path", { d: "M17 19 C22 14, 42 14, 47 19", stroke: "#1e293b", "stroke-width": "3.8", "stroke-linecap": "round", fill: "none" }));
+  svg.appendChild(createSvgElement("circle", { cx: "16.5", cy: "19", r: "2.3", fill: "#10b981" }));
+  svg.appendChild(createSvgElement("circle", { cx: "47.5", cy: "19", r: "2.3", fill: "#10b981" }));
+  svg.appendChild(createSvgElement("path", { d: "M27 11 Q32 7 37 11 L35 16 H29 Z", fill: "#fef08a", opacity: "0.95" }));
+  svg.appendChild(createSvgElement("rect", { x: "25", y: "16", width: "14", height: "22", rx: "7", fill: "#0f766e", stroke: "#ffffff", "stroke-width": "2.2" }));
+  svg.appendChild(createSvgElement("rect", { x: "22.5", y: "34", width: "19", height: "14", rx: "4.5", fill: "#16a34a", stroke: "#ffffff", "stroke-width": "2" }));
+  svg.appendChild(createSvgElement("rect", { x: "27", y: "37", width: "10", height: "4", rx: "1.5", fill: "#dcfce7" }));
+  svg.appendChild(createSvgElement("circle", { cx: "32", cy: "24", r: "7", fill: "#0f172a", stroke: "#ffffff", "stroke-width": "2" }));
+  svg.appendChild(createSvgElement("path", { d: "M28 21 Q32 18 36 21", stroke: "#38bdf8", "stroke-width": "2.2", "stroke-linecap": "round", fill: "none" }));
 
-  svg.appendChild(rotor);
-  root.appendChild(svg);
+  rotor.appendChild(svg);
+  root.appendChild(rotor);
 
   const tag = document.createElement("div");
   tag.className = "bw-bike-tag";
@@ -286,8 +286,8 @@ export function createAnimatedBikeIcon(
   const html = `
     <div class="bw-bike-marker-wrap${pulseClass}${movingClass}">
       <span class="bw-bike-pulse" aria-hidden="true"></span>
-      <svg class="bw-bike-svg" viewBox="0 0 64 64" width="46" height="46" aria-hidden="true">
-        <g class="bw-bike-rotor" transform="rotate(${heading.toFixed(1)} 32 32)">
+      <div class="bw-bike-rotor" style="transform: rotate(${heading.toFixed(1)}deg)">
+        <svg class="bw-bike-svg" viewBox="0 0 64 64" width="46" height="46" aria-hidden="true">
           <ellipse cx="32" cy="34" rx="14" ry="22" fill="rgba(15, 23, 42, 0.22)"/>
           <rect x="29" y="6" width="6" height="12" rx="3" fill="#0f172a"/>
           <rect x="29" y="45" width="6" height="13" rx="3" fill="#0f172a"/>
@@ -300,8 +300,8 @@ export function createAnimatedBikeIcon(
           <rect x="27" y="37" width="10" height="4" rx="1.5" fill="#fed7aa"/>
           <circle cx="32" cy="24" r="6.8" fill="#0f172a" stroke="#ffffff" stroke-width="2"/>
           <path d="M28 21 Q32 18 36 21" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round" fill="none"/>
-        </g>
-      </svg>
+        </svg>
+      </div>
       <div class="bw-bike-tag">
         <span class="bw-bike-tag-dot"></span>
         <span>${label}</span>
@@ -381,9 +381,9 @@ export function animateBikeMarker(
     const heading = interpolateBearing(startHeading, nextHeading, eased);
 
     marker.setLatLng([lat, lng]);
-    const rotor = marker.getElement()?.querySelector<SVGGElement>(".bw-bike-rotor");
-    if (rotor) {
-      rotor.setAttribute("transform", `rotate(${heading.toFixed(1)} 32 32)`);
+    const rotor = marker.getElement()?.querySelector<HTMLElement>(".bw-bike-rotor");
+    if (rotor && Number.isFinite(heading)) {
+      rotor.style.transform = `rotate(${heading.toFixed(1)}deg)`;
     }
     state.currentPos = { latitude: lat, longitude: lng };
     state.currentHeading = heading;

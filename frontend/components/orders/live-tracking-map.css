@@ -297,6 +297,7 @@
 
 .bw-bike-pulse {
   position: absolute;
+  z-index: 1;
   inset: 6px;
   border-radius: 999px;
   background: rgba(20, 184, 166, 0.25);
@@ -304,10 +305,28 @@
   pointer-events: none;
 }
 
+.bw-bike-rotor {
+  position: relative;
+  z-index: 3;
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform-origin: center center;
+  pointer-events: none;
+}
+
 .bw-bike-svg {
   position: relative;
-  z-index: 2;
+  z-index: 3;
   display: block;
+  width: 48px;
+  height: 48px;
+  min-width: 48px;
+  min-height: 48px;
+  flex-shrink: 0;
+  overflow: visible;
 }
 
 .bw-bike-live .bw-bike-pulse {
@@ -330,15 +349,9 @@
   100% { transform: scale(1.45); opacity: 0; }
 }
 
-.bw-bike-rotor {
-  transform-box: fill-box;
-  transform-origin: center;
-  transition: transform 0.22s linear;
-  filter: drop-shadow(0 4px 8px rgba(15, 23, 42, 0.28));
-}
-
 .bw-bike-tag {
   position: absolute;
+  z-index: 4;
   top: 52px;
   left: 50%;
   transform: translateX(-50%);

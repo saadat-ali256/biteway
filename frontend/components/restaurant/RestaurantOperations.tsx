@@ -259,6 +259,7 @@ export function RestaurantOperations({ view, adminRestaurantId, onPendingOrdersC
   const [editingId, setEditingId] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [movingOrderIds, setMovingOrderIds] = useState<Record<string, boolean>>({});
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [cancellationTarget, setCancellationTarget] = useState<OwnerOrder | null>(null);
@@ -406,7 +407,6 @@ export function RestaurantOperations({ view, adminRestaurantId, onPendingOrdersC
       loadOrders().catch(() => undefined);
     };
     socket.on("restaurant:order-updated", onOrderEvent);
-    socket.on("owner:delivery-location", onOrderEvent);
     const poller = window.setInterval(() => {
       if (document.visibilityState === "visible") {
         loadOrders().catch((requestError) => setError(requestError instanceof Error ? requestError.message : "Unable to refresh incoming orders."));
@@ -415,7 +415,6 @@ export function RestaurantOperations({ view, adminRestaurantId, onPendingOrdersC
     return () => {
       window.removeEventListener(NOTIFICATION_RECEIVED_EVENT, receiveNotification);
       socket.off("restaurant:order-updated", onOrderEvent);
-      socket.off("owner:delivery-location", onOrderEvent);
       releaseSharedSocket();
       window.clearInterval(poller);
     };
@@ -532,7 +531,10 @@ export function RestaurantOperations({ view, adminRestaurantId, onPendingOrdersC
   }
 
   async function moveOrder(order: OwnerOrder, status: string) {
-    setBusy(true); setError(""); setSuccess("");
+    if (movingOrderIds[order.id]) return;
+    setMovingOrderIds((current) => ({ ...current, [order.id]: true }));
+    setError("");
+    setSuccess("");
     try {
       const prepRaw = (prepMinutesDrafts[order.id] ?? "").trim();
       const prepMins = prepRaw ? Number(prepRaw) : undefined;
@@ -540,13 +542,24 @@ export function RestaurantOperations({ view, adminRestaurantId, onPendingOrdersC
         ? await updateAdminRestaurantOrderStatus(adminRestaurantId, order.id, status)
         : await updateOwnedOrderStatus(order.id, status, prepMins);
       if (updated) {
-        setOrders((current) => current.map((entry) => (entry.id === updated.id ? updated : entry)));
+        setOrders((current) => {
+          const next = current.map((entry) => (entry.id === updated.id ? { ...entry, ...updated } : entry));
+          onPendingOrdersChange?.(next.filter((entry) => entry.status === "PLACED").length);
+          return next;
+        });
+      } else {
+        void loadOrders().catch(() => undefined);
       }
       setSuccess(`Order #${order.orderReference} updated to ${status}.`);
-      void reload().catch(() => undefined);
     }
     catch (requestError) { setError(requestError instanceof Error ? requestError.message : "Unable to update order."); }
-    finally { setBusy(false); }
+    finally {
+      setMovingOrderIds((current) => {
+        if (!current[order.id]) return current;
+        const { [order.id]: _removed, ...rest } = current;
+        return rest;
+      });
+    }
   }
 
   async function runBulkAvailability(isAvailable: boolean) {
@@ -1022,11 +1035,11 @@ export function RestaurantOperations({ view, adminRestaurantId, onPendingOrdersC
                   className="csp-inline-47f91a43de34"
                 />
               )}
-              <button type="button" className="owner-primary" disabled={busy} onClick={() => void moveOrder(order, NEXT_ORDER_STATUS[order.status])}>{order.status === "PREPARING" ? "Mark ready" : order.status === "PLACED" ? "Accept order" : "Start preparing"}</button>
+              <button type="button" className="owner-primary" disabled={busy || Boolean(movingOrderIds[order.id])} onClick={() => void moveOrder(order, NEXT_ORDER_STATUS[order.status])}>{movingOrderIds[order.id] ? "Updating…" : order.status === "PREPARING" ? "Mark ready" : order.status === "PLACED" ? "Accept order" : "Start preparing"}</button>
             </div>
           )}
-          {!adminRestaurantId && order.type === "PICKUP" && order.status === "READY" && order.paymentMethod === "COD" && order.collectionStatus === "OUTSTANDING" && <button className="owner-collect-payment" disabled={busy} onClick={() => void collectPickupCash(order)}>{busy ? "Recording…" : `Confirm ${price(order.total)} cash received`}</button>}
-          {(order.canCancel || Boolean(adminRestaurantId && order.type === "PICKUP" && order.status === "READY")) && <button type="button" className="owner-collect-payment" disabled={busy} onClick={() => { setError(""); setCancellationTarget(order); }}>Cancel order</button>}
+          {!adminRestaurantId && order.type === "PICKUP" && order.status === "READY" && order.paymentMethod === "COD" && order.collectionStatus === "OUTSTANDING" && <button className="owner-collect-payment" disabled={busy || Boolean(movingOrderIds[order.id])} onClick={() => void collectPickupCash(order)}>{busy ? "Recording…" : `Confirm ${price(order.total)} cash received`}</button>}
+          {(order.canCancel || Boolean(adminRestaurantId && order.type === "PICKUP" && order.status === "READY")) && <button type="button" className="owner-collect-payment" disabled={busy || Boolean(movingOrderIds[order.id])} onClick={() => { setError(""); setCancellationTarget(order); }}>Cancel order</button>}
           {!adminRestaurantId && (
             <div className="csp-inline-3b2488dea997">
               <button

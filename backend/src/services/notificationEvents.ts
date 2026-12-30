@@ -128,7 +128,10 @@ export async function notifyOrderPlaced(orderId: mongoose.Types.ObjectId | strin
 }
 
 export async function notifyRestaurantOrderStatus(orderId: mongoose.Types.ObjectId | string, status: string): Promise<void> {
-  const parties = await orderParties(orderId);
+  const [parties, admins] = await Promise.all([
+    orderParties(orderId),
+    activeAdmins()
+  ]);
   if (!parties) return;
   const labels: Record<string, string> = {
     ACCEPTED: "accepted",
@@ -148,7 +151,7 @@ export async function notifyRestaurantOrderStatus(orderId: mongoose.Types.Object
   };
   await createNotifications([
     ...(parties.customer ? [inputFor(parties.customer, event)] : []),
-    ...(await activeAdmins()).map((admin) => inputFor(admin, { ...event, link: "/admin/orders" }))
+    ...admins.map((admin) => inputFor(admin, { ...event, link: "/admin/orders" }))
   ]);
   const updatedAt = new Date().toISOString();
   if (parties.customer) {
@@ -170,8 +173,10 @@ export async function notifyRiderOffer(assignmentId: mongoose.Types.ObjectId | s
     RiderProfile.findById(assignment.riderId).select("userId").lean(),
     Order.findById(assignment.orderId).select("_id restaurantId").lean()
   ]);
-  const restaurant = order ? await Restaurant.findById(order.restaurantId).select("ownerId").lean() : null;
-  const rider = profile ? await User.findById(profile.userId).select("_id role").lean() : null;
+  const [restaurant, rider] = await Promise.all([
+    order ? Restaurant.findById(order.restaurantId).select("ownerId").lean() : Promise.resolve(null),
+    profile ? User.findById(profile.userId).select("_id role").lean() : Promise.resolve(null)
+  ]);
   if (!rider || !order) return;
   const ref = reference(order._id);
   await createNotifications([{
@@ -214,9 +219,11 @@ export async function notifyRiderOffer(assignmentId: mongoose.Types.ObjectId | s
 export async function notifyAssignmentAccepted(assignmentId: mongoose.Types.ObjectId | string): Promise<void> {
   const assignment = await AssignmentHistory.findById(assignmentId).select("deliveryId orderId riderId acceptedAt").lean();
   if (!assignment) return;
-  const parties = await orderParties(assignment.orderId);
+  const [parties, riderProfile] = await Promise.all([
+    orderParties(assignment.orderId),
+    RiderProfile.findById(assignment.riderId).select("userId").lean()
+  ]);
   if (!parties) return;
-  const riderProfile = await RiderProfile.findById(assignment.riderId).select("userId").lean();
   const rider = riderProfile ? await User.findById(riderProfile.userId).select("_id role").lean() : null;
   const ref = reference(assignment.orderId);
   const event: OrderEvent = {
@@ -321,7 +328,10 @@ export async function notifyAssignmentExpired(assignmentId: mongoose.Types.Objec
 export async function notifyDeliveryStatus(deliveryId: mongoose.Types.ObjectId | string, status: string, reason?: string): Promise<void> {
   const delivery = await Delivery.findById(deliveryId).select("orderId restaurantId").lean();
   if (!delivery) return;
-  const parties = await orderParties(delivery.orderId);
+  const [parties, admins] = await Promise.all([
+    orderParties(delivery.orderId),
+    activeAdmins()
+  ]);
   if (!parties) return;
   const ref = reference(delivery.orderId);
   const labels: Record<string, string> = {
@@ -342,11 +352,9 @@ export async function notifyDeliveryStatus(deliveryId: mongoose.Types.ObjectId |
   };
   const notifications = [
     ...(parties.customer ? [inputFor(parties.customer, event, "DELIVERY")] : []),
-    ...(parties.owner ? [inputFor(parties.owner, { ...event, link: "/restaurant/dashboard" }, "DELIVERY")] : [])
+    ...(parties.owner ? [inputFor(parties.owner, { ...event, link: "/restaurant/dashboard" }, "DELIVERY")] : []),
+    ...admins.map((admin) => inputFor(admin, { ...event, link: "/admin/orders" }, "DELIVERY"))
   ];
-  for (const admin of await activeAdmins()) {
-    notifications.push(inputFor(admin, { ...event, link: "/admin/orders" }, "DELIVERY"));
-  }
   await createNotifications(notifications);
   const updatedAt = new Date().toISOString();
   if (parties.customer) {

@@ -145,8 +145,10 @@ async function validateTransitionTarget(
   nextStatus: DeliveryStatus
 ) {
   if (!mongoose.Types.ObjectId.isValid(deliveryId)) throw new RiderError(400, "VALIDATION_ERROR", "Delivery ID is invalid.", ["deliveryId"]);
-  const profile = await requireActiveApprovedRiderProfile(userId);
-  const delivery = await Delivery.findById(deliveryId);
+  const [profile, delivery] = await Promise.all([
+    requireActiveApprovedRiderProfile(userId),
+    Delivery.findById(deliveryId)
+  ]);
   if (!delivery) throw new RiderError(404, "NOT_FOUND", "Delivery was not found.");
   if (delivery.assignedRiderId?.toString() !== profile._id.toString()) {
     throw new RiderError(403, "FORBIDDEN", "This delivery is assigned to another rider.");
@@ -154,8 +156,17 @@ async function validateTransitionTarget(
   if (delivery.assignmentStatus !== ASSIGNMENT_STATUS.ACCEPTED) {
     throw new RiderError(409, "INVALID_STATUS_TRANSITION", "Only accepted deliveries can execute.");
   }
-  const orderForExecution = await Order.findById(delivery.orderId).select("status +cancellationLock").lean();
-  if (!orderForExecution || orderForExecution.status === "CANCELLED" || orderForExecution.cancellationLock) {
+  const [order, codCollection] = await Promise.all([
+    Order.findById(delivery.orderId).select("+cancellationLock").lean(),
+    nextStatus === DELIVERY_STATUS.DELIVERED
+      ? PaymentHistory.findOne({
+          orderId: delivery.orderId,
+          eventType: PAYMENT_EVENT_TYPE.COD_COLLECTION_CONFIRMED,
+          newStatus: PAYMENT_STATUS.PAID
+        }).lean()
+      : Promise.resolve(null)
+  ]);
+  if (!order || order.status === "CANCELLED" || order.cancellationLock) {
     throw new RiderError(409, "INVALID_STATUS_TRANSITION", "Cancelled or cancelling orders cannot proceed through delivery.");
   }
   if (delivery.deliveryStatus !== expectedStatus) {
@@ -164,22 +175,13 @@ async function validateTransitionTarget(
   if (!canTransitionDelivery(delivery.deliveryStatus, nextStatus)) {
     throw new RiderError(409, "INVALID_STATUS_TRANSITION", `Cannot transition delivery from ${delivery.deliveryStatus} to ${nextStatus}.`);
   }
-  if (nextStatus === DELIVERY_STATUS.DELIVERED) {
-    const order = await Order.findById(delivery.orderId).lean();
-    if (!order) throw new RiderError(404, "NOT_FOUND", "Order was not found.");
-    if (order.paymentMethod === PAYMENT_METHOD.COD) {
-      const collection = await PaymentHistory.findOne({
-        orderId: order._id,
-        eventType: PAYMENT_EVENT_TYPE.COD_COLLECTION_CONFIRMED,
-        amount: payableAmount(order),
-        newStatus: PAYMENT_STATUS.PAID
-      }).lean();
-      if (!collection || order.paymentStatus !== PAYMENT_STATUS.PAID) {
-        throw new RiderError(409, "INVALID_STATUS_TRANSITION", "Confirm the exact COD cash collection before marking this delivery complete.");
-      }
+  if (nextStatus === DELIVERY_STATUS.DELIVERED && order.paymentMethod === PAYMENT_METHOD.COD) {
+    const exactAmount = payableAmount(order);
+    if (!codCollection || codCollection.amount !== exactAmount || order.paymentStatus !== PAYMENT_STATUS.PAID) {
+      throw new RiderError(409, "INVALID_STATUS_TRANSITION", "Confirm the exact COD cash collection before marking this delivery complete.");
     }
   }
-  return { profile, delivery };
+  return { profile, delivery, order };
 }
 
 async function transitionDelivery(
@@ -188,9 +190,11 @@ async function transitionDelivery(
   expectedStatus: DeliveryStatus,
   nextStatus: DeliveryStatus,
   failureReason?: string,
-  proofOfDelivery?: { note?: string; photo?: any; recordedAt: Date }
+  proofOfDelivery?: { note?: string; photo?: any; recordedAt: Date },
+  prevalidated?: { profile: any; delivery: any; order: any }
 ) {
-  const { profile, delivery } = await validateTransitionTarget(userId, deliveryId, expectedStatus, nextStatus);
+  const { profile, delivery, order } = prevalidated
+    ?? await validateTransitionTarget(userId, deliveryId, expectedStatus, nextStatus);
 
   const transitionedAt = new Date();
   const isTerminal = nextStatus === DELIVERY_STATUS.DELIVERED
@@ -225,38 +229,51 @@ async function transitionDelivery(
   );
   if (!updated) throw new RiderError(409, "INVALID_STATUS_TRANSITION", "The delivery changed during this request.");
 
-  await auditTransition(updated, nextStatus, profile.userId as mongoose.Types.ObjectId, "RIDER", transitionedAt, failureReason);
+  const sideEffects: Promise<unknown>[] = [
+    auditTransition(updated, nextStatus, profile.userId as mongoose.Types.ObjectId, "RIDER", transitionedAt, failureReason),
+    notifySafely(`delivery-status:${updated._id}:${nextStatus}`, () =>
+      notifyDeliveryStatus(updated._id, nextStatus, failureReason)
+    )
+  ];
 
   if (isTerminal) {
-    await CustomerDeliveryLocation.deleteOne({ orderId: updated.orderId });
-    await RiderProfile.updateOne({ _id: profile._id }, { $unset: { availabilityLocation: "", currentLocation: "" } });
     emitCustomerDeliveryLocationCleared(updated.customerId.toString(), {
       orderId: updated.orderId.toString(),
       updatedAt: transitionedAt.toISOString()
     });
+    sideEffects.push(
+      CustomerDeliveryLocation.deleteOne({ orderId: updated.orderId }),
+      RiderProfile.updateOne({ _id: profile._id }, { $unset: { availabilityLocation: "", currentLocation: "" } })
+        .then(() => releaseRiderIfIdle(profile._id))
+    );
     if (nextStatus === DELIVERY_STATUS.DELIVERED) {
-      await Order.updateOne(
-        { _id: updated.orderId, status: { $ne: "CANCELLED" }, cancellationLock: { $exists: false } },
-        { $set: { status: "DELIVERED" } }
+      sideEffects.push(
+        Order.updateOne(
+          { _id: updated.orderId, status: { $ne: "CANCELLED" }, cancellationLock: { $exists: false } },
+          { $set: { status: "DELIVERED" } }
+        ).then(async () => {
+          const deliveredOrder = { ...order, status: "DELIVERED" };
+          await Promise.all([
+            closeOrderChatsOnDelivery(updated.orderId.toString(), transitionedAt),
+            ...(deliveredOrder.paymentStatus === PAYMENT_STATUS.PAID
+              ? [
+                  accrueCommissionForOrder({
+                    order: deliveredOrder,
+                    actorId: profile.userId,
+                    actorRole: "RIDER",
+                    providerReference: updated._id.toString()
+                  }),
+                  earnCompletedOrderPoints(deliveredOrder)
+                ]
+              : [])
+          ]);
+        })
       );
-      await closeOrderChatsOnDelivery(updated.orderId.toString(), transitionedAt);
-      const completedOrder = await Order.findById(updated.orderId).lean();
-      if (completedOrder?.paymentStatus === PAYMENT_STATUS.PAID) {
-        await accrueCommissionForOrder({
-          order: completedOrder,
-          actorId: profile.userId,
-          actorRole: "RIDER",
-          providerReference: updated._id.toString()
-        });
-        await earnCompletedOrderPoints(completedOrder);
-      }
     }
-    await releaseRiderIfIdle(profile._id);
   }
-  await notifySafely(`delivery-status:${updated._id}:${nextStatus}`, () =>
-    notifyDeliveryStatus(updated._id, nextStatus, failureReason)
-  );
-  return currentExecution(await Delivery.findById(updated._id).lean());
+
+  await Promise.all(sideEffects);
+  return currentExecution(updated.toObject());
 }
 
 export async function getCurrentRiderDelivery(userId: string) {
@@ -280,6 +297,7 @@ export async function startDelivery(userId: string, deliveryId: string) {
 
 export async function completeDelivery(userId: string, deliveryId: string, proofInput?: unknown) {
   let proofOfDelivery: { note?: string; photo?: any; recordedAt: Date } | undefined;
+  let prevalidated: { profile: any; delivery: any; order: any } | undefined;
   if (proofInput !== undefined && proofInput !== null) {
     if (typeof proofInput !== "object" || Array.isArray(proofInput)) {
       throw new RiderError(400, "VALIDATION_ERROR", "Proof of delivery must be a JSON object.");
@@ -303,7 +321,7 @@ export async function completeDelivery(userId: string, deliveryId: string, proof
           !["image/jpeg", "image/png", "image/webp"].includes(p.mimeType)) {
         throw new RiderError(400, "VALIDATION_ERROR", "Proof photo must be a valid JPEG, PNG, or WebP image.", ["photo"]);
       }
-      await validateTransitionTarget(userId, deliveryId, DELIVERY_STATUS.OUT_FOR_DELIVERY, DELIVERY_STATUS.DELIVERED);
+      prevalidated = await validateTransitionTarget(userId, deliveryId, DELIVERY_STATUS.OUT_FOR_DELIVERY, DELIVERY_STATUS.DELIVERED);
       try {
         storedPhoto = await storeRiderDocument("PROOF_OF_DELIVERY", {
           fileName: p.fileName,
@@ -322,7 +340,7 @@ export async function completeDelivery(userId: string, deliveryId: string, proof
       };
     }
   }
-  return transitionDelivery(userId, deliveryId, DELIVERY_STATUS.OUT_FOR_DELIVERY, DELIVERY_STATUS.DELIVERED, undefined, proofOfDelivery);
+  return transitionDelivery(userId, deliveryId, DELIVERY_STATUS.OUT_FOR_DELIVERY, DELIVERY_STATUS.DELIVERED, undefined, proofOfDelivery, prevalidated);
 }
 
 export async function readRiderProofPhoto(userId: string, deliveryId: string) {

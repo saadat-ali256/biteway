@@ -189,7 +189,10 @@ export async function initiateAssignment(deliveryId: string) {
     return publicDelivery(exhausted.toObject(), await Order.findById(delivery.orderId).lean(), await Restaurant.findById(delivery.restaurantId).lean());
   }
 
-  const attempted = await AssignmentHistory.distinct("riderId", { deliveryId: delivery._id });
+  const [attempted, restaurant] = await Promise.all([
+    AssignmentHistory.distinct("riderId", { deliveryId: delivery._id }),
+    Restaurant.findById(delivery.restaurantId).lean()
+  ]);
   const candidate = await selectEligibleRider(attempted.map((id) => id.toString()), delivery.restaurantId.toString());
   if (!candidate) {
     const exhausted = delivery.assignmentAttemptCount >= MAX_AUTOMATIC_ASSIGNMENT_ATTEMPTS;
@@ -216,16 +219,18 @@ export async function initiateAssignment(deliveryId: string) {
     } else {
       await notifySafely(`no-rider-available:${delivery._id}`, () => notifyNoEligibleRider(delivery._id));
     }
-    return publicDelivery(update.toObject(), await Order.findById(delivery.orderId).lean(), await Restaurant.findById(delivery.restaurantId).lean());
+    return publicDelivery(update.toObject(), await Order.findById(delivery.orderId).lean(), restaurant);
   }
 
-  const alreadyOffered = await Delivery.findById(deliveryId);
+  const [alreadyOffered, eligibility] = await Promise.all([
+    Delivery.findById(deliveryId),
+    getRiderEligibility(candidate.profileId)
+  ]);
   if (alreadyOffered?.assignmentStatus === ASSIGNMENT_STATUS.OFFERED) {
     const history = await waitForOfferedHistory(alreadyOffered._id);
-    return publicDelivery(alreadyOffered.toObject(), await Order.findById(alreadyOffered.orderId).lean(), await Restaurant.findById(alreadyOffered.restaurantId).lean(), history);
+    return publicDelivery(alreadyOffered.toObject(), await Order.findById(alreadyOffered.orderId).lean(), restaurant, history);
   }
 
-  const eligibility = await getRiderEligibility(candidate.profileId);
   if (!eligibility.eligible) {
     let current = await Delivery.findById(deliveryId);
     for (let attempt = 0; attempt < 10 && current?.isActive &&
@@ -333,8 +338,10 @@ export async function initiateAssignment(deliveryId: string) {
     await releaseRiderIfIdle(rider._id);
     throw error;
   }
-  const orderAfterOffer = await Order.findById(delivery.orderId).select("type status +cancellationLock").lean();
-  const currentDelivery = await Delivery.findById(delivery._id).lean();
+  const [orderAfterOffer, currentDelivery] = await Promise.all([
+    Order.findById(delivery.orderId).select("type status +cancellationLock").lean(),
+    Delivery.findById(delivery._id).lean()
+  ]);
   if (!orderAfterOffer || !ASSIGNABLE_ORDER_STATUSES.has(orderAfterOffer.status) || orderAfterOffer.cancellationLock ||
     !currentDelivery?.isActive || currentDelivery.assignmentStatus !== ASSIGNMENT_STATUS.OFFERED) {
     await AssignmentHistory.collection.updateOne(
@@ -350,8 +357,11 @@ export async function initiateAssignment(deliveryId: string) {
     if (!currentDelivery?.isActive) await releaseRiderIfIdle(rider._id);
     throw new RiderError(409, "INVALID_STATUS_TRANSITION", "Order changed while the rider offer was being recorded.");
   }
-  await notifySafely(`assignment-offer:${history._id}`, () => notifyRiderOffer(history._id));
-  return publicDelivery(offered.toObject(), await Order.findById(delivery.orderId).lean(), await Restaurant.findById(delivery.restaurantId).lean(), history);
+  const [, refreshedOrder] = await Promise.all([
+    notifySafely(`assignment-offer:${history._id}`, () => notifyRiderOffer(history._id)),
+    Order.findById(delivery.orderId).lean()
+  ]);
+  return publicDelivery(offered.toObject(), refreshedOrder, restaurant, history);
 }
 
 export async function getCurrentAssignmentForUser(userId: string) {
@@ -439,18 +449,20 @@ export async function acceptOpenDeliveryRequest(userId: string, deliveryId: stri
   }
   const initialCoords = initialLocationInput !== undefined ? parseCoordinates(initialLocationInput) : null;
   const profile = await requireActiveApprovedRiderProfile(userId);
-  const eligibility = await getRiderEligibility(profile._id.toString());
+  const [eligibility, current] = await Promise.all([
+    getRiderEligibility(profile._id.toString()),
+    Delivery.findOne({
+      _id: deliveryId,
+      isActive: true,
+      deliveryStatus: DELIVERY_STATUS.PENDING_ASSIGNMENT,
+      assignmentStatus: { $in: [ASSIGNMENT_STATUS.OPEN, ASSIGNMENT_STATUS.EXHAUSTED] },
+      assignedRiderId: { $exists: false },
+      rejectedByRiderIds: { $ne: profile._id }
+    }).lean()
+  ]);
   if (!eligibility.eligible) {
     throw new RiderError(409, "INVALID_STATUS_TRANSITION", "You must be online and available to accept a delivery request.");
   }
-  const current = await Delivery.findOne({
-    _id: deliveryId,
-    isActive: true,
-    deliveryStatus: DELIVERY_STATUS.PENDING_ASSIGNMENT,
-    assignmentStatus: { $in: [ASSIGNMENT_STATUS.OPEN, ASSIGNMENT_STATUS.EXHAUSTED] },
-    assignedRiderId: { $exists: false },
-    rejectedByRiderIds: { $ne: profile._id }
-  }).lean();
   if (!current) throw new RiderError(409, "INVALID_STATUS_TRANSITION", "This delivery request is no longer available.");
   const order = await Order.findById(current.orderId).select("status +cancellationLock").lean();
   if (!order || !ASSIGNABLE_ORDER_STATUSES.has(order.status) || order.cancellationLock) {
@@ -551,16 +563,16 @@ export async function acceptOpenDeliveryRequest(userId: string, deliveryId: stri
     throw error;
   }
 
-  await DeliveryHistory.create({
-    deliveryId: claimed._id,
-    orderId: claimed.orderId,
-    previousStatus: current.deliveryStatus,
-    newStatus: DELIVERY_STATUS.ACCEPTED,
-    actorId: profile.userId,
-    actorRole: "RIDER",
-    at: acceptedAt
-  });
-  const [restaurant] = await Promise.all([
+  const [, restaurant] = await Promise.all([
+    DeliveryHistory.create({
+      deliveryId: claimed._id,
+      orderId: claimed.orderId,
+      previousStatus: current.deliveryStatus,
+      newStatus: DELIVERY_STATUS.ACCEPTED,
+      actorId: profile.userId,
+      actorRole: "RIDER",
+      at: acceptedAt
+    }),
     Restaurant.findById(claimed.restaurantId).lean(),
     notifySafely(`assignment-accepted:${history._id}`, () => notifyAssignmentAccepted(history._id))
   ]);
@@ -700,8 +712,10 @@ export async function releaseAcceptedAssignment(userId: string, assignmentId: st
 export async function acceptAssignment(userId: string, assignmentId: string, initialLocationInput?: unknown) {
   if (!mongoose.Types.ObjectId.isValid(assignmentId)) throw new RiderError(400, "VALIDATION_ERROR", "Assignment ID is invalid.", ["assignmentId"]);
   const initialCoords = initialLocationInput !== undefined ? parseCoordinates(initialLocationInput) : null;
-  const profile = await requireActiveApprovedRiderProfile(userId);
-  const history = await AssignmentHistory.findById(assignmentId);
+  const [profile, history] = await Promise.all([
+    requireActiveApprovedRiderProfile(userId),
+    AssignmentHistory.findById(assignmentId)
+  ]);
   if (!history) throw new RiderError(404, "NOT_FOUND", "Assignment was not found.");
   if (history.riderId.toString() !== profile._id.toString()) throw new RiderError(403, "FORBIDDEN", "This assignment belongs to another rider.");
   if (history.status !== ASSIGNMENT_STATUS.OFFERED) throw new RiderError(409, "INVALID_STATUS_TRANSITION", "This assignment is no longer available.");
@@ -756,16 +770,16 @@ export async function acceptAssignment(userId: string, assignmentId: string, ini
     );
     throw new RiderError(409, "INVALID_STATUS_TRANSITION", "The assignment changed before it could be accepted.");
   }
-  await DeliveryHistory.create({
-    deliveryId: delivery._id,
-    orderId: delivery.orderId,
-    previousStatus: DELIVERY_STATUS.OFFERED,
-    newStatus: DELIVERY_STATUS.ACCEPTED,
-    actorId: profile.userId,
-    actorRole: "RIDER",
-    at: acceptedAt
-  });
-  const [order, restaurant] = await Promise.all([
+  const [, order, restaurant] = await Promise.all([
+    DeliveryHistory.create({
+      deliveryId: delivery._id,
+      orderId: delivery.orderId,
+      previousStatus: DELIVERY_STATUS.OFFERED,
+      newStatus: DELIVERY_STATUS.ACCEPTED,
+      actorId: profile.userId,
+      actorRole: "RIDER",
+      at: acceptedAt
+    }),
     Order.findById(delivery.orderId).select("status +cancellationLock branchName branchAddress branchLocation").lean(),
     Restaurant.findById(delivery.restaurantId).lean()
   ]);
@@ -783,28 +797,32 @@ export async function acceptAssignment(userId: string, assignmentId: string, ini
     ]);
     throw new RiderError(409, "INVALID_STATUS_TRANSITION", "This order was cancelled while the assignment was being accepted.");
   }
-  await notifySafely(`assignment-accepted:${history._id}`, () => notifyAssignmentAccepted(history._id));
-  if (initialCoords) {
-    await broadcastDeliveryLocation({
-      orderId: delivery.orderId.toString(),
-      deliveryId: delivery._id.toString(),
-      customerId: delivery.customerId.toString(),
-      restaurantId: delivery.restaurantId.toString(),
-      latitude: initialCoords.latitude,
-      longitude: initialCoords.longitude,
-      accuracy: initialCoords.accuracy,
-      recordedAt: initialCoords.recordedAt ?? acceptedAt,
-      updatedAt: acceptedAt,
-      ownerId: restaurant?.ownerId?.toString() ?? null
-    });
-  }
+  await Promise.all([
+    notifySafely(`assignment-accepted:${history._id}`, () => notifyAssignmentAccepted(history._id)),
+    initialCoords
+      ? broadcastDeliveryLocation({
+          orderId: delivery.orderId.toString(),
+          deliveryId: delivery._id.toString(),
+          customerId: delivery.customerId.toString(),
+          restaurantId: delivery.restaurantId.toString(),
+          latitude: initialCoords.latitude,
+          longitude: initialCoords.longitude,
+          accuracy: initialCoords.accuracy,
+          recordedAt: initialCoords.recordedAt ?? acceptedAt,
+          updatedAt: acceptedAt,
+          ownerId: restaurant?.ownerId?.toString() ?? null
+        })
+      : Promise.resolve()
+  ]);
   return publicDelivery(delivery.toObject(), order, restaurant, acceptedHistory);
 }
 
 export async function rejectAssignment(userId: string, assignmentId: string, reason?: string) {
   if (!mongoose.Types.ObjectId.isValid(assignmentId)) throw new RiderError(400, "VALIDATION_ERROR", "Assignment ID is invalid.", ["assignmentId"]);
-  const profile = await requireActiveApprovedRiderProfile(userId);
-  const history = await AssignmentHistory.findById(assignmentId);
+  const [profile, history] = await Promise.all([
+    requireActiveApprovedRiderProfile(userId),
+    AssignmentHistory.findById(assignmentId)
+  ]);
   if (!history) throw new RiderError(404, "NOT_FOUND", "Assignment was not found.");
   if (history.riderId.toString() !== profile._id.toString()) throw new RiderError(403, "FORBIDDEN", "This assignment belongs to another rider.");
   if (history.status !== ASSIGNMENT_STATUS.OFFERED) throw new RiderError(409, "INVALID_STATUS_TRANSITION", "This assignment is no longer available.");

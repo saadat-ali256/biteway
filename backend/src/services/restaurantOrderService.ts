@@ -27,11 +27,13 @@ const ORDER_TRANSITIONS: Record<string, string[]> = {
 };
 
 async function ownedRestaurant(ownerId: string) {
-  const user = await User.findById(ownerId).select("role status emailVerified").lean();
+  const [user, restaurant] = await Promise.all([
+    User.findById(ownerId).select("role status emailVerified").lean(),
+    Restaurant.findOne({ ownerId, status: { $in: ["APPROVED", "ACTIVE"] } }).lean()
+  ]);
   if (!user || !["RESTAURANT_OWNER", "RESTAURANT"].includes(user.role) || user.status !== "ACTIVE" || !user.emailVerified) {
     throw new RiderError(403, "FORBIDDEN", "An active, verified restaurant owner account is required.");
   }
-  const restaurant = await Restaurant.findOne({ ownerId, status: { $in: ["APPROVED", "ACTIVE"] } }).lean();
   if (!restaurant) throw new RiderError(403, "FORBIDDEN", "An approved restaurant is required.");
   return { restaurant, ownerRole: user.role as "RESTAURANT_OWNER" | "RESTAURANT" };
 }
@@ -498,6 +500,8 @@ async function updateRestaurantOrderStatus(
   const order = await Order.findOne({ _id: orderId, restaurantId: restaurant._id });
   if (!order) throw new RiderError(404, "NOT_FOUND", "Order was not found.");
 
+  let didChangeStatus = false;
+  let updatedOrderDoc = order;
   if (order.status !== status) {
     const allowed = ORDER_TRANSITIONS[order.status] ?? [];
     if (!allowed.includes(status)) throw new RiderError(409, "INVALID_STATUS_TRANSITION", `Order cannot transition from ${order.status} to ${status}.`);
@@ -522,28 +526,63 @@ async function updateRestaurantOrderStatus(
     order.status = updated.status;
     order.statusHistory = updated.statusHistory;
     order.estimatedPrepMinutes = updated.estimatedPrepMinutes;
-    await notifySafely(`restaurant-order-status:${order._id}:${status}`, () => notifyRestaurantOrderStatus(order._id, status));
-    if (status === "COMPLETED") {
-      await earnCompletedOrderPoints(updated).catch(() => undefined);
-    }
+    updatedOrderDoc = updated;
+    didChangeStatus = true;
   } else if (parsedPrepMinutes !== undefined) {
     const updated = await Order.findOneAndUpdate(
       { _id: order._id, restaurantId: restaurant._id },
       { $set: { estimatedPrepMinutes: parsedPrepMinutes } },
       { new: true }
     );
-    if (updated) order.estimatedPrepMinutes = updated.estimatedPrepMinutes;
-  }
-
-  if (["ACCEPTED", "PREPARING", "READY"].includes(order.status) && order.type === "DELIVERY") {
-    const delivery = await Delivery.findOne({ orderId: order._id });
-    if (!delivery) throw new RiderError(409, "INVALID_STATUS_TRANSITION", "Delivery record is missing for this delivery order.");
-    if (delivery.assignmentStatus !== "ACCEPTED" && delivery.assignmentStatus !== "OFFERED") {
-      await initiateAssignment(delivery._id.toString());
+    if (updated) {
+      order.estimatedPrepMinutes = updated.estimatedPrepMinutes;
+      updatedOrderDoc = updated;
     }
   }
 
-  return orderSummary(order);
+  const notifyPromise = didChangeStatus
+    ? notifySafely(`restaurant-order-status:${order._id}:${status}`, () => notifyRestaurantOrderStatus(order._id, status))
+    : Promise.resolve();
+  const loyaltyPromise = didChangeStatus && status === "COMPLETED"
+    ? earnCompletedOrderPoints(updatedOrderDoc).catch(() => undefined)
+    : Promise.resolve();
+  const needsDeliveryAssignment = ["ACCEPTED", "PREPARING", "READY"].includes(order.status) && order.type === "DELIVERY";
+  const deliveryPromise = needsDeliveryAssignment
+    ? Delivery.findOne({ orderId: order._id })
+        .select("_id assignmentStatus deliveryStatus pickedUpAt startedAt assignedRiderId")
+        .lean()
+        .then(async (existingDelivery) => {
+          if (!existingDelivery) {
+            throw new RiderError(409, "INVALID_STATUS_TRANSITION", "Delivery record is missing for this delivery order.");
+          }
+          if (existingDelivery.assignmentStatus !== "ACCEPTED" && existingDelivery.assignmentStatus !== "OFFERED") {
+            await initiateAssignment(existingDelivery._id.toString());
+            return Delivery.findById(existingDelivery._id)
+              .select("deliveryStatus pickedUpAt startedAt assignedRiderId")
+              .lean();
+          }
+          return existingDelivery;
+        })
+    : order.type === "DELIVERY"
+      ? Delivery.findOne({ orderId: order._id })
+          .select("deliveryStatus pickedUpAt startedAt assignedRiderId")
+          .lean()
+      : Promise.resolve(null);
+  const collectionPromise = order.paymentMethod === PAYMENT_METHOD.COD
+    ? PaymentHistory.findOne({
+        orderId: order._id,
+        eventType: { $in: [PAYMENT_EVENT_TYPE.COD_COLLECTION_CONFIRMED, PAYMENT_EVENT_TYPE.PICKUP_CASH_COLLECTION_CONFIRMED] }
+      }).sort({ occurredAt: 1 }).lean()
+    : Promise.resolve(null);
+
+  const [, , delivery, collection] = await Promise.all([
+    notifyPromise,
+    loyaltyPromise,
+    deliveryPromise,
+    collectionPromise
+  ]);
+
+  return orderSummary(order, collection ?? undefined, undefined, delivery ?? undefined);
 }
 
 export async function updateOwnedRestaurantOrderStatus(
